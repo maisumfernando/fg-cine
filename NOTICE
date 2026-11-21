@@ -1,0 +1,18 @@
+FG Cine
+Copyright 2026 Fernando Godinho
+
+Este produto é distribuído sob a Apache License, Version 2.0 (arquivo LICENSE).
+
+O APK do FG Cine inclui componentes de terceiros, cada um sob a própria licença:
+
+- Kotlin, kotlinx.coroutines e kotlinx.serialization (JetBrains) — Apache License 2.0
+- AndroidX, Jetpack Compose e AndroidX DataStore (The Android Open Source Project) — Apache License 2.0
+- Vosk para Android (Alpha Cephei Inc.) — Apache License 2.0
+- Modelo de fala vosk-model-small-pt-0.3 (Alpha Cephei Inc.), em modelos/vosk — Apache License 2.0
+- JNA (Java Native Access) — Apache License 2.0 (também oferecido sob LGPL 2.1; usado aqui sob Apache 2.0)
+- PdfBox-Android (Tom Roush), derivado do Apache PDFBox (The Apache Software Foundation) — Apache License 2.0.
+  Inclui métricas de fonte AFM da Adobe Systems Incorporated e a fonte Liberation Sans (SIL Open Font License 1.1).
+- Fontes Inter (The Inter Project Authors) e JetBrains Mono (The JetBrains Mono Project Authors), em designsystem — SIL Open
+  Font License 1.1 (textos em designsystem/fonts-licencas/)
+
+This product includes software developed at The Apache Software Foundation (http://www.apache.org/).

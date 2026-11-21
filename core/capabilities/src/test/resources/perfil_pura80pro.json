@@ -1,0 +1,6498 @@
+{
+"generatedAtIso": "2026-11-04T14:22:15Z",
+"durationMs": 142722,
+"cameraPermission": true,
+"system": {
+"manufacturer": "HUAWEI",
+"brand": "HUAWEI",
+"model": "LMR-LX9",
+"device": "HWLMR",
+"androidRelease": "12",
+"sdkInt": 31,
+"securityPatch": "2021-10-05",
+"emuiVersion": "EmotionUI_15.0.0",
+"harmonyVersion": "4.3.0",
+"socModel": "Hisilicon Kirin",
+"glRenderer": "Maleoon 920",
+"glVendor": "HUAWEI",
+"glVersion": "OpenGL ES 3.2 B280.3f37fc92d74703d88d68a8f69d2a4466366274c5",
+"glEsMajor": 3,
+"glEsMinor": 2,
+"glExtensions": [
+"GL_EXT_debug_marker",
+"GL_OES_depth24",
+"GL_OES_depth_texture",
+"GL_OES_depth_texture_cube_map",
+"GL_OES_packed_depth_stencil",
+"GL_OES_rgb8_rgba8",
+"GL_EXT_read_format_bgra",
+"GL_OES_compressed_paletted_texture",
+"GL_OES_compressed_ETC1_RGB8_texture",
+"GL_OES_standard_derivatives",
+"GL_OES_EGL_image",
+"GL_OES_EGL_image_external",
+"GL_OES_EGL_image_external_essl3",
+"GL_OES_EGL_sync",
+"GL_OES_texture_npot",
+"GL_OES_vertex_half_float",
+"GL_OES_required_internalformat",
+"GL_OES_vertex_array_object",
+"GL_OES_mapbuffer",
+"GL_EXT_texture_format_BGRA8888",
+"GL_EXT_texture_rg",
+"GL_EXT_texture_type_2_10_10_10_REV",
+"GL_OES_fbo_render_mipmap",
+"GL_OES_element_index_uint",
+"GL_EXT_shadow_samplers",
+"GL_OES_texture_compression_astc",
+"GL_KHR_texture_compression_astc_ldr",
+"GL_KHR_texture_compression_astc_hdr",
+"GL_KHR_texture_compression_astc_sliced_3d",
+"GL_EXT_texture_compression_astc_decode_mode",
+"GL_EXT_texture_compression_astc_decode_mode_rgb9e5",
+"GL_KHR_debug",
+"GL_EXT_occlusion_query_boolean",
+"GL_EXT_disjoint_timer_query",
+"GL_EXT_blend_minmax",
+"GL_EXT_discard_framebuffer",
+"GL_OES_get_program_binary",
+"GL_OES_texture_3D",
+"GL_EXT_texture_storage",
+"GL_EXT_multisampled_render_to_texture",
+"GL_EXT_multisampled_render_to_texture2",
+"GL_OES_surfaceless_context",
+"GL_OES_texture_stencil8",
+"GL_EXT_shader_framebuffer_fetch",
+"GL_ARM_shader_framebuffer_fetch_depth_stencil",
+"GL_EXT_sRGB",
+"GL_EXT_sRGB_write_control",
+"GL_EXT_texture_sRGB_decode",
+"GL_EXT_texture_sRGB_R8",
+"GL_EXT_texture_sRGB_RG8",
+"GL_KHR_blend_equation_advanced",
+"GL_KHR_blend_equation_advanced_coherent",
+"GL_OES_texture_storage_multisample_2d_array",
+"GL_OES_shader_image_atomic",
+"GL_EXT_robustness",
+"GL_EXT_draw_buffers_indexed",
+"GL_OES_draw_buffers_indexed",
+"GL_EXT_texture_border_clamp",
+"GL_OES_texture_border_clamp",
+"GL_EXT_texture_cube_map_array",
+"GL_OES_texture_cube_map_array",
+"GL_OES_sample_variables",
+"GL_OES_sample_shading",
+"GL_OES_shader_multisample_interpolation",
+"GL_EXT_shader_io_blocks",
+"GL_OES_shader_io_blocks",
+"GL_EXT_tessellation_shader",
+"GL_OES_tessellation_shader",
+"GL_EXT_geometry_shader",
+"GL_OES_geometry_shader",
+"GL_EXT_primitive_bounding_box",
+"GL_OES_primitive_bounding_box",
+"GL_ANDROID_extension_pack_es31a",
+"GL_EXT_gpu_shader5",
+"GL_OES_gpu_shader5",
+"GL_EXT_texture_buffer",
+"GL_OES_texture_buffer",
+"GL_EXT_copy_image",
+"GL_OES_copy_image",
+"GL_EXT_shader_non_constant_global_initializers",
+"GL_EXT_color_buffer_half_float",
+"GL_EXT_color_buffer_float",
+"GL_EXT_YUV_target",
+"GL_OVR_multiview",
+"GL_OVR_multiview2",
+"GL_OVR_multiview_multisampled_render_to_texture",
+"GL_KHR_robustness",
+"GL_KHR_robust_buffer_access_behavior",
+"GL_EXT_draw_elements_base_vertex",
+"GL_OES_draw_elements_base_vertex",
+"GL_EXT_protected_textures",
+"GL_EXT_texture_filter_anisotropic",
+"GL_EXT_geometry_point_size",
+"GL_OES_geometry_point_size",
+"GL_EXT_tessellation_point_size",
+"GL_OES_tessellation_point_size",
+"GL_EXT_multi_draw_indirect",
+"GL_EXT_buffer_storage",
+"GL_EXT_clip_control",
+"GL_EXT_external_buffer",
+"GL_OES_texture_float",
+"GL_OES_texture_half_float",
+"GL_OES_texture_float_linear",
+"GL_OES_texture_half_float_linear",
+"GL_EXT_fragment_shading_rate"
+],
+"eglExtensions": [
+"EGL_ANDROID_front_buffer_auto_refresh",
+"EGL_ANDROID_get_frame_timestamps",
+"EGL_ANDROID_get_native_client_buffer",
+"EGL_ANDROID_presentation_time",
+"EGL_EXT_surface_CTA861_3_metadata",
+"EGL_EXT_surface_SMPTE2086_metadata",
+"EGL_KHR_get_all_proc_addresses",
+"EGL_KHR_swap_buffers_with_damage",
+"EGL_EXT_gl_colorspace_scrgb",
+"EGL_EXT_gl_colorspace_scrgb_linear",
+"EGL_EXT_gl_colorspace_display_p3_linear",
+"EGL_EXT_gl_colorspace_display_p3",
+"EGL_EXT_gl_colorspace_display_p3_passthrough",
+"EGL_EXT_gl_colorspace_bt2020_linear",
+"EGL_EXT_gl_colorspace_bt2020_pq",
+"EGL_ANDROID_image_native_buffer",
+"EGL_ANDROID_native_fence_sync",
+"EGL_ANDROID_recordable",
+"EGL_EXT_create_context_robustness",
+"EGL_EXT_image_gl_colorspace",
+"EGL_EXT_pixel_format_float",
+"EGL_EXT_protected_content",
+"EGL_IMG_context_priority",
+"EGL_KHR_config_attribs",
+"EGL_KHR_create_context",
+"EGL_KHR_fence_sync",
+"EGL_KHR_gl_colorspace",
+"EGL_KHR_gl_renderbuffer_image",
+"EGL_KHR_gl_texture_2D_image",
+"EGL_KHR_gl_texture_cubemap_image",
+"EGL_KHR_image",
+"EGL_KHR_image_base",
+"EGL_KHR_mutable_render_buffer",
+"EGL_KHR_no_config_context",
+"EGL_KHR_partial_update",
+"EGL_KHR_surfaceless_context",
+"EGL_KHR_wait_sync"
+],
+"eglRgba1010102": true,
+"eglRgba16f": true,
+"glFloatColorBuffer": true,
+"vulkanLevel": 1,
+"vulkanVersion": "1.1",
+"displayWidth": 1276,
+"displayHeight": 2848,
+"displayHdrTypes": [
+"HDR10",
+"HLG"
+],
+"displayWideGamut": true,
+"cutoutRects": [
+"[600,0][676,138]"
+],
+"gyroscopeName": "gyro_s002_006",
+"gyroscopeMaxHz": 500.0,
+"gyroscopeMeasuredHz": 500.0,
+"accelerometerPresent": true,
+"thermalStatusAvailable": true,
+"thermalHeadroomAvailable": false,
+"sustainedPerformance": false,
+"heicImageEncoder": false,
+"huaweiCameraEnginePackages": [
+"com.huawei.camera",
+"com.huawei.camerakit.impl",
+"com.huawei.hiai",
+"com.huawei.hiaction"
+],
+"huaweiCameraEngineClasses": [
+"com.huawei.camerakit.api.ActionDataCallback",
+"com.huawei.camerakit.api.ActionStateCallback",
+"com.huawei.camerakit.api.AlgoManagerInterface",
+"com.huawei.camerakit.api.CameraDeviceCallback",
+"com.huawei.camerakit.api.CameraInfoInterface",
+"com.huawei.camerakit.api.CameraModeException",
+"com.huawei.camerakit.api.CharacteristicKey",
+"com.huawei.camerakit.api.CinemaGraphAlgo",
+"com.huawei.camerakit.api.CinemaGraphAlgoCallback",
+"com.huawei.camerakit.api.KeyGenerator",
+"com.huawei.camerakit.api.LivePhotoInterface",
+"com.huawei.camerakit.api.MetadataInterface",
+"com.huawei.camerakit.api.ModeCharacteristicsInterface",
+"com.huawei.camerakit.api.ModeConfigInterface",
+"com.huawei.camerakit.api.ModeInterface",
+"com.huawei.camerakit.api.ModeManagerInterface",
+"com.huawei.camerakit.api.ModeStateCallback",
+"com.huawei.camerakit.api.RequestKey",
+"com.huawei.camerakit.api.ResultKey",
+"com.huawei.camerakit.api.VersionInfoInterface",
+"com.huawei.camerakit.api.algo.AlgoInterface",
+"com.huawei.camerakit.api.algo.CinemaGraphAlgoCallbackInterface",
+"com.huawei.camerakit.api.algo.CinemaGraphAlgoInterface",
+"com.huawei.camerakit.foundation.BuildConfig",
+"com.huawei.camerakit.foundation.R",
+"com.huawei.camerakit.foundation.camera2.tags.BaseModeTags",
+"com.huawei.camerakit.foundation.camera2.tags.CaptureParameter",
+"com.huawei.camerakit.foundation.camera2.tags.CaptureParameters",
+"com.huawei.camerakit.foundation.camera2.tags.DefaultExtendParameters",
+"com.huawei.camerakit.foundation.camera2.tags.EmptyTags",
+"com.huawei.camerakit.foundation.camera2.tags.HuaweiTags",
+"com.huawei.camerakit.foundation.camera2.tags.ModeTags",
+"com.huawei.camerakit.foundation.camera2.tags.SilentCameraCharacteristics",
+"com.huawei.camerakit.foundation.camera2.tags.hisi.GoogleNormalTags",
+"com.huawei.camerakit.foundation.camera2.tags.hisi.GoogleTagsHelper",
+"com.huawei.camerakit.foundation.camera2.tags.hisi.HisiBokehTags",
+"com.huawei.camerakit.foundation.camera2.tags.hisi.HisiForegroundProcessTags",
+"com.huawei.camerakit.foundation.camera2.tags.hisi.HisiHdrTags",
+"com.huawei.camerakit.foundation.camera2.tags.hisi.HisiMultiViewTags",
+"com.huawei.camerakit.foundation.camera2.tags.hisi.HisiNormalTags",
+"com.huawei.camerakit.foundation.camera2.tags.hisi.HisiPortraitTags",
+"com.huawei.camerakit.foundation.camera2.tags.hisi.HisiProModeTags",
+"com.huawei.camerakit.foundation.camera2.tags.hisi.HisiProVideoModeTags",
+"com.huawei.camerakit.foundation.camera2.tags.hisi.HisiSlowMotionTags",
+"com.huawei.camerakit.foundation.camera2.tags.hisi.HisiSlowShutterTags",
+"com.huawei.camerakit.foundation.camera2.tags.hisi.HisiSuperCameraTags",
+"com.huawei.camerakit.foundation.camera2.tags.hisi.HisiSuperNightTags",
+"com.huawei.camerakit.foundation.camera2.tags.hisi.HisiSuperSlowMotionTags",
+"com.huawei.camerakit.foundation.camera2.tags.hisi.HisiVideoTags",
+"com.huawei.camerakit.foundation.camera2.tags.hisi.VirtualVideoTags",
+"com.huawei.camerakit.foundation.camera2.tags.hisi.a",
+"com.huawei.camerakit.foundation.camera2.tags.hisi.b",
+"com.huawei.camerakit.foundation.camera2.tags.hisi.c",
+"com.huawei.camerakit.foundation.camera2.tags.hisi.utils.HisiBeautyCapabilityUtil",
+"com.huawei.camerakit.foundation.camera2.tags.hisi.utils.HisiColorCapabilityUtil",
+"com.huawei.camerakit.foundation.camera2.tags.hisi.utils.HisiExposureCapbilityUtil",
+"com.huawei.camerakit.foundation.camera2.tags.hisi.utils.HisiExposureHintCapabilityUtil",
+"com.huawei.camerakit.foundation.camera2.tags.hisi.utils.HisiFilterCapabilityUtil",
+"com.huawei.camerakit.foundation.camera2.tags.hisi.utils.HisiFlashCapabilityUtil",
+"com.huawei.camerakit.foundation.camera2.tags.hisi.utils.HisiManualExposureCapabilityUtil",
+"com.huawei.camerakit.foundation.camera2.tags.hisi.utils.HisiManualIsoCapabilityUtil",
+"com.huawei.camerakit.foundation.camera2.tags.hisi.utils.HisiMirrorCapabilityUtil",
+"com.huawei.camerakit.foundation.camera2.tags.hisi.utils.HisiRawCapabilityUtil",
+"com.huawei.camerakit.foundation.camera2.tags.hisi.utils.HisiSensorHdrCapabilityUtil",
+"com.huawei.camerakit.foundation.camera2.tags.hisi.utils.HisiSmartCaptureCapabilityUtil",
+"com.huawei.camerakit.foundation.camera2.tags.hisi.utils.HisiWaterMarkCapabilityUtil",
+"com.huawei.camerakit.foundation.camera2.tags.hisi.utils.HisiZoomCapabilityUtil",
+"com.huawei.camerakit.foundation.camera2.utils.AssertUtil",
+"com.huawei.camerakit.foundation.camera2.utils.CameraSceneModeUtil",
+"com.huawei.camerakit.foundation.camera2.utils.CharacteristicsUtil",
+"com.huawei.camerakit.foundation.camera2.utils.CollectionUtil",
+"com.huawei.camerakit.foundation.camera2.utils.CustomConfigurationUtil",
+"com.huawei.camerakit.foundation.camera2.utils.Log",
+"com.huawei.camerakit.foundation.camera2.utils.ReflectClass",
+"com.huawei.camerakit.foundation.camera2.utils.ReflectMethod",
+"com.huawei.camerakit.foundation.camera2.utils.StringUtil",
+"com.huawei.camerakit.foundation.camera2.utils.Util",
+"com.huawei.camerakit.foundation.camera2.utils.constant.AiMovieEffects",
+"com.huawei.camerakit.foundation.camera2.utils.constant.BeautyColors",
+"com.huawei.camerakit.foundation.camera2.utils.constant.BeautyTypes",
+"com.huawei.camerakit.foundation.camera2.utils.constant.ConstantValue",
+"com.huawei.camerakit.foundation.camera2.utils.constant.FeatureValue",
+"com.huawei.camerakit.foundation.camera2.utils.constant.OperationCode",
+"com.huawei.camerakit.foundation.camera2.utils.constant.ValueSet",
+"com.huawei.camerakit.foundation.camera2ex.CameraCharacteristicsEx",
+"com.huawei.camerakit.foundation.camera2ex.CameraMetadataEx",
+"com.huawei.camerakit.foundation.camera2ex.CaptureRequestEx",
+"com.huawei.camerakit.foundation.camera2ex.CaptureResultEx",
+"com.huawei.camerakit.foundation.camera2ex.KeyGenerator",
+"com.huawei.camerakit.impl.BuildConfig",
+"com.huawei.camerakit.impl.CameraInfo",
+"com.huawei.camerakit.impl.ConflictChecker",
+"com.huawei.camerakit.impl.FunctionConflictUtil",
+"com.huawei.camerakit.impl.HwMediaRecorder",
+"com.huawei.camerakit.impl.LivePhoto",
+"com.huawei.camerakit.impl.ModeCharacteristics",
+"com.huawei.camerakit.impl.ModeCharacteristicsHelper",
+"com.huawei.camerakit.impl.ModeConfig",
+"com.huawei.camerakit.impl.ModeFunctionUtil",
+"com.huawei.camerakit.impl.ModeManager",
+"com.huawei.camerakit.impl.ModeResolutionUtil",
+"com.huawei.camerakit.impl.NormalModeCharacteristics",
+"com.huawei.camerakit.impl.R",
+"com.huawei.camerakit.impl.ServiceHostModeManager",
+"com.huawei.camerakit.impl.VersionInfo",
+"com.huawei.camerakit.impl.VirtualCameraManager",
+"com.huawei.camerakit.impl.a0",
+"com.huawei.camerakit.impl.a",
+"com.huawei.camerakit.impl.action.Action",
+"com.huawei.camerakit.impl.action.CaptureAction",
+"com.huawei.camerakit.impl.action.MultiViewPreViewAction",
+"com.huawei.camerakit.impl.action.MultiViewRecordAction",
+"com.huawei.camerakit.impl.action.NormalCaptureAction",
+"com.huawei.camerakit.impl.action.NormalPreviewAction",
+"com.huawei.camerakit.impl.action.NormalRecordAction",
+"com.huawei.camerakit.impl.action.PreviewAction",
+"com.huawei.camerakit.impl.action.ProCaptureAction",
+"com.huawei.camerakit.impl.action.RecordAction",
+"com.huawei.camerakit.impl.action.SlowMotionPreviewAction",
+"com.huawei.camerakit.impl.action.SlowMotionRecordAction",
+"com.huawei.camerakit.impl.action.SuperNightCaptureAction",
+"com.huawei.camerakit.impl.action.SuperSlowPreviewAction",
+"com.huawei.camerakit.impl.action.SuperSlowRecordAction",
+"com.huawei.camerakit.impl.action.a",
+"com.huawei.camerakit.impl.adapter.controller.CameraController",
+"com.huawei.camerakit.impl.adapter.controller.CaptureRequestBuilder",
+"com.huawei.camerakit.impl.adapter.controller.ConstrainedHighSpeedCameraController",
+"com.huawei.camerakit.impl.adapter.controller.MultiCameraController",
+"com.huawei.camerakit.impl.adapter.controller.ServiceHostCameraController",
+"com.huawei.camerakit.impl.adapter.controller.a",
+"com.huawei.camerakit.impl.adapter.controller.b",
+"com.huawei.camerakit.impl.adapter.controller.c",
+"com.huawei.camerakit.impl.adapter.controller.d",
+"com.huawei.camerakit.impl.adapter.controller.e",
+"com.huawei.camerakit.impl.adapter.controller.f",
+"com.huawei.camerakit.impl.adapter.postprocess.CallbackForward",
+"com.huawei.camerakit.impl.adapter.postprocess.HisiPostProcess",
+"com.huawei.camerakit.impl.adapter.postprocess.JpegFileNameUtil",
+"com.huawei.camerakit.impl.adapter.postprocess.PostCamera2",
+"com.huawei.camerakit.impl.adapter.postprocess.PostProcessManager",
+"com.huawei.camerakit.impl.algo.AlgoImpl",
+"com.huawei.camerakit.impl.algo.AlgoManager",
+"com.huawei.camerakit.impl.algo.CinemaGraphAlgoImpl",
+"com.huawei.camerakit.impl.b0",
+"com.huawei.camerakit.impl.b",
+"com.huawei.camerakit.impl.c0",
+"com.huawei.camerakit.impl.c",
+"com.huawei.camerakit.impl.d0",
+"com.huawei.camerakit.impl.d",
+"com.huawei.camerakit.impl.e0",
+"com.huawei.camerakit.impl.e",
+"com.huawei.camerakit.impl.f0",
+"com.huawei.camerakit.impl.f",
+"com.huawei.camerakit.impl.function.CaptureCallbackManagerWrapper",
+"com.huawei.camerakit.impl.function.ModeThermalCallback",
+"com.huawei.camerakit.impl.function.PreCapture",
+"com.huawei.camerakit.impl.function.PreCaptureManager",
+"com.huawei.camerakit.impl.function.PreviewCallbackFunction",
+"com.huawei.camerakit.impl.function.Promise",
+"com.huawei.camerakit.impl.function.ResultHandler",
+"com.huawei.camerakit.impl.function.TemperatureLevelPoller",
+"com.huawei.camerakit.impl.function.exposurehint.ExposureHintExtension",
+"com.huawei.camerakit.impl.function.facedetection.FaceDetectionFunction",
+"com.huawei.camerakit.impl.function.flash.FlashFunction",
+"com.huawei.camerakit.impl.function.focus.Camera3aManager",
+"com.huawei.camerakit.impl.function.focus.ExposureFunction",
+"com.huawei.camerakit.impl.function.focus.FocusFunction",
+"com.huawei.camerakit.impl.function.focus.RectRegion",
+"com.huawei.camerakit.impl.function.focus.a",
+"com.huawei.camerakit.impl.function.focus.b",
+"com.huawei.camerakit.impl.function.focus.c",
+"com.huawei.camerakit.impl.function.focus.d",
+"com.huawei.camerakit.impl.function.masterai.MasterAiFunction",
+"com.huawei.camerakit.impl.function.setzoom.SetZoomFunction",
+"com.huawei.camerakit.impl.function.slowshutterprecapture.SlowShutterPreCaptureFunction",
+"com.huawei.camerakit.impl.function.slowshutterprecapture.SuperNightPreCaptureFunction",
+"com.huawei.camerakit.impl.function.slowshutterprecapture.a",
+"com.huawei.camerakit.impl.g0",
+"com.huawei.camerakit.impl.g",
+"com.huawei.camerakit.impl.h0",
+"com.huawei.camerakit.impl.h",
+"com.huawei.camerakit.impl.i0",
+"com.huawei.camerakit.impl.i",
+"com.huawei.camerakit.impl.j0",
+"com.huawei.camerakit.impl.j",
+"com.huawei.camerakit.impl.k0",
+"com.huawei.camerakit.impl.k",
+"com.huawei.camerakit.impl.l0",
+"com.huawei.camerakit.impl.l",
+"com.huawei.camerakit.impl.m0",
+"com.huawei.camerakit.impl.m",
+"com.huawei.camerakit.impl.mode.BaseMode",
+"com.huawei.camerakit.impl.mode.BokehMode",
+"com.huawei.camerakit.impl.mode.GoogleNormalMode",
+"com.huawei.camerakit.impl.mode.HdrMode",
+"com.huawei.camerakit.impl.mode.MultiViewMode",
+"com.huawei.camerakit.impl.mode.MultiViewModeAdapter",
+"com.huawei.camerakit.impl.mode.MultiViewSubMode",
+"com.huawei.camerakit.impl.mode.NormalMode",
+"com.huawei.camerakit.impl.mode.PortraitMode",
+"com.huawei.camerakit.impl.mode.ProPhotoMode",
+"com.huawei.camerakit.impl.mode.ProVideoMode",
+"com.huawei.camerakit.impl.mode.ServiceHostBaseMode",
+"com.huawei.camerakit.impl.mode.ServiceHostBokehMode",
+"com.huawei.camerakit.impl.mode.SlowMotionMode",
+"com.huawei.camerakit.impl.mode.SuperNightMode",
+"com.huawei.camerakit.impl.mode.SuperSlowMotionMode",
+"com.huawei.camerakit.impl.mode.VideoMode",
+"com.huawei.camerakit.impl.mode.VirtualVideoMode",
+"com.huawei.camerakit.impl.mode.a",
+"com.huawei.camerakit.impl.mode.b",
+"com.huawei.camerakit.impl.mode.c",
+"com.huawei.camerakit.impl.mode.d",
+"com.huawei.camerakit.impl.mode.e",
+"com.huawei.camerakit.impl.mode.f",
+"com.huawei.camerakit.impl.mode.g",
+"com.huawei.camerakit.impl.mode.h",
+"com.huawei.camerakit.impl.mode.i",
+"com.huawei.camerakit.impl.mode.j",
+"com.huawei.camerakit.impl.mode.k",
+"com.huawei.camerakit.impl.mode.l",
+"com.huawei.camerakit.impl.mode.m",
+"com.huawei.camerakit.impl.mode.n",
+"com.huawei.camerakit.impl.mode.o",
+"com.huawei.camerakit.impl.n0",
+"com.huawei.camerakit.impl.n",
+"com.huawei.camerakit.impl.o0",
+"com.huawei.camerakit.impl.o",
+"com.huawei.camerakit.impl.p0",
+"com.huawei.camerakit.impl.p",
+"com.huawei.camerakit.impl.q0",
+"com.huawei.camerakit.impl.q",
+"com.huawei.camerakit.impl.r0",
+"com.huawei.camerakit.impl.s0",
+"com.huawei.camerakit.impl.s",
+"com.huawei.camerakit.impl.t0",
+"com.huawei.camerakit.impl.t",
+"com.huawei.camerakit.impl.u0",
+"com.huawei.camerakit.impl.u",
+"com.huawei.camerakit.impl.utils.ArrayUtil",
+"com.huawei.camerakit.impl.utils.CameraCharacteristicsHelper",
+"com.huawei.camerakit.impl.utils.CameraDeviceEx",
+"com.huawei.camerakit.impl.utils.CameraDeviceHelper",
+"com.huawei.camerakit.impl.utils.CameraManagerHelper",
+"com.huawei.camerakit.impl.utils.CameraUtil",
+"com.huawei.camerakit.impl.utils.CustomConfigurationUtil",
+"com.huawei.camerakit.impl.utils.DeviceUtil",
+"com.huawei.camerakit.impl.utils.ErrorCodeUtil",
+"com.huawei.camerakit.impl.utils.FrameNumberUtil",
+"com.huawei.camerakit.impl.utils.GlobalCameraManager",
+"com.huawei.camerakit.impl.utils.HwPostCameraClassLoaderUtil",
+"com.huawei.camerakit.impl.utils.HwRawResolutionUtil",
+"com.huawei.camerakit.impl.utils.HwSlowMotionResolutionUtil",
+"com.huawei.camerakit.impl.utils.HwVideoResolutionUtil",
+"com.huawei.camerakit.impl.utils.ImageReaderProxy",
+"com.huawei.camerakit.impl.utils.ImageSaver",
+"com.huawei.camerakit.impl.utils.KitUtil",
+"com.huawei.camerakit.impl.utils.ModeCharacteristicsUtil",
+"com.huawei.camerakit.impl.utils.ModeNameUtil",
+"com.huawei.camerakit.impl.utils.OptimalSizeCombination",
+"com.huawei.camerakit.impl.utils.PhotoResolutionUtil",
+"com.huawei.camerakit.impl.utils.PipelineConfigUtil",
+"com.huawei.camerakit.impl.utils.QuickThumbnailUtil",
+"com.huawei.camerakit.impl.utils.SizeUtil",
+"com.huawei.camerakit.impl.utils.SurfaceWrapEx",
+"com.huawei.camerakit.impl.utils.a",
+"com.huawei.camerakit.impl.utils.b",
+"com.huawei.camerakit.impl.utils.c",
+"com.huawei.camerakit.impl.utils.d",
+"com.huawei.camerakit.impl.utils.e",
+"com.huawei.camerakit.impl.utils.f",
+"com.huawei.camerakit.impl.utils.g",
+"com.huawei.camerakit.impl.utils.h",
+"com.huawei.camerakit.impl.utils.i",
+"com.huawei.camerakit.impl.utils.j",
+"com.huawei.camerakit.impl.utils.monitor.ApiFlowRecord",
+"com.huawei.camerakit.impl.utils.monitor.CameraKitMonitor",
+"com.huawei.camerakit.impl.utils.monitor.CameraKitMonitorService",
+"com.huawei.camerakit.impl.utils.monitor.PerformanceDog",
+"com.huawei.camerakit.impl.utils.monitor.PerformanceRecorder",
+"com.huawei.camerakit.impl.utils.monitor.ReportApiData",
+"com.huawei.camerakit.impl.utils.monitor.ReporterData",
+"com.huawei.camerakit.impl.utils.monitor.ReporterUtil",
+"com.huawei.camerakit.impl.v0",
+"com.huawei.camerakit.impl.v",
+"com.huawei.camerakit.impl.w0",
+"com.huawei.camerakit.impl.w",
+"com.huawei.camerakit.impl.x0",
+"com.huawei.camerakit.impl.x",
+"com.huawei.camerakit.impl.y0",
+"com.huawei.camerakit.impl.y",
+"com.huawei.camerakit.impl.z"
+],
+"huaweiEngineLibraries": [
+"/system/priv-app/HwCameraKit/HwCameraKit.apk",
+"/system/framework/hwpostcamera.jar"
+],
+"huaweiEngineModes": [],
+"hmsCorePresent": true,
+"googleServicesPresent": true,
+"usbHost": true,
+"wifiDirect": true
+},
+"cameras": [
+{
+"id": "0",
+"listed": true,
+"facing": "traseira",
+"hardwareLevel": "LIMITED",
+"capabilities": [
+"BACKWARD_COMPATIBLE",
+"MANUAL_POST_PROCESSING",
+"LOGICAL_MULTI_CAMERA",
+"DEPTH_OUTPUT",
+"CONSTRAINED_HIGH_SPEED_VIDEO"
+],
+"isLogical": true,
+"physicalIds": [
+"2",
+"4",
+"5"
+],
+"focalLengthsMm": [
+8.5
+],
+"apertures": [
+2.0
+],
+"sensorWidthMm": 9.83,
+"sensorHeightMm": 7.37,
+"horizontalFovDeg": 60.0760309485773,
+"minFocusDistanceDiopters": 10.0,
+"zoomRatioMin": 1.0,
+"zoomRatioMax": 10.0,
+"maxDigitalZoom": 10.0,
+"isoMin": 50,
+"isoMax": 6400,
+"exposureMinNs": 10000,
+"exposureMaxNs": 1000000000,
+"fpsRanges": [
+{
+"min": 12,
+"max": 15
+},
+{
+"min": 15,
+"max": 15
+},
+{
+"min": 14,
+"max": 20
+},
+{
+"min": 20,
+"max": 20
+},
+{
+"min": 24,
+"max": 24
+},
+{
+"min": 14,
+"max": 25
+},
+{
+"min": 25,
+"max": 25
+},
+{
+"min": 14,
+"max": 30
+},
+{
+"min": 30,
+"max": 30
+},
+{
+"min": 15,
+"max": 60
+},
+{
+"min": 30,
+"max": 60
+},
+{
+"min": 60,
+"max": 60
+}
+],
+"highSpeed": [
+{
+"width": 1920,
+"height": 1080,
+"fpsMin": 30,
+"fpsMax": 120
+},
+{
+"width": 1920,
+"height": 1080,
+"fpsMin": 30,
+"fpsMax": 240
+},
+{
+"width": 1920,
+"height": 1080,
+"fpsMin": 120,
+"fpsMax": 120
+},
+{
+"width": 1920,
+"height": 1080,
+"fpsMin": 240,
+"fpsMax": 240
+}
+],
+"videoSizes": [
+{
+"width": 4096,
+"height": 3072,
+"maxFps": 30.001416066838356
+},
+{
+"width": 4096,
+"height": 2304,
+"maxFps": 30.001416066838356
+},
+{
+"width": 3072,
+"height": 3072,
+"maxFps": 30.001416066838356
+},
+{
+"width": 3840,
+"height": 2160,
+"maxFps": 30.001416066838356
+},
+{
+"width": 3264,
+"height": 2448,
+"maxFps": 30.001416066838356
+},
+{
+"width": 4096,
+"height": 1904,
+"maxFps": 30.001416066838356
+},
+{
+"width": 4096,
+"height": 1832,
+"maxFps": 30.001416066838356
+},
+{
+"width": 4096,
+"height": 1760,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2720,
+"height": 1536,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2560,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 1440,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2416,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2408,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1440,
+"height": 1440,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 1080,
+"maxFps": 60.0000024000001
+},
+{
+"width": 1440,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1248,
+"height": 1088,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 960,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1080,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 768,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1024,
+"height": 768,
+"maxFps": 30.001416066838356
+},
+{
+"width": 960,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1120,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 720,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1072,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1056,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 800,
+"height": 600,
+"maxFps": 30.001416066838356
+},
+{
+"width": 864,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 856,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 640,
+"maxFps": 30.001416066838356
+},
+{
+"width": 800,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 720,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 400,
+"maxFps": 30.001416066838356
+},
+{
+"width": 480,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 360,
+"maxFps": 30.001416066838356
+},
+{
+"width": 672,
+"height": 288,
+"maxFps": 30.001416066838356
+},
+{
+"width": 352,
+"height": 288,
+"maxFps": 30.001416066838356
+},
+{
+"width": 320,
+"height": 240,
+"maxFps": 30.001416066838356
+},
+{
+"width": 176,
+"height": 144,
+"maxFps": 30.001416066838356
+}
+],
+"formats": {
+"JPEG": [
+{
+"width": 7600,
+"height": 5700,
+"maxFps": 30.001416066838356
+},
+{
+"width": 7456,
+"height": 5592,
+"maxFps": 20.0
+},
+{
+"width": 5760,
+"height": 4320,
+"maxFps": 30.001416066838356
+},
+{
+"width": 4320,
+"height": 4320,
+"maxFps": 30.001416066838356
+},
+{
+"width": 5760,
+"height": 2584,
+"maxFps": 30.001416066838356
+},
+{
+"width": 4096,
+"height": 3072,
+"maxFps": 30.001416066838356
+},
+{
+"width": 4096,
+"height": 2304,
+"maxFps": 30.001416066838356
+},
+{
+"width": 3072,
+"height": 3072,
+"maxFps": 30.001416066838356
+},
+{
+"width": 4096,
+"height": 2160,
+"maxFps": 30.001416066838356
+},
+{
+"width": 3840,
+"height": 2160,
+"maxFps": 30.001416066838356
+},
+{
+"width": 3264,
+"height": 2448,
+"maxFps": 30.001416066838356
+},
+{
+"width": 4096,
+"height": 1904,
+"maxFps": 30.001416066838356
+},
+{
+"width": 4096,
+"height": 1832,
+"maxFps": 30.001416066838356
+},
+{
+"width": 4096,
+"height": 1760,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2560,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2416,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2408,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 1080,
+"maxFps": 60.0000024000001
+},
+{
+"width": 1280,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 720,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 640,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 320,
+"height": 240,
+"maxFps": 30.001416066838356
+}
+],
+"PRIVATE": [
+{
+"width": 4096,
+"height": 3072,
+"maxFps": 30.001416066838356
+},
+{
+"width": 4096,
+"height": 2304,
+"maxFps": 30.001416066838356
+},
+{
+"width": 3072,
+"height": 3072,
+"maxFps": 30.001416066838356
+},
+{
+"width": 3840,
+"height": 2160,
+"maxFps": 30.001416066838356
+},
+{
+"width": 3264,
+"height": 2448,
+"maxFps": 30.001416066838356
+},
+{
+"width": 4096,
+"height": 1904,
+"maxFps": 30.001416066838356
+},
+{
+"width": 4096,
+"height": 1832,
+"maxFps": 30.001416066838356
+},
+{
+"width": 4096,
+"height": 1760,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2720,
+"height": 1536,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2560,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 1440,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2416,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2408,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1440,
+"height": 1440,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 1080,
+"maxFps": 60.0000024000001
+},
+{
+"width": 1440,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1248,
+"height": 1088,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 960,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1080,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 768,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1024,
+"height": 768,
+"maxFps": 30.001416066838356
+},
+{
+"width": 960,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1120,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 720,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1072,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1056,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 800,
+"height": 600,
+"maxFps": 30.001416066838356
+},
+{
+"width": 864,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 856,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 640,
+"maxFps": 30.001416066838356
+},
+{
+"width": 800,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 720,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 400,
+"maxFps": 30.001416066838356
+},
+{
+"width": 480,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 360,
+"maxFps": 30.001416066838356
+},
+{
+"width": 672,
+"height": 288,
+"maxFps": 30.001416066838356
+},
+{
+"width": 352,
+"height": 288,
+"maxFps": 30.001416066838356
+},
+{
+"width": 320,
+"height": 240,
+"maxFps": 30.001416066838356
+},
+{
+"width": 176,
+"height": 144,
+"maxFps": 30.001416066838356
+}
+],
+"YUV_420_888": [
+{
+"width": 4096,
+"height": 3072,
+"maxFps": 30.001416066838356
+},
+{
+"width": 4096,
+"height": 2304,
+"maxFps": 30.001416066838356
+},
+{
+"width": 3072,
+"height": 3072,
+"maxFps": 30.001416066838356
+},
+{
+"width": 3840,
+"height": 2160,
+"maxFps": 30.001416066838356
+},
+{
+"width": 3264,
+"height": 2448,
+"maxFps": 30.001416066838356
+},
+{
+"width": 4096,
+"height": 1904,
+"maxFps": 30.001416066838356
+},
+{
+"width": 4096,
+"height": 1832,
+"maxFps": 30.001416066838356
+},
+{
+"width": 4096,
+"height": 1760,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2720,
+"height": 1536,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2560,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 1440,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2416,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2408,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1440,
+"height": 1440,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 1080,
+"maxFps": 60.0000024000001
+},
+{
+"width": 1440,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1248,
+"height": 1088,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 960,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1080,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 768,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1024,
+"height": 768,
+"maxFps": 30.001416066838356
+},
+{
+"width": 960,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1120,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 720,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1072,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1056,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 800,
+"height": 600,
+"maxFps": 30.001416066838356
+},
+{
+"width": 864,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 856,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 640,
+"maxFps": 30.001416066838356
+},
+{
+"width": 800,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 720,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 400,
+"maxFps": 30.001416066838356
+},
+{
+"width": 480,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 360,
+"maxFps": 30.001416066838356
+},
+{
+"width": 672,
+"height": 288,
+"maxFps": 30.001416066838356
+},
+{
+"width": 352,
+"height": 288,
+"maxFps": 30.001416066838356
+},
+{
+"width": 320,
+"height": 240,
+"maxFps": 30.001416066838356
+},
+{
+"width": 176,
+"height": 144,
+"maxFps": 30.001416066838356
+}
+],
+"DEPTH16": [
+{
+"width": 960,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 992,
+"height": 558,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 480,
+"maxFps": 30.001416066838356
+}
+]
+},
+"highResolutionFormats": {},
+"dynamicRangeProfiles": [],
+"opticalStabilization": [
+"ON"
+],
+"videoStabilization": [
+"OFF",
+"ON"
+],
+"tonemapModes": [
+"CONTRAST_CURVE",
+"FAST",
+"HIGH_QUALITY"
+],
+"tonemapMaxCurvePoints": 257,
+"edgeModes": [
+"OFF",
+"FAST",
+"HIGH_QUALITY"
+],
+"noiseReductionModes": [
+"OFF",
+"FAST",
+"HIGH_QUALITY"
+],
+"awbModes": [
+"AUTO",
+"OFF",
+"INCANDESCENT",
+"FLUORESCENT",
+"DAYLIGHT",
+"CLOUDY_DAYLIGHT"
+],
+"afModes": [
+"OFF",
+"AUTO",
+"MACRO",
+"CONTINUOUS_VIDEO",
+"CONTINUOUS_PICTURE"
+],
+"aeModes": [
+"OFF",
+"ON",
+"ON_AUTO_FLASH",
+"ON_ALWAYS_FLASH"
+],
+"antibandingModes": [
+"AUTO",
+"50HZ",
+"60HZ"
+],
+"faceDetectModes": [
+"OFF",
+"SIMPLE",
+"FULL"
+],
+"oisDataModes": [],
+"maxRegionsAe": 1,
+"maxRegionsAf": 1,
+"maxRegionsAwb": 0,
+"aeLockAvailable": true,
+"awbLockAvailable": true,
+"zslRequestKey": false,
+"extensions": [],
+"requestKeys": [
+"android.blackLevel.lock",
+"android.colorCorrection.aberrationMode",
+"android.colorCorrection.gains",
+"android.colorCorrection.mode",
+"android.colorCorrection.transform",
+"android.control.aeAntibandingMode",
+"android.control.aeExposureCompensation",
+"android.control.aeMode",
+"android.control.aePrecaptureTrigger",
+"android.control.aeRegions",
+"android.control.aeTargetFpsRange",
+"android.control.afMode",
+"android.control.afRegions",
+"android.control.afTrigger",
+"android.control.awbLock",
+"android.control.awbMode",
+"android.control.captureIntent",
+"android.control.effectMode",
+"android.control.mode",
+"android.control.sceneMode",
+"android.control.videoStabilizationMode",
+"android.control.zoomRatio",
+"android.edge.mode",
+"android.flash.mode",
+"android.hotPixel.mode",
+"android.jpeg.gpsLocation",
+"android.jpeg.orientation",
+"android.jpeg.quality",
+"android.jpeg.thumbnailQuality",
+"android.jpeg.thumbnailSize",
+"android.lens.aperture",
+"android.lens.filterDensity",
+"android.lens.focalLength",
+"android.lens.focusDistance",
+"android.lens.opticalStabilizationMode",
+"android.noiseReduction.mode",
+"android.scaler.cropRegion",
+"android.sensor.frameDuration",
+"android.sensor.testPatternMode",
+"android.shading.mode",
+"android.statistics.faceDetectMode",
+"android.statistics.hotPixelMapMode",
+"android.statistics.lensShadingMapMode",
+"android.tonemap.curve",
+"android.tonemap.mode",
+"com.huawei.capture.metadata.cameraSessionSceneMode",
+"com.huawei.capture.metadata.stellarRepairMode",
+"com.huawei.capture.metadata.dmWaterMarkMode",
+"com.huawei.capture.metadata.hwTofRepairMode",
+"com.huawei.capture.metadata.cuvaStateVideoMode"
+],
+"vendorKeyCount": 0,
+"tests": {
+"video": [
+{
+"label": "4K30",
+"width": 3840,
+"height": 2160,
+"targetFps": 30,
+"sessionMode": "NORMAL",
+"status": "OK",
+"codec": "OMX.hisi.video.encoder.hevc",
+"bitrateMbps": 99.5328,
+"captureFps": 30.062236638214255,
+"encodedFps": 30.062236638214255,
+"capturedFrames": 88,
+"encodedFrames": 88,
+"gaps": 0,
+"p95IntervalMs": 33.337,
+"maxIntervalMs": 33.382,
+"failedCaptures": 0,
+"detail": "",
+"route": "DIRETO",
+"medianFrameDurationMs": 33.333333,
+"medianExposureMs": 8.216,
+"medianIso": 88,
+"gpuDrawP95Ms": null,
+"thermalStatus": 1
+},
+{
+"label": "4K30 pela GPU",
+"width": 3840,
+"height": 2160,
+"targetFps": 30,
+"sessionMode": "NORMAL",
+"status": "LIMITADO",
+"codec": "OMX.hisi.video.encoder.hevc",
+"bitrateMbps": 99.5328,
+"captureFps": 26.64933937071504,
+"encodedFps": 26.307681173654593,
+"capturedFrames": 78,
+"encodedFrames": 77,
+"gaps": 1,
+"p95IntervalMs": 37.058,
+"maxIntervalMs": 71.911,
+"failedCaptures": 0,
+"detail": "",
+"route": "GPU",
+"medianFrameDurationMs": 37.037037,
+"medianExposureMs": 5.52,
+"medianIso": 88,
+"gpuDrawP95Ms": 10.667187,
+"thermalStatus": 2
+},
+{
+"label": "4K24",
+"width": 3840,
+"height": 2160,
+"targetFps": 24,
+"sessionMode": "NORMAL",
+"status": "OK",
+"codec": "OMX.hisi.video.encoder.hevc",
+"bitrateMbps": 79.62624,
+"captureFps": 24.001318892146337,
+"encodedFps": 24.001318892146337,
+"capturedFrames": 70,
+"encodedFrames": 70,
+"gaps": 0,
+"p95IntervalMs": 41.665,
+"maxIntervalMs": 41.665,
+"failedCaptures": 0,
+"detail": "",
+"route": "DIRETO",
+"medianFrameDurationMs": 41.666666,
+"medianExposureMs": 8.333,
+"medianIso": 89,
+"gpuDrawP95Ms": null,
+"thermalStatus": 2
+},
+{
+"label": "1080p60",
+"width": 1920,
+"height": 1080,
+"targetFps": 60,
+"sessionMode": "NORMAL",
+"status": "OK",
+"codec": "OMX.hisi.video.encoder.hevc",
+"bitrateMbps": 49.7664,
+"captureFps": 59.948674711573865,
+"encodedFps": 59.948674711573865,
+"capturedFrames": 175,
+"encodedFrames": 175,
+"gaps": 0,
+"p95IntervalMs": 16.681,
+"maxIntervalMs": 16.681,
+"failedCaptures": 0,
+"detail": "",
+"route": "DIRETO",
+"medianFrameDurationMs": 16.666666,
+"medianExposureMs": 8.333,
+"medianIso": 88,
+"gpuDrawP95Ms": null,
+"thermalStatus": 2
+},
+{
+"label": "1080p120",
+"width": 1920,
+"height": 1080,
+"targetFps": 120,
+"sessionMode": "ALTA_VELOCIDADE",
+"status": "OK",
+"codec": "OMX.hisi.video.encoder.hevc",
+"bitrateMbps": 99.5328,
+"captureFps": 119.88127458395925,
+"encodedFps": 119.88127458395925,
+"capturedFrames": 344,
+"encodedFrames": 344,
+"gaps": 0,
+"p95IntervalMs": 8.367,
+"maxIntervalMs": 8.367,
+"failedCaptures": 0,
+"detail": "",
+"route": "PREVIA_E_CODIFICADOR",
+"medianFrameDurationMs": 8.333333,
+"medianExposureMs": 8.225,
+"medianIso": 89,
+"gpuDrawP95Ms": null,
+"thermalStatus": 2
+},
+{
+"label": "1080p240",
+"width": 1920,
+"height": 1080,
+"targetFps": 240,
+"sessionMode": "ALTA_VELOCIDADE",
+"status": "OK",
+"codec": "OMX.hisi.video.encoder.hevc",
+"bitrateMbps": 100.0,
+"captureFps": 239.52633001564195,
+"encodedFps": 239.52633001564195,
+"capturedFrames": 696,
+"encodedFrames": 696,
+"gaps": 0,
+"p95IntervalMs": 4.233334,
+"maxIntervalMs": 4.233334,
+"failedCaptures": 0,
+"detail": "",
+"route": "PREVIA_E_CODIFICADOR",
+"medianFrameDurationMs": 4.166666,
+"medianExposureMs": 4.066,
+"medianIso": 180,
+"gpuDrawP95Ms": null,
+"thermalStatus": 2
+}
+],
+"tonemapCurve": {
+"status": "OK",
+"honored": false,
+"detail": "brilho médio 130.4 × 130.6, distância de histograma 0.01"
+},
+"tonemapGamma": {
+"status": "NAO_SUPORTADO",
+"honored": null,
+"detail": "O aparelho não anuncia o modo de gama."
+},
+"edgeOff": {
+"status": "OK",
+"honored": false,
+"detail": "variância do laplaciano 656.1 e 646.2 (ligada) × 640.2 (desligada)"
+},
+"noiseReductionOff": {
+"status": "OK",
+"honored": true,
+"detail": "laplaciano 656.8 e 653.3 × 646.5, ruído temporal 0.39 e 0.44 × 0.73"
+},
+"manualWhiteBalance": {
+"status": "OK",
+"honored": false,
+"detail": "com ganho vermelho U 123.7, V 132.0; com ganho azul U 123.8, V 132.0"
+},
+"manualExposure": {
+"status": "OK",
+"honored": true,
+"detail": "brilho médio 132.1 (exposição cheia) × 94.2 (1/4); pedido 2064 µs, informado 2064 µs (chaves não anunciadas pelo aparelho)"
+},
+"tenBit": {
+"status": "NAO_SUPORTADO",
+"honored": null,
+"detail": "Perfis de faixa dinâmica exigem Android 13 (API 31 neste aparelho)."
+},
+"physicalStreams": [
+{
+"physicalId": "2",
+"status": "OK",
+"focalLengthMm": null,
+"detail": ""
+},
+{
+"physicalId": "4",
+"status": "OK",
+"focalLengthMm": null,
+"detail": ""
+},
+{
+"physicalId": "5",
+"status": "OK",
+"focalLengthMm": 15.0,
+"detail": ""
+}
+],
+"zoomSteps": [
+{
+"ratio": 1.0,
+"activePhysicalId": "2",
+"focalLengthMm": 8.5
+},
+{
+"ratio": 2.0,
+"activePhysicalId": "2",
+"focalLengthMm": 8.5
+},
+{
+"ratio": 3.5,
+"activePhysicalId": "2",
+"focalLengthMm": 8.5
+},
+{
+"ratio": 5.0,
+"activePhysicalId": "5",
+"focalLengthMm": 15.0
+},
+{
+"ratio": 10.0,
+"activePhysicalId": "5",
+"focalLengthMm": 15.0
+}
+]
+}
+},
+{
+"id": "1",
+"listed": true,
+"facing": "frontal",
+"hardwareLevel": "LIMITED",
+"capabilities": [
+"BACKWARD_COMPATIBLE",
+"MANUAL_POST_PROCESSING",
+"CONSTRAINED_HIGH_SPEED_VIDEO"
+],
+"isLogical": false,
+"physicalIds": [],
+"focalLengthsMm": [
+3.06
+],
+"apertures": [
+2.0
+],
+"sensorWidthMm": 3.45,
+"sensorHeightMm": 2.59,
+"horizontalFovDeg": 58.822132206641605,
+"minFocusDistanceDiopters": 7.142857,
+"zoomRatioMin": 1.0,
+"zoomRatioMax": 6.0,
+"maxDigitalZoom": 6.0,
+"isoMin": 50,
+"isoMax": 3200,
+"exposureMinNs": 100000,
+"exposureMaxNs": 1000000000,
+"fpsRanges": [
+{
+"min": 12,
+"max": 15
+},
+{
+"min": 15,
+"max": 15
+},
+{
+"min": 14,
+"max": 20
+},
+{
+"min": 20,
+"max": 20
+},
+{
+"min": 24,
+"max": 24
+},
+{
+"min": 14,
+"max": 25
+},
+{
+"min": 25,
+"max": 25
+},
+{
+"min": 14,
+"max": 30
+},
+{
+"min": 30,
+"max": 30
+}
+],
+"highSpeed": [
+{
+"width": 1280,
+"height": 720,
+"fpsMin": 30,
+"fpsMax": 240
+},
+{
+"width": 1280,
+"height": 720,
+"fpsMin": 240,
+"fpsMax": 240
+},
+{
+"width": 1920,
+"height": 1080,
+"fpsMin": 30,
+"fpsMax": 120
+},
+{
+"width": 1920,
+"height": 1080,
+"fpsMin": 30,
+"fpsMax": 240
+},
+{
+"width": 1920,
+"height": 1080,
+"fpsMin": 120,
+"fpsMax": 120
+},
+{
+"width": 1920,
+"height": 1080,
+"fpsMin": 240,
+"fpsMax": 240
+}
+],
+"videoSizes": [
+{
+"width": 3584,
+"height": 2688,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2400,
+"height": 2400,
+"maxFps": 30.001416066838356
+},
+{
+"width": 3200,
+"height": 1488,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2720,
+"height": 1536,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 1440,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2416,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1440,
+"height": 1440,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 888,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1440,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1248,
+"height": 1088,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1248,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 960,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1088,
+"height": 1088,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1584,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1440,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 768,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1024,
+"height": 768,
+"maxFps": 30.001416066838356
+},
+{
+"width": 960,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1120,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 960,
+"height": 540,
+"maxFps": 30.001416066838356
+},
+{
+"width": 720,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1056,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 800,
+"height": 600,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 640,
+"maxFps": 30.001416066838356
+},
+{
+"width": 720,
+"height": 540,
+"maxFps": 30.001416066838356
+},
+{
+"width": 800,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 720,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 400,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 360,
+"maxFps": 30.001416066838356
+},
+{
+"width": 544,
+"height": 408,
+"maxFps": 30.001416066838356
+},
+{
+"width": 480,
+"height": 360,
+"maxFps": 30.001416066838356
+},
+{
+"width": 400,
+"height": 400,
+"maxFps": 30.001416066838356
+},
+{
+"width": 352,
+"height": 288,
+"maxFps": 30.001416066838356
+},
+{
+"width": 320,
+"height": 240,
+"maxFps": 30.001416066838356
+},
+{
+"width": 208,
+"height": 144,
+"maxFps": 30.001416066838356
+},
+{
+"width": 176,
+"height": 144,
+"maxFps": 30.001416066838356
+}
+],
+"formats": {
+"JPEG": [
+{
+"width": 3584,
+"height": 2688,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2400,
+"height": 2400,
+"maxFps": 30.001416066838356
+},
+{
+"width": 3200,
+"height": 1488,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 1440,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2336,
+"height": 1088,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1440,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1248,
+"height": 1088,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 960,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1088,
+"height": 1088,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1584,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 768,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1024,
+"height": 768,
+"maxFps": 30.001416066838356
+},
+{
+"width": 960,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 720,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 800,
+"height": 600,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 640,
+"maxFps": 30.001416066838356
+},
+{
+"width": 800,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 720,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 400,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 360,
+"maxFps": 30.001416066838356
+},
+{
+"width": 352,
+"height": 288,
+"maxFps": 30.001416066838356
+},
+{
+"width": 320,
+"height": 240,
+"maxFps": 30.001416066838356
+},
+{
+"width": 176,
+"height": 144,
+"maxFps": 30.001416066838356
+}
+],
+"PRIVATE": [
+{
+"width": 3584,
+"height": 2688,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2400,
+"height": 2400,
+"maxFps": 30.001416066838356
+},
+{
+"width": 3200,
+"height": 1488,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2720,
+"height": 1536,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 1440,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2416,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1440,
+"height": 1440,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 888,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1440,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1248,
+"height": 1088,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1248,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 960,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1088,
+"height": 1088,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1584,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1440,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 768,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1024,
+"height": 768,
+"maxFps": 30.001416066838356
+},
+{
+"width": 960,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1120,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 960,
+"height": 540,
+"maxFps": 30.001416066838356
+},
+{
+"width": 720,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1056,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 800,
+"height": 600,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 640,
+"maxFps": 30.001416066838356
+},
+{
+"width": 720,
+"height": 540,
+"maxFps": 30.001416066838356
+},
+{
+"width": 800,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 720,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 400,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 360,
+"maxFps": 30.001416066838356
+},
+{
+"width": 544,
+"height": 408,
+"maxFps": 30.001416066838356
+},
+{
+"width": 480,
+"height": 360,
+"maxFps": 30.001416066838356
+},
+{
+"width": 400,
+"height": 400,
+"maxFps": 30.001416066838356
+},
+{
+"width": 352,
+"height": 288,
+"maxFps": 30.001416066838356
+},
+{
+"width": 320,
+"height": 240,
+"maxFps": 30.001416066838356
+},
+{
+"width": 208,
+"height": 144,
+"maxFps": 30.001416066838356
+},
+{
+"width": 176,
+"height": 144,
+"maxFps": 30.001416066838356
+}
+],
+"YUV_420_888": [
+{
+"width": 3584,
+"height": 2688,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2400,
+"height": 2400,
+"maxFps": 30.001416066838356
+},
+{
+"width": 3200,
+"height": 1488,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2720,
+"height": 1536,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 1440,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2416,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1440,
+"height": 1440,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 888,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1440,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1248,
+"height": 1088,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1248,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 960,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1088,
+"height": 1088,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1584,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1440,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 768,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1024,
+"height": 768,
+"maxFps": 30.001416066838356
+},
+{
+"width": 960,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1120,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 960,
+"height": 540,
+"maxFps": 30.001416066838356
+},
+{
+"width": 720,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1056,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 800,
+"height": 600,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 640,
+"maxFps": 30.001416066838356
+},
+{
+"width": 720,
+"height": 540,
+"maxFps": 30.001416066838356
+},
+{
+"width": 800,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 720,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 400,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 360,
+"maxFps": 30.001416066838356
+},
+{
+"width": 544,
+"height": 408,
+"maxFps": 30.001416066838356
+},
+{
+"width": 480,
+"height": 360,
+"maxFps": 30.001416066838356
+},
+{
+"width": 400,
+"height": 400,
+"maxFps": 30.001416066838356
+},
+{
+"width": 352,
+"height": 288,
+"maxFps": 30.001416066838356
+},
+{
+"width": 320,
+"height": 240,
+"maxFps": 30.001416066838356
+},
+{
+"width": 208,
+"height": 144,
+"maxFps": 30.001416066838356
+},
+{
+"width": 176,
+"height": 144,
+"maxFps": 30.001416066838356
+}
+]
+},
+"highResolutionFormats": {},
+"dynamicRangeProfiles": [],
+"opticalStabilization": [
+"OFF"
+],
+"videoStabilization": [
+"OFF",
+"ON"
+],
+"tonemapModes": [
+"CONTRAST_CURVE",
+"FAST",
+"HIGH_QUALITY"
+],
+"tonemapMaxCurvePoints": 257,
+"edgeModes": [
+"OFF",
+"FAST",
+"HIGH_QUALITY"
+],
+"noiseReductionModes": [
+"OFF",
+"FAST",
+"HIGH_QUALITY"
+],
+"awbModes": [
+"AUTO",
+"OFF",
+"INCANDESCENT",
+"FLUORESCENT",
+"DAYLIGHT",
+"CLOUDY_DAYLIGHT"
+],
+"afModes": [
+"OFF",
+"AUTO",
+"MACRO",
+"CONTINUOUS_VIDEO",
+"CONTINUOUS_PICTURE"
+],
+"aeModes": [
+"OFF",
+"ON"
+],
+"antibandingModes": [
+"AUTO",
+"50HZ",
+"60HZ"
+],
+"faceDetectModes": [
+"OFF",
+"SIMPLE",
+"FULL"
+],
+"oisDataModes": [],
+"maxRegionsAe": 1,
+"maxRegionsAf": 1,
+"maxRegionsAwb": 0,
+"aeLockAvailable": true,
+"awbLockAvailable": true,
+"zslRequestKey": false,
+"extensions": [],
+"requestKeys": [
+"android.blackLevel.lock",
+"android.colorCorrection.aberrationMode",
+"android.colorCorrection.gains",
+"android.colorCorrection.mode",
+"android.colorCorrection.transform",
+"android.control.aeAntibandingMode",
+"android.control.aeExposureCompensation",
+"android.control.aeMode",
+"android.control.aePrecaptureTrigger",
+"android.control.aeRegions",
+"android.control.aeTargetFpsRange",
+"android.control.afMode",
+"android.control.afRegions",
+"android.control.afTrigger",
+"android.control.awbLock",
+"android.control.awbMode",
+"android.control.captureIntent",
+"android.control.effectMode",
+"android.control.mode",
+"android.control.sceneMode",
+"android.control.videoStabilizationMode",
+"android.control.zoomRatio",
+"android.edge.mode",
+"android.flash.mode",
+"android.hotPixel.mode",
+"android.jpeg.gpsLocation",
+"android.jpeg.orientation",
+"android.jpeg.quality",
+"android.jpeg.thumbnailQuality",
+"android.jpeg.thumbnailSize",
+"android.lens.aperture",
+"android.lens.filterDensity",
+"android.lens.focalLength",
+"android.lens.focusDistance",
+"android.lens.opticalStabilizationMode",
+"android.noiseReduction.mode",
+"android.scaler.cropRegion",
+"android.sensor.frameDuration",
+"android.sensor.testPatternMode",
+"android.shading.mode",
+"android.statistics.faceDetectMode",
+"android.statistics.hotPixelMapMode",
+"android.statistics.lensShadingMapMode",
+"android.tonemap.curve",
+"android.tonemap.mode",
+"com.huawei.capture.metadata.cameraSessionSceneMode",
+"com.huawei.capture.metadata.stellarRepairMode",
+"com.huawei.capture.metadata.dmWaterMarkMode",
+"com.huawei.capture.metadata.hwTofRepairMode",
+"com.huawei.capture.metadata.cuvaStateVideoMode"
+],
+"vendorKeyCount": 0,
+"tests": {
+"video": [
+{
+"label": "1080p30",
+"width": 1920,
+"height": 1080,
+"targetFps": 30,
+"sessionMode": "NORMAL",
+"status": "LIMITADO",
+"codec": "OMX.hisi.video.encoder.hevc",
+"bitrateMbps": 24.8832,
+"captureFps": 26.964117595453928,
+"encodedFps": 26.964117595453928,
+"capturedFrames": 81,
+"encodedFrames": 81,
+"gaps": 0,
+"p95IntervalMs": 37.04,
+"maxIntervalMs": 40.373,
+"failedCaptures": 0,
+"detail": "",
+"route": "DIRETO",
+"medianFrameDurationMs": 37.037037,
+"medianExposureMs": 16.666,
+"medianIso": 200,
+"gpuDrawP95Ms": null,
+"thermalStatus": 2
+},
+{
+"label": "1080p30 pela GPU",
+"width": 1920,
+"height": 1080,
+"targetFps": 30,
+"sessionMode": "NORMAL",
+"status": "LIMITADO",
+"codec": "OMX.hisi.video.encoder.hevc",
+"bitrateMbps": 24.8832,
+"captureFps": 27.0841232869292,
+"encodedFps": 26.749751394497974,
+"capturedFrames": 81,
+"encodedFrames": 80,
+"gaps": 0,
+"p95IntervalMs": 37.04,
+"maxIntervalMs": 37.04,
+"failedCaptures": 0,
+"detail": "",
+"route": "GPU",
+"medianFrameDurationMs": 37.037037,
+"medianExposureMs": 16.666,
+"medianIso": 159,
+"gpuDrawP95Ms": 4.979375,
+"thermalStatus": 2
+},
+{
+"label": "2720x1536p30",
+"width": 2720,
+"height": 1536,
+"targetFps": 30,
+"sessionMode": "NORMAL",
+"status": "LIMITADO",
+"codec": "OMX.hisi.video.encoder.hevc",
+"bitrateMbps": 50.13504,
+"captureFps": 26.99829833582489,
+"encodedFps": 26.99829833582489,
+"capturedFrames": 80,
+"encodedFrames": 80,
+"gaps": 0,
+"p95IntervalMs": 37.04,
+"maxIntervalMs": 37.04,
+"failedCaptures": 0,
+"detail": "",
+"route": "DIRETO",
+"medianFrameDurationMs": 37.037037,
+"medianExposureMs": 16.666,
+"medianIso": 209,
+"gpuDrawP95Ms": null,
+"thermalStatus": 2
+},
+{
+"label": "1080p120",
+"width": 1920,
+"height": 1080,
+"targetFps": 120,
+"sessionMode": "ALTA_VELOCIDADE",
+"status": "OK",
+"codec": "OMX.hisi.video.encoder.hevc",
+"bitrateMbps": 99.5328,
+"captureFps": 120.03500131950196,
+"encodedFps": 120.03500131950196,
+"capturedFrames": 352,
+"encodedFrames": 352,
+"gaps": 0,
+"p95IntervalMs": 8.333334,
+"maxIntervalMs": 8.333334,
+"failedCaptures": 0,
+"detail": "",
+"route": "PREVIA_E_CODIFICADOR",
+"medianFrameDurationMs": 8.333333,
+"medianExposureMs": 8.126,
+"medianIso": 378,
+"gpuDrawP95Ms": null,
+"thermalStatus": 2
+},
+{
+"label": "1080p240",
+"width": 1920,
+"height": 1080,
+"targetFps": 240,
+"sessionMode": "ALTA_VELOCIDADE",
+"status": "OK",
+"codec": "OMX.hisi.video.encoder.hevc",
+"bitrateMbps": 100.0,
+"captureFps": 240.1689986613088,
+"encodedFps": 240.1689986613088,
+"capturedFrames": 696,
+"encodedFrames": 696,
+"gaps": 0,
+"p95IntervalMs": 4.166667,
+"maxIntervalMs": 4.166667,
+"failedCaptures": 0,
+"detail": "",
+"route": "PREVIA_E_CODIFICADOR",
+"medianFrameDurationMs": 4.166666,
+"medianExposureMs": 4.032,
+"medianIso": 735,
+"gpuDrawP95Ms": null,
+"thermalStatus": 2
+}
+],
+"tonemapCurve": {
+"status": "OK",
+"honored": true,
+"detail": "brilho médio 211.8 × 221.7, distância de histograma 0.13"
+},
+"tonemapGamma": {
+"status": "NAO_SUPORTADO",
+"honored": null,
+"detail": "O aparelho não anuncia o modo de gama."
+},
+"edgeOff": {
+"status": "OK",
+"honored": false,
+"detail": "variância do laplaciano 27.7 e 28.4 (ligada) × 28.2 (desligada)"
+},
+"noiseReductionOff": {
+"status": "OK",
+"honored": false,
+"detail": "laplaciano 28.9 e 29.7 × 29.3, ruído temporal 0.28 e 0.28 × 0.27"
+},
+"manualWhiteBalance": {
+"status": "OK",
+"honored": false,
+"detail": "com ganho vermelho U 123.5, V 144.9; com ganho azul U 123.5, V 144.9"
+},
+"manualExposure": {
+"status": "OK",
+"honored": true,
+"detail": "brilho médio 113.2 (exposição cheia) × 84.5 (1/4); pedido 4166 µs, informado 4166 µs (chaves não anunciadas pelo aparelho)"
+},
+"tenBit": {
+"status": "NAO_SUPORTADO",
+"honored": null,
+"detail": "Perfis de faixa dinâmica exigem Android 13 (API 31 neste aparelho)."
+},
+"physicalStreams": [],
+"zoomSteps": []
+}
+},
+{
+"id": "2",
+"listed": true,
+"facing": "traseira",
+"hardwareLevel": "LIMITED",
+"capabilities": [
+"BACKWARD_COMPATIBLE",
+"MANUAL_POST_PROCESSING"
+],
+"isLogical": false,
+"physicalIds": [],
+"focalLengthsMm": [
+8.5
+],
+"apertures": [
+2.0
+],
+"sensorWidthMm": 9.83,
+"sensorHeightMm": 7.37,
+"horizontalFovDeg": 60.0760309485773,
+"minFocusDistanceDiopters": 10.0,
+"zoomRatioMin": 1.0,
+"zoomRatioMax": 10.0,
+"maxDigitalZoom": 10.0,
+"isoMin": 50,
+"isoMax": 6400,
+"exposureMinNs": 10000,
+"exposureMaxNs": 1000000000,
+"fpsRanges": [
+{
+"min": 12,
+"max": 15
+},
+{
+"min": 15,
+"max": 15
+},
+{
+"min": 14,
+"max": 20
+},
+{
+"min": 20,
+"max": 20
+},
+{
+"min": 24,
+"max": 24
+},
+{
+"min": 14,
+"max": 25
+},
+{
+"min": 25,
+"max": 25
+},
+{
+"min": 14,
+"max": 30
+},
+{
+"min": 30,
+"max": 30
+},
+{
+"min": 15,
+"max": 60
+},
+{
+"min": 30,
+"max": 60
+},
+{
+"min": 60,
+"max": 60
+}
+],
+"highSpeed": [],
+"videoSizes": [
+{
+"width": 4096,
+"height": 3072,
+"maxFps": 30.001416066838356
+},
+{
+"width": 4096,
+"height": 2304,
+"maxFps": 30.001416066838356
+},
+{
+"width": 3072,
+"height": 3072,
+"maxFps": 30.001416066838356
+},
+{
+"width": 3840,
+"height": 2160,
+"maxFps": 30.001416066838356
+},
+{
+"width": 3264,
+"height": 2448,
+"maxFps": 30.001416066838356
+},
+{
+"width": 4096,
+"height": 1904,
+"maxFps": 30.001416066838356
+},
+{
+"width": 4096,
+"height": 1832,
+"maxFps": 30.001416066838356
+},
+{
+"width": 4096,
+"height": 1760,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2720,
+"height": 1536,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2560,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 1440,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2416,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2408,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2408,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2332,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1440,
+"height": 1440,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 1080,
+"maxFps": 60.0000024000001
+},
+{
+"width": 1440,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1248,
+"height": 1088,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 960,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1080,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 768,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1024,
+"height": 768,
+"maxFps": 30.001416066838356
+},
+{
+"width": 960,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 720,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1072,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1056,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 800,
+"height": 600,
+"maxFps": 30.001416066838356
+},
+{
+"width": 864,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 856,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 640,
+"maxFps": 30.001416066838356
+},
+{
+"width": 800,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 720,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 400,
+"maxFps": 30.001416066838356
+},
+{
+"width": 480,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 360,
+"maxFps": 30.001416066838356
+},
+{
+"width": 672,
+"height": 288,
+"maxFps": 30.001416066838356
+},
+{
+"width": 352,
+"height": 288,
+"maxFps": 30.001416066838356
+},
+{
+"width": 320,
+"height": 240,
+"maxFps": 30.001416066838356
+},
+{
+"width": 176,
+"height": 144,
+"maxFps": 30.001416066838356
+}
+],
+"formats": {
+"JPEG": [
+{
+"width": 7456,
+"height": 5592,
+"maxFps": 20.0
+},
+{
+"width": 4096,
+"height": 3072,
+"maxFps": 30.001416066838356
+},
+{
+"width": 4096,
+"height": 2304,
+"maxFps": 30.001416066838356
+},
+{
+"width": 3072,
+"height": 3072,
+"maxFps": 30.001416066838356
+},
+{
+"width": 4096,
+"height": 2160,
+"maxFps": 30.001416066838356
+},
+{
+"width": 3840,
+"height": 2160,
+"maxFps": 30.001416066838356
+},
+{
+"width": 3264,
+"height": 2448,
+"maxFps": 30.001416066838356
+},
+{
+"width": 4096,
+"height": 1904,
+"maxFps": 30.001416066838356
+},
+{
+"width": 4096,
+"height": 1832,
+"maxFps": 30.001416066838356
+},
+{
+"width": 4096,
+"height": 1760,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2560,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2416,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2408,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 1080,
+"maxFps": 60.0000024000001
+},
+{
+"width": 1280,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 720,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 640,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 320,
+"height": 240,
+"maxFps": 30.001416066838356
+}
+],
+"PRIVATE": [
+{
+"width": 4096,
+"height": 3072,
+"maxFps": 30.001416066838356
+},
+{
+"width": 4096,
+"height": 2304,
+"maxFps": 30.001416066838356
+},
+{
+"width": 3072,
+"height": 3072,
+"maxFps": 30.001416066838356
+},
+{
+"width": 3840,
+"height": 2160,
+"maxFps": 30.001416066838356
+},
+{
+"width": 3264,
+"height": 2448,
+"maxFps": 30.001416066838356
+},
+{
+"width": 4096,
+"height": 1904,
+"maxFps": 30.001416066838356
+},
+{
+"width": 4096,
+"height": 1832,
+"maxFps": 30.001416066838356
+},
+{
+"width": 4096,
+"height": 1760,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2720,
+"height": 1536,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2560,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 1440,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2416,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2408,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2408,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2332,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1440,
+"height": 1440,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 1080,
+"maxFps": 60.0000024000001
+},
+{
+"width": 1440,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1248,
+"height": 1088,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 960,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1080,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 768,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1024,
+"height": 768,
+"maxFps": 30.001416066838356
+},
+{
+"width": 960,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 720,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1072,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1056,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 800,
+"height": 600,
+"maxFps": 30.001416066838356
+},
+{
+"width": 864,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 856,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 640,
+"maxFps": 30.001416066838356
+},
+{
+"width": 800,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 720,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 400,
+"maxFps": 30.001416066838356
+},
+{
+"width": 480,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 360,
+"maxFps": 30.001416066838356
+},
+{
+"width": 672,
+"height": 288,
+"maxFps": 30.001416066838356
+},
+{
+"width": 352,
+"height": 288,
+"maxFps": 30.001416066838356
+},
+{
+"width": 320,
+"height": 240,
+"maxFps": 30.001416066838356
+},
+{
+"width": 176,
+"height": 144,
+"maxFps": 30.001416066838356
+}
+],
+"YUV_420_888": [
+{
+"width": 4096,
+"height": 3072,
+"maxFps": 30.001416066838356
+},
+{
+"width": 4096,
+"height": 2304,
+"maxFps": 30.001416066838356
+},
+{
+"width": 3072,
+"height": 3072,
+"maxFps": 30.001416066838356
+},
+{
+"width": 3840,
+"height": 2160,
+"maxFps": 30.001416066838356
+},
+{
+"width": 3264,
+"height": 2448,
+"maxFps": 30.001416066838356
+},
+{
+"width": 4096,
+"height": 1904,
+"maxFps": 30.001416066838356
+},
+{
+"width": 4096,
+"height": 1832,
+"maxFps": 30.001416066838356
+},
+{
+"width": 4096,
+"height": 1760,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2720,
+"height": 1536,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2560,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 1440,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2416,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2408,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2408,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2332,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1440,
+"height": 1440,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 1080,
+"maxFps": 60.0000024000001
+},
+{
+"width": 1440,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1248,
+"height": 1088,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 960,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1080,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 768,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1024,
+"height": 768,
+"maxFps": 30.001416066838356
+},
+{
+"width": 960,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 720,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1072,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1056,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 800,
+"height": 600,
+"maxFps": 30.001416066838356
+},
+{
+"width": 864,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 856,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 640,
+"maxFps": 30.001416066838356
+},
+{
+"width": 800,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 720,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 400,
+"maxFps": 30.001416066838356
+},
+{
+"width": 480,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 360,
+"maxFps": 30.001416066838356
+},
+{
+"width": 672,
+"height": 288,
+"maxFps": 30.001416066838356
+},
+{
+"width": 352,
+"height": 288,
+"maxFps": 30.001416066838356
+},
+{
+"width": 320,
+"height": 240,
+"maxFps": 30.001416066838356
+},
+{
+"width": 176,
+"height": 144,
+"maxFps": 30.001416066838356
+}
+]
+},
+"highResolutionFormats": {},
+"dynamicRangeProfiles": [],
+"opticalStabilization": [
+"ON"
+],
+"videoStabilization": [
+"OFF",
+"ON"
+],
+"tonemapModes": [
+"CONTRAST_CURVE",
+"FAST",
+"HIGH_QUALITY"
+],
+"tonemapMaxCurvePoints": 257,
+"edgeModes": [
+"OFF",
+"FAST",
+"HIGH_QUALITY"
+],
+"noiseReductionModes": [
+"OFF",
+"FAST",
+"HIGH_QUALITY"
+],
+"awbModes": [
+"AUTO",
+"OFF",
+"INCANDESCENT",
+"FLUORESCENT",
+"DAYLIGHT",
+"CLOUDY_DAYLIGHT"
+],
+"afModes": [
+"OFF",
+"AUTO",
+"MACRO",
+"CONTINUOUS_VIDEO",
+"CONTINUOUS_PICTURE"
+],
+"aeModes": [
+"OFF",
+"ON"
+],
+"antibandingModes": [
+"AUTO",
+"50HZ",
+"60HZ"
+],
+"faceDetectModes": [
+"OFF",
+"SIMPLE",
+"FULL"
+],
+"oisDataModes": [],
+"maxRegionsAe": 1,
+"maxRegionsAf": 1,
+"maxRegionsAwb": 0,
+"aeLockAvailable": true,
+"awbLockAvailable": true,
+"zslRequestKey": false,
+"extensions": [],
+"requestKeys": [
+"android.blackLevel.lock",
+"android.colorCorrection.aberrationMode",
+"android.colorCorrection.gains",
+"android.colorCorrection.mode",
+"android.colorCorrection.transform",
+"android.control.aeAntibandingMode",
+"android.control.aeExposureCompensation",
+"android.control.aeMode",
+"android.control.aePrecaptureTrigger",
+"android.control.aeRegions",
+"android.control.aeTargetFpsRange",
+"android.control.afMode",
+"android.control.afRegions",
+"android.control.afTrigger",
+"android.control.awbLock",
+"android.control.awbMode",
+"android.control.captureIntent",
+"android.control.effectMode",
+"android.control.mode",
+"android.control.sceneMode",
+"android.control.videoStabilizationMode",
+"android.control.zoomRatio",
+"android.edge.mode",
+"android.flash.mode",
+"android.hotPixel.mode",
+"android.jpeg.gpsLocation",
+"android.jpeg.orientation",
+"android.jpeg.quality",
+"android.jpeg.thumbnailQuality",
+"android.jpeg.thumbnailSize",
+"android.lens.aperture",
+"android.lens.filterDensity",
+"android.lens.focalLength",
+"android.lens.focusDistance",
+"android.lens.opticalStabilizationMode",
+"android.noiseReduction.mode",
+"android.scaler.cropRegion",
+"android.sensor.frameDuration",
+"android.sensor.testPatternMode",
+"android.shading.mode",
+"android.statistics.faceDetectMode",
+"android.statistics.hotPixelMapMode",
+"android.statistics.lensShadingMapMode",
+"android.tonemap.curve",
+"android.tonemap.mode",
+"com.huawei.capture.metadata.cameraSessionSceneMode",
+"com.huawei.capture.metadata.stellarRepairMode",
+"com.huawei.capture.metadata.dmWaterMarkMode",
+"com.huawei.capture.metadata.hwTofRepairMode",
+"com.huawei.capture.metadata.cuvaStateVideoMode"
+],
+"vendorKeyCount": 0,
+"tests": {
+"video": [
+{
+"label": "4K30",
+"width": 3840,
+"height": 2160,
+"targetFps": 30,
+"sessionMode": "NORMAL",
+"status": "LIMITADO",
+"codec": "OMX.hisi.video.encoder.hevc",
+"bitrateMbps": 99.5328,
+"captureFps": 26.983302028792355,
+"encodedFps": 26.64174124361777,
+"capturedFrames": 79,
+"encodedFrames": 78,
+"gaps": 0,
+"p95IntervalMs": 37.07,
+"maxIntervalMs": 37.101,
+"failedCaptures": 0,
+"detail": "",
+"route": "DIRETO",
+"medianFrameDurationMs": 37.037037,
+"medianExposureMs": 1.086,
+"medianIso": 88,
+"gpuDrawP95Ms": null,
+"thermalStatus": 2
+},
+{
+"label": "4K24",
+"width": 3840,
+"height": 2160,
+"targetFps": 24,
+"sessionMode": "NORMAL",
+"status": "OK",
+"codec": "OMX.hisi.video.encoder.hevc",
+"bitrateMbps": 79.62624,
+"captureFps": 24.058023369887525,
+"encodedFps": 24.058023369887525,
+"capturedFrames": 72,
+"encodedFrames": 72,
+"gaps": 0,
+"p95IntervalMs": 41.665,
+"maxIntervalMs": 41.711,
+"failedCaptures": 0,
+"detail": "",
+"route": "DIRETO",
+"medianFrameDurationMs": 41.666666,
+"medianExposureMs": 8.282,
+"medianIso": 88,
+"gpuDrawP95Ms": null,
+"thermalStatus": 2
+}
+],
+"tonemapCurve": {
+"status": "OK",
+"honored": false,
+"detail": "brilho médio 245.2 × 250.8, distância de histograma 0.05"
+},
+"tonemapGamma": {
+"status": "NAO_SUPORTADO",
+"honored": null,
+"detail": "O aparelho não anuncia o modo de gama."
+},
+"edgeOff": {
+"status": "OK",
+"honored": false,
+"detail": "variância do laplaciano 583.4 e 589.0 (ligada) × 580.8 (desligada)"
+},
+"noiseReductionOff": {
+"status": "OK",
+"honored": true,
+"detail": "laplaciano 591.5 e 582.0 × 591.7, ruído temporal 0.68 e 0.69 × 0.57"
+},
+"manualWhiteBalance": {
+"status": "OK",
+"honored": false,
+"detail": "com ganho vermelho U 123.6, V 132.2; com ganho azul U 123.7, V 132.1"
+},
+"manualExposure": {
+"status": "OK",
+"honored": true,
+"detail": "brilho médio 136.0 (exposição cheia) × 96.1 (1/4); pedido 1449 µs, informado 1449 µs (chaves não anunciadas pelo aparelho)"
+},
+"tenBit": {
+"status": "NAO_SUPORTADO",
+"honored": null,
+"detail": "Perfis de faixa dinâmica exigem Android 13 (API 31 neste aparelho)."
+},
+"physicalStreams": [],
+"zoomSteps": [
+{
+"ratio": 1.0,
+"activePhysicalId": null,
+"focalLengthMm": 8.5
+},
+{
+"ratio": 2.0,
+"activePhysicalId": null,
+"focalLengthMm": 8.5
+},
+{
+"ratio": 3.5,
+"activePhysicalId": null,
+"focalLengthMm": 8.5
+},
+{
+"ratio": 5.0,
+"activePhysicalId": null,
+"focalLengthMm": 8.5
+},
+{
+"ratio": 10.0,
+"activePhysicalId": null,
+"focalLengthMm": 8.5
+}
+]
+}
+},
+{
+"id": "4",
+"listed": true,
+"facing": "traseira",
+"hardwareLevel": "LIMITED",
+"capabilities": [
+"BACKWARD_COMPATIBLE",
+"MANUAL_POST_PROCESSING"
+],
+"isLogical": false,
+"physicalIds": [],
+"focalLengthsMm": [
+1.95
+],
+"apertures": [
+2.2
+],
+"sensorWidthMm": 3.45,
+"sensorHeightMm": 2.59,
+"horizontalFovDeg": 82.9929352366973,
+"minFocusDistanceDiopters": 40.0,
+"zoomRatioMin": 1.0,
+"zoomRatioMax": 10.0,
+"maxDigitalZoom": 10.0,
+"isoMin": 50,
+"isoMax": 3200,
+"exposureMinNs": 100000,
+"exposureMaxNs": 1000000000,
+"fpsRanges": [
+{
+"min": 12,
+"max": 15
+},
+{
+"min": 15,
+"max": 15
+},
+{
+"min": 14,
+"max": 20
+},
+{
+"min": 20,
+"max": 20
+},
+{
+"min": 24,
+"max": 24
+},
+{
+"min": 14,
+"max": 25
+},
+{
+"min": 25,
+"max": 25
+},
+{
+"min": 14,
+"max": 30
+},
+{
+"min": 30,
+"max": 30
+}
+],
+"highSpeed": [],
+"videoSizes": [
+{
+"width": 3648,
+"height": 2736,
+"maxFps": 30.001416066838356
+},
+{
+"width": 3984,
+"height": 2240,
+"maxFps": 30.001416066838356
+},
+{
+"width": 3840,
+"height": 2160,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2736,
+"height": 2736,
+"maxFps": 30.001416066838356
+},
+{
+"width": 3648,
+"height": 1696,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2720,
+"height": 1536,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2560,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 1440,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2416,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2408,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 1080,
+"maxFps": 60.0000024000001
+},
+{
+"width": 1440,
+"height": 1440,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 888,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 864,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1440,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1248,
+"height": 1088,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 960,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1088,
+"height": 1088,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1584,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 768,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1024,
+"height": 768,
+"maxFps": 30.001416066838356
+},
+{
+"width": 960,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1120,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 720,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1056,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 800,
+"height": 600,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 640,
+"maxFps": 30.001416066838356
+},
+{
+"width": 800,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 800,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 720,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 400,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 360,
+"maxFps": 30.001416066838356
+},
+{
+"width": 352,
+"height": 288,
+"maxFps": 30.001416066838356
+},
+{
+"width": 320,
+"height": 240,
+"maxFps": 30.001416066838356
+},
+{
+"width": 176,
+"height": 144,
+"maxFps": 30.001416066838356
+}
+],
+"formats": {
+"JPEG": [
+{
+"width": 7296,
+"height": 5472,
+"maxFps": 20.0
+},
+{
+"width": 3648,
+"height": 2736,
+"maxFps": 30.001416066838356
+},
+{
+"width": 3840,
+"height": 2160,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2736,
+"height": 2736,
+"maxFps": 30.001416066838356
+},
+{
+"width": 3648,
+"height": 1696,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 1440,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2416,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2408,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1440,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1584,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 720,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 640,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 352,
+"height": 288,
+"maxFps": 30.001416066838356
+},
+{
+"width": 320,
+"height": 240,
+"maxFps": 30.001416066838356
+},
+{
+"width": 176,
+"height": 144,
+"maxFps": 30.001416066838356
+}
+],
+"PRIVATE": [
+{
+"width": 3648,
+"height": 2736,
+"maxFps": 30.001416066838356
+},
+{
+"width": 3984,
+"height": 2240,
+"maxFps": 30.001416066838356
+},
+{
+"width": 3840,
+"height": 2160,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2736,
+"height": 2736,
+"maxFps": 30.001416066838356
+},
+{
+"width": 3648,
+"height": 1696,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2720,
+"height": 1536,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2560,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 1440,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2416,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2408,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 1080,
+"maxFps": 60.0000024000001
+},
+{
+"width": 1440,
+"height": 1440,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 888,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 864,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1440,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1248,
+"height": 1088,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 960,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1088,
+"height": 1088,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1584,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 768,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1024,
+"height": 768,
+"maxFps": 30.001416066838356
+},
+{
+"width": 960,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1120,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 720,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1056,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 800,
+"height": 600,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 640,
+"maxFps": 30.001416066838356
+},
+{
+"width": 800,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 800,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 720,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 400,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 360,
+"maxFps": 30.001416066838356
+},
+{
+"width": 352,
+"height": 288,
+"maxFps": 30.001416066838356
+},
+{
+"width": 320,
+"height": 240,
+"maxFps": 30.001416066838356
+},
+{
+"width": 176,
+"height": 144,
+"maxFps": 30.001416066838356
+}
+],
+"YUV_420_888": [
+{
+"width": 3648,
+"height": 2736,
+"maxFps": 30.001416066838356
+},
+{
+"width": 3984,
+"height": 2240,
+"maxFps": 30.001416066838356
+},
+{
+"width": 3840,
+"height": 2160,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2736,
+"height": 2736,
+"maxFps": 30.001416066838356
+},
+{
+"width": 3648,
+"height": 1696,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2720,
+"height": 1536,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2560,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 1440,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2416,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2408,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 1080,
+"maxFps": 60.0000024000001
+},
+{
+"width": 1440,
+"height": 1440,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 888,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 864,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1440,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1248,
+"height": 1088,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 960,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1088,
+"height": 1088,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1584,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 768,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1024,
+"height": 768,
+"maxFps": 30.001416066838356
+},
+{
+"width": 960,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1120,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 720,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1056,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 800,
+"height": 600,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 640,
+"maxFps": 30.001416066838356
+},
+{
+"width": 800,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 800,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 720,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 400,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 360,
+"maxFps": 30.001416066838356
+},
+{
+"width": 352,
+"height": 288,
+"maxFps": 30.001416066838356
+},
+{
+"width": 320,
+"height": 240,
+"maxFps": 30.001416066838356
+},
+{
+"width": 176,
+"height": 144,
+"maxFps": 30.001416066838356
+}
+]
+},
+"highResolutionFormats": {},
+"dynamicRangeProfiles": [],
+"opticalStabilization": [
+"OFF"
+],
+"videoStabilization": [
+"OFF",
+"ON"
+],
+"tonemapModes": [
+"CONTRAST_CURVE",
+"FAST",
+"HIGH_QUALITY"
+],
+"tonemapMaxCurvePoints": 257,
+"edgeModes": [
+"OFF",
+"FAST",
+"HIGH_QUALITY"
+],
+"noiseReductionModes": [
+"OFF",
+"FAST",
+"HIGH_QUALITY"
+],
+"awbModes": [
+"AUTO",
+"OFF",
+"INCANDESCENT",
+"FLUORESCENT",
+"DAYLIGHT",
+"CLOUDY_DAYLIGHT"
+],
+"afModes": [
+"OFF",
+"AUTO",
+"MACRO",
+"CONTINUOUS_VIDEO",
+"CONTINUOUS_PICTURE"
+],
+"aeModes": [
+"OFF",
+"ON"
+],
+"antibandingModes": [
+"AUTO",
+"50HZ",
+"60HZ"
+],
+"faceDetectModes": [
+"OFF",
+"SIMPLE",
+"FULL"
+],
+"oisDataModes": [],
+"maxRegionsAe": 1,
+"maxRegionsAf": 1,
+"maxRegionsAwb": 0,
+"aeLockAvailable": true,
+"awbLockAvailable": true,
+"zslRequestKey": false,
+"extensions": [],
+"requestKeys": [
+"android.blackLevel.lock",
+"android.colorCorrection.aberrationMode",
+"android.colorCorrection.gains",
+"android.colorCorrection.mode",
+"android.colorCorrection.transform",
+"android.control.aeAntibandingMode",
+"android.control.aeExposureCompensation",
+"android.control.aeMode",
+"android.control.aePrecaptureTrigger",
+"android.control.aeRegions",
+"android.control.aeTargetFpsRange",
+"android.control.afMode",
+"android.control.afRegions",
+"android.control.afTrigger",
+"android.control.awbLock",
+"android.control.awbMode",
+"android.control.captureIntent",
+"android.control.effectMode",
+"android.control.mode",
+"android.control.sceneMode",
+"android.control.videoStabilizationMode",
+"android.control.zoomRatio",
+"android.edge.mode",
+"android.flash.mode",
+"android.hotPixel.mode",
+"android.jpeg.gpsLocation",
+"android.jpeg.orientation",
+"android.jpeg.quality",
+"android.jpeg.thumbnailQuality",
+"android.jpeg.thumbnailSize",
+"android.lens.aperture",
+"android.lens.filterDensity",
+"android.lens.focalLength",
+"android.lens.focusDistance",
+"android.lens.opticalStabilizationMode",
+"android.noiseReduction.mode",
+"android.scaler.cropRegion",
+"android.sensor.frameDuration",
+"android.sensor.testPatternMode",
+"android.shading.mode",
+"android.statistics.faceDetectMode",
+"android.statistics.hotPixelMapMode",
+"android.statistics.lensShadingMapMode",
+"android.tonemap.curve",
+"android.tonemap.mode",
+"com.huawei.capture.metadata.cameraSessionSceneMode",
+"com.huawei.capture.metadata.stellarRepairMode",
+"com.huawei.capture.metadata.dmWaterMarkMode",
+"com.huawei.capture.metadata.hwTofRepairMode",
+"com.huawei.capture.metadata.cuvaStateVideoMode"
+],
+"vendorKeyCount": 0,
+"tests": {
+"video": [
+{
+"label": "4K30",
+"width": 3840,
+"height": 2160,
+"targetFps": 30,
+"sessionMode": "NORMAL",
+"status": "LIMITADO",
+"codec": "OMX.hisi.video.encoder.hevc",
+"bitrateMbps": 99.5328,
+"captureFps": 27.01399981244566,
+"encodedFps": 27.01399981244566,
+"capturedFrames": 80,
+"encodedFrames": 80,
+"gaps": 0,
+"p95IntervalMs": 37.026,
+"maxIntervalMs": 37.026,
+"failedCaptures": 0,
+"detail": "",
+"route": "DIRETO",
+"medianFrameDurationMs": 37.037037,
+"medianExposureMs": 6.824,
+"medianIso": 50,
+"gpuDrawP95Ms": null,
+"thermalStatus": 2
+},
+{
+"label": "4K24",
+"width": 3840,
+"height": 2160,
+"targetFps": 24,
+"sessionMode": "NORMAL",
+"status": "OK",
+"codec": "OMX.hisi.video.encoder.hevc",
+"bitrateMbps": 79.62624,
+"captureFps": 24.047141558270038,
+"encodedFps": 24.047141558270038,
+"capturedFrames": 72,
+"encodedFrames": 72,
+"gaps": 0,
+"p95IntervalMs": 41.661,
+"maxIntervalMs": 41.661,
+"failedCaptures": 0,
+"detail": "",
+"route": "DIRETO",
+"medianFrameDurationMs": 41.666666,
+"medianExposureMs": 8.183,
+"medianIso": 50,
+"gpuDrawP95Ms": null,
+"thermalStatus": 2
+}
+],
+"tonemapCurve": {
+"status": "OK",
+"honored": false,
+"detail": "brilho médio 233.0 × 243.6, distância de histograma 0.07"
+},
+"tonemapGamma": {
+"status": "NAO_SUPORTADO",
+"honored": null,
+"detail": "O aparelho não anuncia o modo de gama."
+},
+"edgeOff": {
+"status": "OK",
+"honored": false,
+"detail": "variância do laplaciano 314.3 e 314.2 (ligada) × 313.7 (desligada)"
+},
+"noiseReductionOff": {
+"status": "OK",
+"honored": true,
+"detail": "laplaciano 318.2 e 313.6 × 312.0, ruído temporal 0.81 e 0.76 × 0.59"
+},
+"manualWhiteBalance": {
+"status": "OK",
+"honored": false,
+"detail": "com ganho vermelho U 129.8, V 138.5; com ganho azul U 130.0, V 138.5"
+},
+"manualExposure": {
+"status": "OK",
+"honored": true,
+"detail": "brilho médio 128.5 (exposição cheia) × 91.0 (1/4); pedido 2083 µs, informado 2083 µs (chaves não anunciadas pelo aparelho)"
+},
+"tenBit": {
+"status": "NAO_SUPORTADO",
+"honored": null,
+"detail": "Perfis de faixa dinâmica exigem Android 13 (API 31 neste aparelho)."
+},
+"physicalStreams": [],
+"zoomSteps": [
+{
+"ratio": 1.0,
+"activePhysicalId": null,
+"focalLengthMm": 1.95
+},
+{
+"ratio": 2.0,
+"activePhysicalId": null,
+"focalLengthMm": 1.95
+},
+{
+"ratio": 3.5,
+"activePhysicalId": null,
+"focalLengthMm": 1.95
+},
+{
+"ratio": 5.0,
+"activePhysicalId": null,
+"focalLengthMm": 1.95
+},
+{
+"ratio": 10.0,
+"activePhysicalId": null,
+"focalLengthMm": 1.95
+}
+]
+}
+},
+{
+"id": "5",
+"listed": true,
+"facing": "traseira",
+"hardwareLevel": "LIMITED",
+"capabilities": [
+"BACKWARD_COMPATIBLE",
+"MANUAL_POST_PROCESSING"
+],
+"isLogical": false,
+"physicalIds": [],
+"focalLengthsMm": [
+15.0
+],
+"apertures": [
+2.1
+],
+"sensorWidthMm": 6.746,
+"sensorHeightMm": 5.059,
+"horizontalFovDeg": 25.346223019374552,
+"minFocusDistanceDiopters": 20.0,
+"zoomRatioMin": 1.0,
+"zoomRatioMax": 10.0,
+"maxDigitalZoom": 10.0,
+"isoMin": 50,
+"isoMax": 3500,
+"exposureMinNs": 10000,
+"exposureMaxNs": 1000000000,
+"fpsRanges": [
+{
+"min": 12,
+"max": 15
+},
+{
+"min": 15,
+"max": 15
+},
+{
+"min": 14,
+"max": 20
+},
+{
+"min": 20,
+"max": 20
+},
+{
+"min": 24,
+"max": 24
+},
+{
+"min": 14,
+"max": 25
+},
+{
+"min": 25,
+"max": 25
+},
+{
+"min": 14,
+"max": 30
+},
+{
+"min": 30,
+"max": 30
+},
+{
+"min": 15,
+"max": 60
+},
+{
+"min": 30,
+"max": 60
+},
+{
+"min": 60,
+"max": 60
+}
+],
+"highSpeed": [],
+"videoSizes": [
+{
+"width": 4000,
+"height": 3000,
+"maxFps": 25.0
+},
+{
+"width": 4000,
+"height": 2256,
+"maxFps": 30.001416066838356
+},
+{
+"width": 3000,
+"height": 3000,
+"maxFps": 30.001416066838356
+},
+{
+"width": 3840,
+"height": 2160,
+"maxFps": 20.0
+},
+{
+"width": 4000,
+"height": 1856,
+"maxFps": 30.001416066838356
+},
+{
+"width": 3264,
+"height": 1840,
+"maxFps": 20.0
+},
+{
+"width": 2720,
+"height": 1536,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2048,
+"height": 1536,
+"maxFps": 20.0
+},
+{
+"width": 2560,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 1440,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2416,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2408,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 1080,
+"maxFps": 60.0000024000001
+},
+{
+"width": 1440,
+"height": 1440,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 960,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 888,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1440,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1248,
+"height": 1088,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1248,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1536,
+"height": 864,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 960,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1680,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1088,
+"height": 1088,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1568,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1440,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 960,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1120,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 720,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1056,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 640,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 352,
+"height": 288,
+"maxFps": 30.001416066838356
+},
+{
+"width": 320,
+"height": 240,
+"maxFps": 30.001416066838356
+},
+{
+"width": 208,
+"height": 144,
+"maxFps": 30.001416066838356
+},
+{
+"width": 176,
+"height": 144,
+"maxFps": 30.001416066838356
+}
+],
+"formats": {
+"JPEG": [
+{
+"width": 8000,
+"height": 6000,
+"maxFps": 20.0
+},
+{
+"width": 4000,
+"height": 3000,
+"maxFps": 25.0
+},
+{
+"width": 4000,
+"height": 2256,
+"maxFps": 30.001416066838356
+},
+{
+"width": 3000,
+"height": 3000,
+"maxFps": 30.001416066838356
+},
+{
+"width": 3840,
+"height": 2160,
+"maxFps": 30.001416066838356
+},
+{
+"width": 4000,
+"height": 1856,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2560,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2416,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2408,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 1080,
+"maxFps": 60.0000024000001
+},
+{
+"width": 1536,
+"height": 864,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1568,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 720,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 640,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 320,
+"height": 240,
+"maxFps": 30.001416066838356
+}
+],
+"PRIVATE": [
+{
+"width": 4000,
+"height": 3000,
+"maxFps": 25.0
+},
+{
+"width": 4000,
+"height": 2256,
+"maxFps": 30.001416066838356
+},
+{
+"width": 3000,
+"height": 3000,
+"maxFps": 30.001416066838356
+},
+{
+"width": 3840,
+"height": 2160,
+"maxFps": 20.0
+},
+{
+"width": 4000,
+"height": 1856,
+"maxFps": 30.001416066838356
+},
+{
+"width": 3264,
+"height": 1840,
+"maxFps": 20.0
+},
+{
+"width": 2720,
+"height": 1536,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2048,
+"height": 1536,
+"maxFps": 20.0
+},
+{
+"width": 2560,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 1440,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2416,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2408,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 1080,
+"maxFps": 60.0000024000001
+},
+{
+"width": 1440,
+"height": 1440,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 960,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 888,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1440,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1248,
+"height": 1088,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1248,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1536,
+"height": 864,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 960,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1680,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1088,
+"height": 1088,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1568,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1440,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 960,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1120,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 720,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1056,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 640,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 352,
+"height": 288,
+"maxFps": 30.001416066838356
+},
+{
+"width": 320,
+"height": 240,
+"maxFps": 30.001416066838356
+},
+{
+"width": 208,
+"height": 144,
+"maxFps": 30.001416066838356
+},
+{
+"width": 176,
+"height": 144,
+"maxFps": 30.001416066838356
+}
+],
+"YUV_420_888": [
+{
+"width": 4000,
+"height": 3000,
+"maxFps": 25.0
+},
+{
+"width": 4000,
+"height": 2256,
+"maxFps": 30.001416066838356
+},
+{
+"width": 3000,
+"height": 3000,
+"maxFps": 30.001416066838356
+},
+{
+"width": 3840,
+"height": 2160,
+"maxFps": 20.0
+},
+{
+"width": 4000,
+"height": 1856,
+"maxFps": 30.001416066838356
+},
+{
+"width": 3264,
+"height": 1840,
+"maxFps": 20.0
+},
+{
+"width": 2720,
+"height": 1536,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2048,
+"height": 1536,
+"maxFps": 20.0
+},
+{
+"width": 2560,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 1440,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2416,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 2408,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 1080,
+"maxFps": 60.0000024000001
+},
+{
+"width": 1440,
+"height": 1440,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 960,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1920,
+"height": 888,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1440,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1248,
+"height": 1088,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1248,
+"height": 1080,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1536,
+"height": 864,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 960,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1680,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1088,
+"height": 1088,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1568,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1440,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1280,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 960,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1120,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 720,
+"height": 720,
+"maxFps": 30.001416066838356
+},
+{
+"width": 1056,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 640,
+"maxFps": 30.001416066838356
+},
+{
+"width": 640,
+"height": 480,
+"maxFps": 30.001416066838356
+},
+{
+"width": 352,
+"height": 288,
+"maxFps": 30.001416066838356
+},
+{
+"width": 320,
+"height": 240,
+"maxFps": 30.001416066838356
+},
+{
+"width": 208,
+"height": 144,
+"maxFps": 30.001416066838356
+},
+{
+"width": 176,
+"height": 144,
+"maxFps": 30.001416066838356
+}
+]
+},
+"highResolutionFormats": {},
+"dynamicRangeProfiles": [],
+"opticalStabilization": [
+"OFF"
+],
+"videoStabilization": [
+"OFF",
+"ON"
+],
+"tonemapModes": [
+"CONTRAST_CURVE",
+"FAST",
+"HIGH_QUALITY"
+],
+"tonemapMaxCurvePoints": 257,
+"edgeModes": [
+"OFF",
+"FAST",
+"HIGH_QUALITY"
+],
+"noiseReductionModes": [
+"OFF",
+"FAST",
+"HIGH_QUALITY"
+],
+"awbModes": [
+"AUTO",
+"OFF",
+"INCANDESCENT",
+"FLUORESCENT",
+"DAYLIGHT",
+"CLOUDY_DAYLIGHT"
+],
+"afModes": [
+"OFF",
+"AUTO",
+"MACRO",
+"CONTINUOUS_VIDEO",
+"CONTINUOUS_PICTURE"
+],
+"aeModes": [
+"OFF",
+"ON"
+],
+"antibandingModes": [
+"AUTO",
+"50HZ",
+"60HZ"
+],
+"faceDetectModes": [
+"OFF",
+"SIMPLE",
+"FULL"
+],
+"oisDataModes": [],
+"maxRegionsAe": 1,
+"maxRegionsAf": 1,
+"maxRegionsAwb": 0,
+"aeLockAvailable": true,
+"awbLockAvailable": true,
+"zslRequestKey": false,
+"extensions": [],
+"requestKeys": [
+"android.blackLevel.lock",
+"android.colorCorrection.aberrationMode",
+"android.colorCorrection.gains",
+"android.colorCorrection.mode",
+"android.colorCorrection.transform",
+"android.control.aeAntibandingMode",
+"android.control.aeExposureCompensation",
+"android.control.aeMode",
+"android.control.aePrecaptureTrigger",
+"android.control.aeRegions",
+"android.control.aeTargetFpsRange",
+"android.control.afMode",
+"android.control.afRegions",
+"android.control.afTrigger",
+"android.control.awbLock",
+"android.control.awbMode",
+"android.control.captureIntent",
+"android.control.effectMode",
+"android.control.mode",
+"android.control.sceneMode",
+"android.control.videoStabilizationMode",
+"android.control.zoomRatio",
+"android.edge.mode",
+"android.flash.mode",
+"android.hotPixel.mode",
+"android.jpeg.gpsLocation",
+"android.jpeg.orientation",
+"android.jpeg.quality",
+"android.jpeg.thumbnailQuality",
+"android.jpeg.thumbnailSize",
+"android.lens.aperture",
+"android.lens.filterDensity",
+"android.lens.focalLength",
+"android.lens.focusDistance",
+"android.lens.opticalStabilizationMode",
+"android.noiseReduction.mode",
+"android.scaler.cropRegion",
+"android.sensor.frameDuration",
+"android.sensor.testPatternMode",
+"android.shading.mode",
+"android.statistics.faceDetectMode",
+"android.statistics.hotPixelMapMode",
+"android.statistics.lensShadingMapMode",
+"android.tonemap.curve",
+"android.tonemap.mode",
+"com.huawei.capture.metadata.cameraSessionSceneMode",
+"com.huawei.capture.metadata.stellarRepairMode",
+"com.huawei.capture.metadata.dmWaterMarkMode",
+"com.huawei.capture.metadata.hwTofRepairMode",
+"com.huawei.capture.metadata.cuvaStateVideoMode"
+],
+"vendorKeyCount": 0,
+"tests": {
+"video": [
+{
+"label": "4K24",
+"width": 3840,
+"height": 2160,
+"targetFps": 24,
+"sessionMode": "NORMAL",
+"status": "OK",
+"codec": "OMX.hisi.video.encoder.hevc",
+"bitrateMbps": 79.62624,
+"captureFps": 23.97226762325184,
+"encodedFps": 23.97226762325184,
+"capturedFrames": 70,
+"encodedFrames": 70,
+"gaps": 0,
+"p95IntervalMs": 41.661,
+"maxIntervalMs": 44.994,
+"failedCaptures": 0,
+"detail": "",
+"route": "DIRETO",
+"medianFrameDurationMs": 41.666666,
+"medianExposureMs": 16.666,
+"medianIso": 131,
+"gpuDrawP95Ms": null,
+"thermalStatus": 2
+}
+],
+"tonemapCurve": {
+"status": "OK",
+"honored": true,
+"detail": "brilho médio 224.6 × 243.2, distância de histograma 0.34"
+},
+"tonemapGamma": {
+"status": "NAO_SUPORTADO",
+"honored": null,
+"detail": "O aparelho não anuncia o modo de gama."
+},
+"edgeOff": {
+"status": "OK",
+"honored": false,
+"detail": "variância do laplaciano 3.7 e 3.7 (ligada) × 3.7 (desligada)"
+},
+"noiseReductionOff": {
+"status": "OK",
+"honored": false,
+"detail": "laplaciano 3.7 e 3.7 × 3.7, ruído temporal 0.14 e 0.13 × 0.15"
+},
+"manualWhiteBalance": {
+"status": "OK",
+"honored": false,
+"detail": "com ganho vermelho U 110.1, V 140.8; com ganho azul U 110.1, V 140.7"
+},
+"manualExposure": {
+"status": "OK",
+"honored": true,
+"detail": "brilho médio 119.2 (exposição cheia) × 78.8 (1/4); pedido 4166 µs, informado 4166 µs (chaves não anunciadas pelo aparelho)"
+},
+"tenBit": {
+"status": "NAO_SUPORTADO",
+"honored": null,
+"detail": "Perfis de faixa dinâmica exigem Android 13 (API 31 neste aparelho)."
+},
+"physicalStreams": [],
+"zoomSteps": [
+{
+"ratio": 1.0,
+"activePhysicalId": null,
+"focalLengthMm": 15.0
+},
+{
+"ratio": 2.0,
+"activePhysicalId": null,
+"focalLengthMm": 15.0
+},
+{
+"ratio": 3.5,
+"activePhysicalId": null,
+"focalLengthMm": 15.0
+},
+{
+"ratio": 5.0,
+"activePhysicalId": null,
+"focalLengthMm": 15.0
+},
+{
+"ratio": 10.0,
+"activePhysicalId": null,
+"focalLengthMm": 15.0
+}
+]
+}
+}
+],
+"hiddenOpenableIds": [],
+"concurrentCameraSets": [],
+"encoders": [
+{
+"name": "OMX.hisi.video.encoder.avc",
+"mime": "video/avc",
+"hardware": true,
+"softwareOnly": false,
+"vendor": true,
+"maxInstances": 16,
+"minBitrateBps": 10000,
+"maxBitrateBps": 100000000,
+"maxWidth": 4096,
+"maxHeight": 4096,
+"profiles": [
+"Baseline",
+"Main",
+"High"
+],
+"bitrateModes": [
+"VBR",
+"CBR"
+],
+"sizeRateSupport": {
+"3840x2160@24": true,
+"3840x2160@30": true,
+"3840x2160@60": true,
+"3840x2880@30": false,
+"1920x1080@30": true,
+"1920x1080@60": true,
+"1920x1080@120": true,
+"1920x1080@240": true
+}
+},
+{
+"name": "OMX.hisi.video.encoder.hevc",
+"mime": "video/hevc",
+"hardware": true,
+"softwareOnly": false,
+"vendor": true,
+"maxInstances": 16,
+"minBitrateBps": 10000,
+"maxBitrateBps": 100000000,
+"maxWidth": 4096,
+"maxHeight": 4096,
+"profiles": [
+"Main",
+"Main10"
+],
+"bitrateModes": [
+"VBR",
+"CBR"
+],
+"sizeRateSupport": {
+"3840x2160@24": true,
+"3840x2160@30": true,
+"3840x2160@60": true,
+"3840x2880@30": true,
+"1920x1080@30": true,
+"1920x1080@60": true,
+"1920x1080@120": true,
+"1920x1080@240": true
+}
+},
+{
+"name": "c2.android.avc.encoder",
+"mime": "video/avc",
+"hardware": false,
+"softwareOnly": true,
+"vendor": false,
+"maxInstances": 32,
+"minBitrateBps": 1,
+"maxBitrateBps": 12000000,
+"maxWidth": 2048,
+"maxHeight": 2048,
+"profiles": [
+"Baseline",
+"ConstrainedBaseline",
+"Main"
+],
+"bitrateModes": [
+"VBR"
+],
+"sizeRateSupport": {
+"3840x2160@24": false,
+"3840x2160@30": false,
+"3840x2160@60": false,
+"3840x2880@30": false,
+"1920x1080@30": true,
+"1920x1080@60": false,
+"1920x1080@120": false,
+"1920x1080@240": false
+}
+},
+{
+"name": "OMX.google.h264.encoder",
+"mime": "video/avc",
+"hardware": false,
+"softwareOnly": true,
+"vendor": false,
+"maxInstances": 32,
+"minBitrateBps": 1,
+"maxBitrateBps": 12000000,
+"maxWidth": 2048,
+"maxHeight": 2048,
+"profiles": [
+"Baseline",
+"ConstrainedBaseline",
+"Main"
+],
+"bitrateModes": [
+"VBR"
+],
+"sizeRateSupport": {
+"3840x2160@24": false,
+"3840x2160@30": false,
+"3840x2160@60": false,
+"3840x2880@30": false,
+"1920x1080@30": true,
+"1920x1080@60": false,
+"1920x1080@120": false,
+"1920x1080@240": false
+}
+},
+{
+"name": "c2.android.h263.encoder",
+"mime": "video/3gpp",
+"hardware": false,
+"softwareOnly": true,
+"vendor": false,
+"maxInstances": 32,
+"minBitrateBps": 1,
+"maxBitrateBps": 128000,
+"maxWidth": 176,
+"maxHeight": 144,
+"profiles": [
+"0x1"
+],
+"bitrateModes": [
+"VBR"
+],
+"sizeRateSupport": {
+"3840x2160@24": false,
+"3840x2160@30": false,
+"3840x2160@60": false,
+"3840x2880@30": false,
+"1920x1080@30": false,
+"1920x1080@60": false,
+"1920x1080@120": false,
+"1920x1080@240": false
+}
+},
+{
+"name": "OMX.google.h263.encoder",
+"mime": "video/3gpp",
+"hardware": false,
+"softwareOnly": true,
+"vendor": false,
+"maxInstances": 32,
+"minBitrateBps": 1,
+"maxBitrateBps": 128000,
+"maxWidth": 176,
+"maxHeight": 144,
+"profiles": [
+"0x1"
+],
+"bitrateModes": [
+"VBR"
+],
+"sizeRateSupport": {
+"3840x2160@24": false,
+"3840x2160@30": false,
+"3840x2160@60": false,
+"3840x2880@30": false,
+"1920x1080@30": false,
+"1920x1080@60": false,
+"1920x1080@120": false,
+"1920x1080@240": false
+}
+},
+{
+"name": "c2.android.hevc.encoder",
+"mime": "video/hevc",
+"hardware": false,
+"softwareOnly": true,
+"vendor": false,
+"maxInstances": 32,
+"minBitrateBps": 1,
+"maxBitrateBps": 10000000,
+"maxWidth": 512,
+"maxHeight": 512,
+"profiles": [
+"Main",
+"MainStill"
+],
+"bitrateModes": [
+"CQ",
+"VBR",
+"CBR"
+],
+"sizeRateSupport": {
+"3840x2160@24": false,
+"3840x2160@30": false,
+"3840x2160@60": false,
+"3840x2880@30": false,
+"1920x1080@30": false,
+"1920x1080@60": false,
+"1920x1080@120": false,
+"1920x1080@240": false
+}
+},
+{
+"name": "c2.android.mpeg4.encoder",
+"mime": "video/mp4v-es",
+"hardware": false,
+"softwareOnly": true,
+"vendor": false,
+"maxInstances": 32,
+"minBitrateBps": 1,
+"maxBitrateBps": 64000,
+"maxWidth": 176,
+"maxHeight": 144,
+"profiles": [
+"0x1"
+],
+"bitrateModes": [
+"VBR"
+],
+"sizeRateSupport": {
+"3840x2160@24": false,
+"3840x2160@30": false,
+"3840x2160@60": false,
+"3840x2880@30": false,
+"1920x1080@30": false,
+"1920x1080@60": false,
+"1920x1080@120": false,
+"1920x1080@240": false
+}
+},
+{
+"name": "OMX.google.mpeg4.encoder",
+"mime": "video/mp4v-es",
+"hardware": false,
+"softwareOnly": true,
+"vendor": false,
+"maxInstances": 32,
+"minBitrateBps": 1,
+"maxBitrateBps": 64000,
+"maxWidth": 176,
+"maxHeight": 144,
+"profiles": [
+"0x1"
+],
+"bitrateModes": [
+"VBR"
+],
+"sizeRateSupport": {
+"3840x2160@24": false,
+"3840x2160@30": false,
+"3840x2160@60": false,
+"3840x2880@30": false,
+"1920x1080@30": false,
+"1920x1080@60": false,
+"1920x1080@120": false,
+"1920x1080@240": false
+}
+},
+{
+"name": "c2.android.vp8.encoder",
+"mime": "video/x-vnd.on2.vp8",
+"hardware": false,
+"softwareOnly": true,
+"vendor": false,
+"maxInstances": 32,
+"minBitrateBps": 1,
+"maxBitrateBps": 40000000,
+"maxWidth": 2048,
+"maxHeight": 2048,
+"profiles": [
+"0x1"
+],
+"bitrateModes": [
+"VBR",
+"CBR"
+],
+"sizeRateSupport": {
+"3840x2160@24": false,
+"3840x2160@30": false,
+"3840x2160@60": false,
+"3840x2880@30": false,
+"1920x1080@30": true,
+"1920x1080@60": true,
+"1920x1080@120": true,
+"1920x1080@240": true
+}
+},
+{
+"name": "OMX.google.vp8.encoder",
+"mime": "video/x-vnd.on2.vp8",
+"hardware": false,
+"softwareOnly": true,
+"vendor": false,
+"maxInstances": 32,
+"minBitrateBps": 1,
+"maxBitrateBps": 40000000,
+"maxWidth": 2048,
+"maxHeight": 2048,
+"profiles": [
+"0x1"
+],
+"bitrateModes": [
+"VBR",
+"CBR"
+],
+"sizeRateSupport": {
+"3840x2160@24": false,
+"3840x2160@30": false,
+"3840x2160@60": false,
+"3840x2880@30": false,
+"1920x1080@30": true,
+"1920x1080@60": true,
+"1920x1080@120": true,
+"1920x1080@240": true
+}
+},
+{
+"name": "c2.android.vp9.encoder",
+"mime": "video/x-vnd.on2.vp9",
+"hardware": false,
+"softwareOnly": true,
+"vendor": false,
+"maxInstances": 32,
+"minBitrateBps": 1,
+"maxBitrateBps": 30000000,
+"maxWidth": 2048,
+"maxHeight": 2048,
+"profiles": [
+"0x1"
+],
+"bitrateModes": [
+"VBR",
+"CBR"
+],
+"sizeRateSupport": {
+"3840x2160@24": false,
+"3840x2160@30": false,
+"3840x2160@60": false,
+"3840x2880@30": false,
+"1920x1080@30": false,
+"1920x1080@60": false,
+"1920x1080@120": false,
+"1920x1080@240": false
+}
+},
+{
+"name": "OMX.google.vp9.encoder",
+"mime": "video/x-vnd.on2.vp9",
+"hardware": false,
+"softwareOnly": true,
+"vendor": false,
+"maxInstances": 32,
+"minBitrateBps": 1,
+"maxBitrateBps": 30000000,
+"maxWidth": 2048,
+"maxHeight": 2048,
+"profiles": [
+"0x1"
+],
+"bitrateModes": [
+"VBR",
+"CBR"
+],
+"sizeRateSupport": {
+"3840x2160@24": false,
+"3840x2160@30": false,
+"3840x2160@60": false,
+"3840x2880@30": false,
+"1920x1080@30": false,
+"1920x1080@60": false,
+"1920x1080@120": false,
+"1920x1080@240": false
+}
+}
+],
+"stress": [
+{
+"label": "4K30 150 Mbps (10 bits, BT.2020 HLG)",
+"status": "FALHOU",
+"durationMs": 0,
+"sourceDroppedFrames": 0,
+"encoders": [],
+"thermalStatusBefore": null,
+"thermalStatusAfter": null,
+"batteryTempBeforeC": null,
+"batteryTempAfterC": null,
+"detail": "CodecException: Error 0x80001001",
+"tenBitAttempt": true
+},
+{
+"label": "4K30 150 Mbps (10 bits, BT.2020 PQ)",
+"status": "FALHOU",
+"durationMs": 0,
+"sourceDroppedFrames": 0,
+"encoders": [],
+"thermalStatusBefore": null,
+"thermalStatusAfter": null,
+"batteryTempBeforeC": null,
+"batteryTempAfterC": null,
+"detail": "CodecException: Error 0x80001001",
+"tenBitAttempt": true
+},
+{
+"label": "4K30 150 Mbps (10 bits, BT.709)",
+"status": "FALHOU",
+"durationMs": 0,
+"sourceDroppedFrames": 0,
+"encoders": [],
+"thermalStatusBefore": null,
+"thermalStatusAfter": null,
+"batteryTempBeforeC": null,
+"batteryTempAfterC": null,
+"detail": "CodecException: Error 0x80001001",
+"tenBitAttempt": true
+},
+{
+"label": "4K30 150 Mbps (10 bits, sem dados de cor)",
+"status": "FALHOU",
+"durationMs": 0,
+"sourceDroppedFrames": 0,
+"encoders": [],
+"thermalStatusBefore": null,
+"thermalStatusAfter": null,
+"batteryTempBeforeC": null,
+"batteryTempAfterC": null,
+"detail": "CodecException: Error 0x80001001",
+"tenBitAttempt": true
+},
+{
+"label": "4K30 150 Mbps",
+"status": "FALHOU",
+"durationMs": 10000,
+"sourceDroppedFrames": 0,
+"encoders": [
+{
+"mime": "video/hevc",
+"codec": "OMX.hisi.video.encoder.hevc",
+"width": 3840,
+"height": 2160,
+"fps": 30,
+"tenBit": true,
+"requestedBitrateMbps": 150.0,
+"configuredBitrateMbps": 100.0,
+"encodedFrames": 0,
+"expectedFrames": 300,
+"measuredBitrateMbps": 0.0,
+"measuredFps": 0.0,
+"outputFormat": "{max-bitrate=100000000, color-transfer=3, mime=video/hevc, width=3840, bitrate=100000000, color-range=2, frame-rate=30, color-standard=6, height=2160, csd-0=java.nio.HeapByteBuffer[pos=0 lim=87 cap=87]}",
+"error": null,
+"colorVariant": "nível 5.1"
+}
+],
+"thermalStatusBefore": 2,
+"thermalStatusAfter": 2,
+"batteryTempBeforeC": 36.0,
+"batteryTempAfterC": 36.0,
+"detail": "3840x2160 10 bits (nível 5.1) em OMX.hisi.video.encoder.hevc: 0/300 quadros, 0.0 fps, 0 Mbps",
+"tenBitAttempt": true
+},
+{
+"label": "4K30 150 Mbps",
+"status": "OK",
+"durationMs": 10000,
+"sourceDroppedFrames": 0,
+"encoders": [
+{
+"mime": "video/hevc",
+"codec": "OMX.hisi.video.encoder.hevc",
+"width": 3840,
+"height": 2160,
+"fps": 30,
+"tenBit": false,
+"requestedBitrateMbps": 150.0,
+"configuredBitrateMbps": 100.0,
+"encodedFrames": 300,
+"expectedFrames": 300,
+"measuredBitrateMbps": 101.09494720000001,
+"measuredFps": 30.000002006689098,
+"outputFormat": "{max-bitrate=100000000, color-transfer=3, mime=video/hevc, width=3840, bitrate=100000000, color-range=2, frame-rate=30, color-standard=6, height=2160, csd-0=java.nio.HeapByteBuffer[pos=0 lim=87 cap=87]}",
+"error": null,
+"colorVariant": null
+}
+],
+"thermalStatusBefore": 2,
+"thermalStatusAfter": 2,
+"batteryTempBeforeC": 36.0,
+"batteryTempAfterC": 36.0,
+"detail": "3840x2160 8 bits em OMX.hisi.video.encoder.hevc: 300/300 quadros, 30.0 fps, 101 Mbps",
+"tenBitAttempt": false
+},
+{
+"label": "4K30 + 1080p30",
+"status": "OK",
+"durationMs": 10000,
+"sourceDroppedFrames": 0,
+"encoders": [
+{
+"mime": "video/hevc",
+"codec": "OMX.hisi.video.encoder.hevc",
+"width": 3840,
+"height": 2160,
+"fps": 30,
+"tenBit": false,
+"requestedBitrateMbps": 100.0,
+"configuredBitrateMbps": 100.0,
+"encodedFrames": 300,
+"expectedFrames": 300,
+"measuredBitrateMbps": 101.09494720000001,
+"measuredFps": 29.999998996655552,
+"outputFormat": "{max-bitrate=100000000, color-transfer=3, mime=video/hevc, width=3840, bitrate=100000000, color-range=2, frame-rate=30, color-standard=6, height=2160, csd-0=java.nio.HeapByteBuffer[pos=0 lim=87 cap=87]}",
+"error": null,
+"colorVariant": null
+},
+{
+"mime": "video/hevc",
+"codec": "OMX.hisi.video.encoder.hevc",
+"width": 1920,
+"height": 1080,
+"fps": 30,
+"tenBit": false,
+"requestedBitrateMbps": 25.0,
+"configuredBitrateMbps": 25.0,
+"encodedFrames": 300,
+"expectedFrames": 300,
+"measuredBitrateMbps": 25.3721128,
+"measuredFps": 29.999998996655552,
+"outputFormat": "{max-bitrate=25000000, color-transfer=3, mime=video/hevc, width=1920, bitrate=25000000, color-range=2, frame-rate=30, color-standard=1, height=1080, csd-0=java.nio.HeapByteBuffer[pos=0 lim=86 cap=86]}",
+"error": null,
+"colorVariant": null
+}
+],
+"thermalStatusBefore": 2,
+"thermalStatusAfter": 2,
+"batteryTempBeforeC": 36.0,
+"batteryTempAfterC": 36.0,
+"detail": "3840x2160 8 bits em OMX.hisi.video.encoder.hevc: 300/300 quadros, 30.0 fps, 101 Mbps; 1920x1080 8 bits em OMX.hisi.video.encoder.hevc: 300/300 quadros, 30.0 fps, 25 Mbps",
+"tenBitAttempt": false
+}
+],
+"audio": {
+"permissionGranted": true,
+"inputDeviceTypes": [
+"BUILTIN_MIC",
+"TELEPHONY",
+"REMOTE_SUBMIX"
+],
+"microphones": [
+{
+"description": "",
+"location": "desconhecida",
+"directionality": "desconhecida"
+},
+{
+"description": "19",
+"location": "periférico",
+"directionality": "desconhecida"
+}
+],
+"unprocessedProperty": false,
+"preferredDirectionAccepted": false,
+"noiseSuppressor": false,
+"captures": [
+{
+"label": "MIC 48 kHz estéreo PCM_16",
+"source": "MIC",
+"sampleRate": 48000,
+"channels": 2,
+"encoding": "PCM_16",
+"opened": true,
+"bytesRead": 38400,
+"peak": 0.030792236328125,
+"error": null
+},
+{
+"label": "CAMCORDER 48 kHz estéreo PCM_16",
+"source": "CAMCORDER",
+"sampleRate": 48000,
+"channels": 2,
+"encoding": "PCM_16",
+"opened": true,
+"bytesRead": 48000,
+"peak": 0.048065185546875,
+"error": null
+},
+{
+"label": "UNPROCESSED 48 kHz estéreo PCM_16",
+"source": "UNPROCESSED",
+"sampleRate": 48000,
+"channels": 2,
+"encoding": "PCM_16",
+"opened": true,
+"bytesRead": 48000,
+"peak": 0.003265380859375,
+"error": null
+},
+{
+"label": "VOICE_RECOGNITION 48 kHz estéreo PCM_16",
+"source": "VOICE_RECOGNITION",
+"sampleRate": 48000,
+"channels": 2,
+"encoding": "PCM_16",
+"opened": true,
+"bytesRead": 48000,
+"peak": 0.068878173828125,
+"error": null
+},
+{
+"label": "CAMCORDER 48 kHz mono PCM_16",
+"source": "CAMCORDER",
+"sampleRate": 48000,
+"channels": 1,
+"encoding": "PCM_16",
+"opened": true,
+"bytesRead": 24000,
+"peak": 0.020721435546875,
+"error": null
+},
+{
+"label": "MIC 48 kHz mono PCM_FLOAT",
+"source": "MIC",
+"sampleRate": 48000,
+"channels": 1,
+"encoding": "PCM_FLOAT",
+"opened": true,
+"bytesRead": 48000,
+"peak": 0.033660888671875,
+"error": null
+},
+{
+"label": "MIC 48 kHz mono PCM_24",
+"source": "MIC",
+"sampleRate": 48000,
+"channels": 1,
+"encoding": "PCM_24",
+"opened": true,
+"bytesRead": 36000,
+"peak": 0.0,
+"error": null
+},
+{
+"label": "MIC 96 kHz mono PCM_16",
+"source": "MIC",
+"sampleRate": 96000,
+"channels": 1,
+"encoding": "PCM_16",
+"opened": true,
+"bytesRead": 38400,
+"peak": 0.0394287109375,
+"error": null
+},
+{
+"label": "VOICE_RECOGNITION 16 kHz mono PCM_16",
+"source": "VOICE_RECOGNITION",
+"sampleRate": 16000,
+"channels": 1,
+"encoding": "PCM_16",
+"opened": true,
+"bytesRead": 8000,
+"peak": 0.035125732421875,
+"error": null
+}
+]
+},
+"cameraServiceDrops": []
+}

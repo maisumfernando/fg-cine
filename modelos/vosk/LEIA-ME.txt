@@ -1,0 +1,4 @@
+﻿Modelo vosk-model-small-pt-0.3 (Alpha Cephei), licença Apache 2.0.
+Origem: https://alphacephei.com/vosk/models/vosk-model-small-pt-0.3.zip
+SHA-256 do zip: 6E1CE909032E1AFA7A88E68A3D628ECAFFF302BDF195BEFAB308826C395E93B7
+Vai para o APK como asset 'vosk-pt' do módulo feature/teleprompter.

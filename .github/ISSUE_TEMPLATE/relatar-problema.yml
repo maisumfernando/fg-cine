@@ -1,0 +1,61 @@
+name: Relatar um problema
+description: Algo não funcionou como deveria no FG Cine.
+labels: ["problema"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado por testar. O FG Cine é uma versão de testes e só foi testado no Huawei Pura 80 Pro, então relatos de outros aparelhos ajudam muito.
+        **Não escreva dados pessoais** (nome completo, telefone, e-mail, endereço). Antes de anexar uma captura ou um relatório, confira se não aparece nada que você não queira tornar público.
+  - type: input
+    id: aparelho
+    attributes:
+      label: Modelo do celular
+      description: Em Configurações > Sobre o telefone.
+      placeholder: "Ex.: Huawei Pura 80 Pro (LMR-LX9)"
+    validations:
+      required: true
+  - type: input
+    id: android
+    attributes:
+      label: Versão do Android
+      placeholder: "Ex.: 12"
+    validations:
+      required: true
+  - type: input
+    id: versao
+    attributes:
+      label: Versão do FG Cine
+      description: Aparece no alto do relatório do autodiagnóstico e na página da versão que você baixou.
+      placeholder: "Ex.: 0.5.5-beta"
+    validations:
+      required: true
+  - type: textarea
+    id: passos
+    attributes:
+      label: Passos para o problema acontecer
+      placeholder: |
+        1. Abri o modo Vídeo
+        2. Escolhi 4K a 60 nos ajustes
+        3. Toquei em gravar
+    validations:
+      required: true
+  - type: textarea
+    id: esperado
+    attributes:
+      label: O que aconteceu e o que você esperava
+    validations:
+      required: true
+  - type: dropdown
+    id: frequencia
+    attributes:
+      label: Acontece sempre?
+      options:
+        - Sempre
+        - Às vezes
+        - Só uma vez
+  - type: textarea
+    id: anexos
+    attributes:
+      label: Capturas, vídeo curto ou relatório do autodiagnóstico (opcional)
+      description: Ajustes > Mais > Autodiagnóstico > Compartilhar. Arraste os arquivos para cá.

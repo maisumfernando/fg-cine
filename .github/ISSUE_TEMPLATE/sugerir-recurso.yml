@@ -1,0 +1,19 @@
+name: Sugerir um recurso
+description: Uma ideia para o FG Cine.
+labels: ["sugestão"]
+body:
+  - type: textarea
+    id: necessidade
+    attributes:
+      label: O que você quer fazer e hoje não consegue?
+      description: Conte a situação real (por exemplo, o tipo de vídeo que você grava).
+    validations:
+      required: true
+  - type: textarea
+    id: ideia
+    attributes:
+      label: Como você imagina que funcionaria?
+  - type: input
+    id: aparelho
+    attributes:
+      label: Modelo do celular (opcional)

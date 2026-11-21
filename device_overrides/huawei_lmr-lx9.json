@@ -1,0 +1,19 @@
+{
+  "tele_zoom_ratio": 4.0,
+  "avisos_de_fps": {
+    "60": "Em 4K, 60 fps gera arquivos maiores e mais calor, e o visor pisca ao começar e ao parar a gravação."
+  },
+  "chave_de_taxa_de_video": "com.huawei.capture.metadata.hw-video-fps",
+  "taxas_medidas": {
+    "0": {
+      "3840x2160": [
+        60
+      ]
+    },
+    "1": {
+      "3840x2160": [
+        30
+      ]
+    }
+  }
+}

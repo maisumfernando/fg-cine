@@ -1,0 +1,20 @@
+# O FG Cine não aceita contribuições de código: pull requests de outras pessoas são fechados automaticamente, com uma explicação.
+# Usa só o número do PR e o nome do repositório (nada do conteúdo do PR é executado nem lido).
+name: Fechar pull requests de terceiros
+on:
+  pull_request_target:
+    types: [opened, reopened]
+permissions:
+  pull-requests: write
+jobs:
+  fechar:
+    if: github.event.pull_request.user.login != github.repository_owner
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fechar com explicação
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NUMERO: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh pr close "$NUMERO" --repo "$REPO" --comment "Obrigado pelo interesse. O FG Cine não aceita contribuições de código: o projeto é mantido por uma pessoa só, que não tem como revisar código de terceiros com segurança. Relatos de problemas e sugestões são muito bem-vindos nas issues. Veja o CONTRIBUTING.md."

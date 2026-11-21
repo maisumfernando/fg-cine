@@ -1,0 +1,13 @@
+# Instalando o aplicativo
+Neste tutorial eu mostro, passo a passo, como instalar e configurar o aplicativo no seu computador. Leva menos de dez minutos.
+
+Passo 1: entre no site oficial e baixe o instalador para o seu sistema. [PAUSA]
+Passo 2: abra o arquivo baixado e aceite os termos de uso. Escolha a pasta de instalação ou deixe a pasta padrão.
+[CORTE]
+# Configurando
+Passo 3: na primeira tela, crie a sua conta com um e-mail que você usa de verdade. Você vai receber um código de confirmação em poucos segundos.
+
+Passo 4: em configurações, escolha o idioma português e ative o salvamento automático a cada cinco minutos. Isso evita perder trabalho se o computador desligar.
+// lembrar de mostrar a tela de configurações
+# Finalizando
+Pronto, agora é só começar. Se travar em algum passo, volte um pouco no vídeo e repita com calma. Nos vemos no próximo tutorial.

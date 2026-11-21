@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="pt-BR" class="sem-js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>FG Cine — app de câmera para Android, com teleprompter e controles manuais</title>
+  <meta name="description" content="Aplicativo de câmera gratuito e de código aberto para Android: vídeo até 4K a 60 fps, teleprompter que segue a voz sem internet, modo Pro, 15 looks e conferência de cada gravação. Versão de testes, testada no Huawei Pura 80 Pro.">
+  <meta name="theme-color" content="#0b0b0d">
+  <link rel="canonical" data-campo="site" href="https://maisumfernando.github.io/fg-cine/">
+  <link rel="icon" href="assets/icone.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/icone-180.png">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:site_name" content="FG Cine">
+  <meta property="og:title" content="FG Cine — app de câmera para Android">
+  <meta property="og:description" content="Gratuito e de código aberto. Teleprompter que segue a voz, modo Pro, 15 looks e conferência de cada gravação. Versão de testes.">
+  <meta property="og:url" data-campo="site" content="https://maisumfernando.github.io/fg-cine/">
+  <meta property="og:image" data-campo="previa" content="https://maisumfernando.github.io/fg-cine/assets/previa-social.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="O nome FG Cine ao lado de um celular com o teleprompter do app aberto.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preload" href="assets/fontes/inter.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="estilo.css">
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@type":"SoftwareApplication","name":"FG Cine","operatingSystem":"Android 10 ou mais novo","applicationCategory":"MultimediaApplication","softwareVersion":"0.5.5-beta","license":"https://www.apache.org/licenses/LICENSE-2.0","offers":{"@type":"Offer","price":"0","priceCurrency":"BRL"}}
+  </script>
+</head>
+<body>
+<a class="sr" href="#conteudo">Pular para o conteúdo</a>
+
+<header class="topo">
+  <div class="conteiner">
+    <a class="marca" href="#" aria-label="FG Cine, início">
+      <svg viewBox="0 0 108 108" aria-hidden="true"><rect width="108" height="108" rx="26" fill="#000"/><circle cx="54" cy="54" r="24" fill="none" stroke="#FFB547" stroke-width="6"/><circle cx="54" cy="54" r="10" fill="#FFB547"/></svg>
+      FG Cine
+    </a>
+    <nav class="nav" aria-label="Seções">
+      <a href="#recursos">Recursos</a>
+      <a href="#historia">Como foi feito</a>
+      <a href="#ficha">Ficha técnica</a>
+      <a data-campo="repo" href="https://github.com/maisumfernando/fg-cine">GitHub</a>
+      <a class="baixar-curto" href="#baixar">Baixar</a>
+    </nav>
+  </div>
+</header>
+
+<div class="aviso-topo" role="note">
+  <div class="conteiner">
+    <strong>Versão de testes</strong>
+    <span>Ainda antes da 1.0. Testado só no Huawei Pura 80 Pro; em outros celulares pode funcionar de outro jeito ou não funcionar.</span>
+  </div>
+</div>
+
+<main id="conteudo">
+  <section class="abertura">
+    <div class="conteiner">
+      <div>
+        <p class="rotulo">App de câmera para Android · código aberto</p>
+        <h1>FG Cine</h1>
+        <p class="chamada">Câmera de vídeo e foto com teleprompter que acompanha a voz, controles manuais e conferência de cada gravação. Feita sob medida para o Huawei Pura 80 Pro, com inteligência artificial.</p>
+        <div class="botoes">
+          <a class="botao botao-principal" href="#baixar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg>
+            Baixar o APK
+          </a>
+          <a class="botao botao-secundario" data-campo="repo" href="https://github.com/maisumfernando/fg-cine">Ver o código</a>
+        </div>
+        <p class="miudo"><span data-campo="versao">Versão 0.5.5-beta</span><span>Android 10 ou mais novo</span><span>Gratuito</span></p>
+      </div>
+      <div>
+        <div class="palco">
+          <div class="aparelho frente"><img src="assets/capturas/01_camera_video.webp" width="1080" height="2400" alt="Tela principal do FG Cine no modo Vídeo: formato no alto, painel com quadros por segundo reais, bateria, temperatura e tempo restante, e o botão de gravar." fetchpriority="high"></div>
+          <div class="aparelho atras"><img src="assets/capturas/80_teleprompter.webp" width="1080" height="2400" alt="Modo Prompter: o texto do roteiro sobre a imagem da câmera frontal, perto da lente." loading="lazy"></div>
+        </div>
+        <p class="legenda-capturas">Capturas reais do app. As imagens dentro do visor são fotos ilustrativas do Pexels.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="numeros">
+    <ul class="conteiner">
+      <li><b>4K · 60</b><span>na câmera traseira</span></li>
+      <li><b>4K · 30</b><span>na câmera frontal</span></li>
+      <li><b>15</b><span>looks de cor próprios</span></li>
+      <li><b>100</b><span>cartões de ajuda</span></li>
+      <li><b>0</b><span>permissões de internet</span></li>
+    </ul>
+  </div>
+
+  <section class="bloco" id="recursos">
+    <div class="conteiner dupla">
+      <div class="surgir">
+        <p class="rotulo">Vídeo</p>
+        <h2>A câmera diz o que está acontecendo.</h2>
+        <p class="intro">Enquanto grava, o FG Cine mostra o que a câmera entrega de verdade, não só o que foi escolhido no menu.</p>
+        <ul class="lista">
+          <li><strong>4K, 2.7K, 1080p e 720p</strong>, em HEVC ou H.264, a 24, 25, 30 ou 60 quadros por segundo, conforme a câmera.</li>
+          <li><strong>Quadros por segundo reais</strong>, bateria, temperatura com o nível de calor do sistema, tempo que ainda cabe no armazenamento e microfone em uso.</li>
+          <li><strong>Calor sob controle:</strong> opção para manter a taxa quando o celular esquenta, botão para apagar a tela durante a gravação e aviso antes de começar, se a câmera já estiver abaixo do pedido.</li>
+          <li><strong>Cada clipe conferido:</strong> ao salvar, o app compara amostras do que a câmera viu com o arquivo, conta os quadros gravados e confere se som e imagem ficaram juntos.</li>
+          <li><strong>Microfone USB ou com fio</strong> assume sozinho ao ser conectado, com aviso na tela.</li>
+        </ul>
+      </div>
+      <div class="surgir">
+        <div class="lupa"><img src="assets/detalhes/hud.webp" width="1080" height="260" alt="Detalhe ampliado do alto da tela: formato em uso e painel com 29,1 fps, bateria em 100%, 25 °C, nível de calor N0, 2h36m de gravação restante e microfone interno." loading="lazy"></div>
+        <ul class="anotacoes" aria-label="O que o painel mostra">
+          <li><b>fps</b>quadros reais</li><li><b>%</b>bateria</li><li><b>°C N0</b>calor</li><li><b>2h36m</b>espaço</li><li><b>INT</b>microfone</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="bloco" id="teleprompter">
+    <div class="conteiner dupla invertida">
+      <div class="surgir">
+        <p class="rotulo">Teleprompter</p>
+        <h2>O texto segue a sua voz.</h2>
+        <p class="intro">O roteiro fica sobre a imagem da câmera frontal, perto da lente. O reconhecimento de fala acontece no próprio celular, sem internet.</p>
+        <ul class="lista">
+          <li><strong>Para quando você para</strong> e volta quando você recomeça. No improviso, espera você voltar ao texto.</li>
+          <li><strong>Frase recomeçada vira marcador no clipe</strong>, para achar a tomada certa na edição.</li>
+          <li>Modos <strong>Voz, Voz + ritmo, Velocidade e Manual</strong>; tamanho, espaço entre linhas, largura, linha de leitura, fundo, texto amarelo e espelho.</li>
+          <li><strong>Biblioteca de roteiros</strong> com busca, pastas, favoritos e versões anteriores. Importa texto, Markdown, Word e PDF.</li>
+        </ul>
+      </div>
+      <div class="surgir par-aparelhos">
+        <div class="aparelho"><img src="assets/capturas/81_teleprompter_seguindo.webp" width="1080" height="2400" alt="Teleprompter seguindo a leitura, com a palavra atual destacada." loading="lazy"></div>
+        <div class="aparelho"><img src="assets/capturas/50_roteiros_biblioteca.webp" width="1080" height="2400" alt="Biblioteca de roteiros com busca, favoritos, importar e colar texto." loading="lazy"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="bloco" id="manual">
+    <div class="conteiner dupla">
+      <div class="surgir">
+        <p class="rotulo">Modo Pro</p>
+        <h2>Controle manual quando precisa.</h2>
+        <p class="intro">ISO, obturador, compensação de exposição, balanço de branco e foco manual, para vídeo e para foto.</p>
+        <ul class="lista">
+          <li><strong>Lentes numa bandeja</strong>: ultra-angular, principal, tele e recortes intermediários, com zoom por pinça.</li>
+          <li><strong>Supermacro</strong> e troca automática para a lente que foca mais perto.</li>
+          <li><strong>Toque para focar</strong> e arraste para clarear ou escurecer; toque longo trava foco e exposição.</li>
+          <li><strong>Grade, realce de foco, zebra e histograma</strong> para avaliar a imagem.</li>
+          <li>Deitado, a interface gira e o visor continua do mesmo tamanho.</li>
+        </ul>
+      </div>
+      <div class="surgir">
+        <div class="lupa"><img src="assets/detalhes/pro.webp" width="1080" height="440" alt="Painel do modo Pro com as abas ISO, Obturador, EV, Branco e Foco, e os valores de ISO." loading="lazy"></div>
+        <div class="par-aparelhos" style="margin-top:28px">
+          <div class="aparelho"><img src="assets/capturas/42_foto_foco_e_exposicao.webp" width="1080" height="2400" alt="Anel de foco âmbar no visor e o indicador de exposição em +0,5." loading="lazy"></div>
+          <div class="aparelho"><img src="assets/capturas/13_ferramentas_grade_zebra_foco_histograma.webp" width="1080" height="2400" alt="Visor com grade, zebra, realce de foco e histograma ligados." loading="lazy"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="bloco" id="cor">
+    <div class="conteiner">
+      <div class="surgir">
+        <p class="rotulo">Cor</p>
+        <h2>Quinze looks feitos para o app.</h2>
+        <p class="intro">Cada look tem intensidade ajustável e uma miniatura da cena atual. Também dá para importar LUTs .cube e gravar em log, um arquivo mais plano para tratar a cor na edição.</p>
+      </div>
+      <div class="surgir largo"><img src="assets/capturas/16_looks_deitado_horizontal.webp" width="2400" height="1080" alt="Celular deitado: visor inteiro com uma paisagem e a tira de looks ao lado, sem cobrir a imagem." loading="lazy"></div>
+      <ul class="nomes-looks surgir" aria-label="Looks incluídos">
+        <li>Cromo Suave</li><li>Positivo Vívido</li><li>Negativo Clássico</li><li>Cinema Sereno</li><li>Cinema Âmbar</li><li>Retrato Pele</li><li>Documental</li><li>Alta Fidelidade</li><li>Noite Neon</li><li>Verão</li><li>Inverno</li><li>Vintage 70</li><li>P&amp;B Clássico</li><li>P&amp;B Suave</li><li>Sépia</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="bloco" id="organizacao">
+    <div class="conteiner">
+      <div class="surgir">
+        <p class="rotulo">Foto, galeria e privacidade</p>
+        <h2>Tudo organizado no próprio app.</h2>
+        <p class="intro">Fotos no maior tamanho da câmera, com proporções, temporizador e flash. Projetos que entram no nome dos arquivos e viram álbuns. Arquivos privados que não aparecem na galeria do celular.</p>
+      </div>
+      <div class="trio surgir">
+        <figure><div class="aparelho"><img src="assets/capturas/40_foto.webp" width="1080" height="2400" alt="Modo Foto em 4:3 com uma paisagem de montanha e lago." loading="lazy"></div><figcaption>Modo Foto</figcaption></figure>
+        <figure><div class="aparelho"><img src="assets/capturas/91_galeria_grade.webp" width="1080" height="2400" alt="Galeria do app separada por dia, com filtros de vídeos e fotos e álbuns por projeto." loading="lazy"></div><figcaption>Galeria por dia e por projeto</figcaption></figure>
+        <figure><div class="aparelho"><img src="assets/capturas/93_galeria_detalhes.webp" width="1080" height="2400" alt="Detalhes de uma foto com as opções compartilhar, tornar privado e apagar." loading="lazy"></div><figcaption>Tornar privado ou publicar</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="bloco" id="voz">
+    <div class="conteiner dupla invertida">
+      <div class="surgir">
+        <p class="rotulo">Voz, ajuda e diagnóstico</p>
+        <h2>Fale com a câmera.</h2>
+        <p class="intro">Os comandos de voz funcionam sem internet. A frase vale quando dita sozinha, com uma pausa antes e depois.</p>
+        <ul class="frases">
+          <li>“gravar vídeo”</li><li>“parar gravação”</li><li>“tirar foto”</li><li>“modo foto” <span>ou “modo vídeo”</span></li><li>“virar câmera”</li><li>“apagar a tela” <span>e “acender a tela”</span></li>
+        </ul>
+        <ul class="lista" style="margin-top:28px">
+          <li><strong>Ajuda em todos os controles:</strong> toque longo num botão, ou o modo ajuda, explica o que ele faz e quando usar.</li>
+          <li><strong>Autodiagnóstico:</strong> grava alguns segundos em cada formato, fotografa, testa microfones, looks e teleprompter, e diz o que não está certo no aparelho.</li>
+        </ul>
+      </div>
+      <div class="surgir par-aparelhos">
+        <div class="aparelho"><img src="assets/capturas/71_ajuda_cartao_gravar.webp" width="1080" height="2400" alt="Cartão de ajuda do botão Gravar, aberto sobre a câmera." loading="lazy"></div>
+        <div class="aparelho"><img src="assets/capturas/95_autodiagnostico.webp" width="1080" height="2400" alt="Tela do autodiagnóstico, que testa o app no próprio aparelho." loading="lazy"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="bloco" id="historia">
+    <div class="conteiner dupla">
+      <div class="surgir">
+        <p class="rotulo">Como foi feito</p>
+        <h2>Um app feito em conversa, versão por versão.</h2>
+        <p class="intro">O FG Cine é um projeto independente de Fernando Godinho. Ele definiu o que o app deveria fazer, testou cada versão no Huawei Pura 80 Pro e relatou o que estava errado. O código foi escrito por inteligência artificial, no Claude Code, principalmente com o modelo Claude Opus 5.5 e, nas últimas versões, também com o Claude Fable 5.2.</p>
+        <p class="intro" style="margin-bottom:0">Nenhuma versão saiu perfeita. O app começou como uma sonda que descobria o que o celular permitia, e cada rodada de testes no aparelho virou correções e recursos novos.</p>
+      </div>
+      <div class="surgir">
+        <ol class="linha-tempo" reversed>
+          <li class="correcao"><span class="v">0.5.5</span><span class="d">14/11/2026</span><p>Sincronia de som e imagem conferida em cada clipe; look sempre no arquivo.</p></li>
+          <li class="recurso"><span class="v">0.5.4</span><span class="d">10/11/2026</span><p>Câmera frontal em 4K a 30.</p></li>
+          <li class="correcao"><span class="v">0.5.1 a 0.5.3</span><span class="d">10/11/2026</span><p>Revisão completa da interface, câmera frontal, travamentos, 60 fps.</p></li>
+          <li class="recurso"><span class="v">0.5.0</span><span class="d">9/11/2026</span><p>Proporções, supermacro, log, projetos, galeria com privados, comandos de voz.</p></li>
+          <li class="recurso"><span class="v">0.4.0</span><span class="d">4/11/2026</span><p>Primeira beta: Foto, Vídeo, Pro, teleprompter, looks, galeria, autodiagnóstico.</p></li>
+          <li class="correcao"><span class="v">0.2.1 e 0.2.3</span><span class="d">4/11/2026</span><p>Calor: manter a taxa, apagar a tela, 4K a 60, microfones externos.</p></li>
+          <li class="recurso"><span class="v">0.2.0</span><span class="d">4/11/2026</span><p>Primeira versão que filma.</p></li>
+          <li class="recurso"><span class="v">0.1.0</span><span class="d">4/11/2026</span><p>Sonda de capacidades do aparelho.</p></li>
+        </ol>
+        <p class="legenda-tempo"><span><i class="r"></i>recursos novos</span><span><i></i>correções</span></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="bloco" id="ficha">
+    <div class="conteiner dupla">
+      <div class="surgir">
+        <p class="rotulo">Ficha técnica</p>
+        <h2>O que se sabe até agora.</h2>
+        <dl class="ficha">
+          <div><dt>Versão</dt><dd class="mono" data-campo="versao-curta">0.5.5-beta</dd></div>
+          <div><dt>Situação</dt><dd>Versão de testes, antes da 1.0</dd></div>
+          <div><dt>Android</dt><dd>10 ou mais novo (API 29)</dd></div>
+          <div><dt>Processador</dt><dd>64 bits ARM (arm64-v8a)</dd></div>
+          <div><dt>Testado em</dt><dd>Huawei Pura 80 Pro, Android 12</dd></div>
+          <div><dt>Outros aparelhos</dt><dd>Não testados. O app se adapta ao que cada celular informa, mas isso ainda não foi comprovado.</dd></div>
+          <div><dt>Licença</dt><dd>Apache 2.0, código aberto</dd></div>
+          <div><dt>Preço</dt><dd>Gratuito, sem anúncios</dd></div>
+        </dl>
+      </div>
+      <div class="surgir">
+        <div class="experimental" role="note">
+          <h3>Antes de instalar</h3>
+          <p>O FG Cine ainda está em desenvolvimento. Pode ter falhas, e o comportamento muda de um aparelho para outro. Os testes práticos foram feitos só no Huawei Pura 80 Pro.</p>
+          <p>Limitações conhecidas: a estabilização de vídeo ainda é simples; em 4K a 60 podem faltar alguns quadros (o app avisa); um clipe interrompido de repente, sem fechar, não abre; o Pura 80 Pro ignora o pedido de foto com o mínimo de processamento.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="bloco" id="privacidade">
+    <div class="conteiner">
+      <div class="surgir">
+        <p class="rotulo">Permissões e privacidade</p>
+        <h2>O que o app pede, e para quê.</h2>
+        <p class="selo-net"><b>Sem internet</b> O app não declara a permissão de internet, então o Android não o deixa se conectar à rede. Fotos, vídeos, roteiros e relatórios ficam no celular.</p>
+      </div>
+      <table class="tabela surgir">
+        <thead><tr><th scope="col">Permissão</th><th scope="col">Para quê</th></tr></thead>
+        <tbody>
+          <tr><td>Câmera</td><td>Fotos e vídeos.</td></tr>
+          <tr><td>Microfone</td><td>Som dos vídeos, teleprompter que segue a voz e comandos de voz. O reconhecimento acontece no celular.</td></tr>
+          <tr><td>Ajustes de áudio</td><td>Abrir o microfone de um fone Bluetooth, quando escolhido.</td></tr>
+          <tr><td>Fotos e vídeos</td><td>Mostrar na galeria do app o que ele mesmo gravou, inclusive de uma instalação anterior.</td></tr>
+          <tr><td>Apps instalados</td><td>A sonda de capacidades procura o motor de câmera do fabricante.</td></tr>
+          <tr><td>Sensores e vibração</td><td>A sonda mede o giroscópio; a vibração confirma toques e comandos de voz.</td></tr>
+        </tbody>
+      </table>
+      <p class="miudo"><a href="privacidade.html">Política de privacidade completa</a></p>
+    </div>
+  </section>
+
+  <section class="download" id="baixar">
+    <div class="conteiner">
+      <p class="rotulo">Download</p>
+      <h2>Baixar o FG Cine</h2>
+      <div class="caixa-download">
+        <div class="arquivo">
+          <div class="nome" data-campo="arquivo">FGCine-0.5.5-beta.apk</div>
+          <div class="dados"><span data-campo="dados">70,6 MB · publicado em 20/11/2026</span> · pré-lançamento no GitHub</div>
+          <div class="botoes">
+            <a class="botao botao-principal" data-campo="apk" href="https://github.com/maisumfernando/fg-cine/releases/download/v0.5.5-beta/FGCine-0.5.5-beta.apk">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg>
+              Baixar o APK
+            </a>
+            <a class="botao botao-secundario" data-campo="release" href="https://github.com/maisumfernando/fg-cine/releases/tag/v0.5.5-beta">Notas da versão</a>
+          </div>
+          <div class="hash">
+            <code id="sha" data-campo="sha256">SHA-256 58c361b7c503c95861ceb5aa88c93899337ef788a34fa00d9170cd7739e0c588</code>
+            <button class="copiar" type="button" data-copiar="sha">Copiar</button>
+          </div>
+        </div>
+        <div>
+          <ol class="passos">
+            <li>Baixe o arquivo no celular, pelo botão ao lado.</li>
+            <li>Abra o arquivo. Na primeira vez, o Android pede para permitir a instalação pelo navegador ou pelo gerenciador de arquivos.</li>
+            <li>Instale e abra o FG Cine. Dê as permissões de câmera e microfone.</li>
+            <li>Na primeira abertura, o app oferece o autodiagnóstico. Vale rodar: ele mostra o que funciona no seu aparelho.</li>
+          </ol>
+          <p class="miudo">Para conferir o arquivo, compare o SHA-256 acima com o do arquivo baixado. Problemas e sugestões: <a data-campo="issues" href="https://github.com/maisumfernando/fg-cine/issues">abra uma issue no GitHub</a>.</p>
+        </div>
+      </div>
+      <div class="seguranca" role="note" id="seguranca">
+        <h3>Baixe só por esta página ou pelo GitHub oficial</h3>
+        <p>Não instale o FG Cine a partir de outros sites, grupos, lojas alternativas ou arquivos enviados por mensagem. Como o código é aberto, qualquer pessoa pode alterar o app, incluir código malicioso e distribuir com o mesmo nome. Uma cópia modificada pode pedir as mesmas permissões de câmera e microfone.</p>
+        <p>Todas as versões oficiais são assinadas com a mesma chave. Se você já tem o FG Cine oficial, o Android recusa instalar por cima uma cópia assinada por outra pessoa. Para conferir a assinatura de um arquivo (com o <span class="mono">apksigner</span> do Android SDK), o certificado oficial tem este SHA-256:</p>
+        <code class="impressao">c294f47e90940fae6a647eee544d3fe7f7d12dbe1735f40a720cf24d31a5d686</code>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="conteiner">
+    <nav aria-label="Links">
+      <a data-campo="repo" href="https://github.com/maisumfernando/fg-cine">Código no GitHub</a>
+      <a data-campo="releases" href="https://github.com/maisumfernando/fg-cine/releases">Todas as versões</a>
+      <a href="privacidade.html">Privacidade</a>
+      <a data-campo="licenca" href="https://github.com/maisumfernando/fg-cine/blob/main/LICENSE">Licença Apache 2.0</a>
+    </nav>
+    <p>FG Cine é um projeto independente de Fernando Godinho, desenvolvido com auxílio de inteligência artificial (Claude Code). Não é um produto da Huawei nem da Anthropic, e nenhuma das duas participa, patrocina ou endossa o projeto. Huawei e Pura são marcas da Huawei; Claude é marca da Anthropic.</p>
+    <p>Imagens dentro do visor das capturas: fotos do Pexels, de little plugg, eberhard grossgasteiger e Gustavo Rangel.</p>
+  </div>
+</footer>
+
+<script src="site.js" defer></script>
+</body>
+</html>

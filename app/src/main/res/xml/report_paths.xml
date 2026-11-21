@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <cache-path name="relatorios" path="relatorios/" />
+    <!-- Álbum privado: mesma pasta das versões 0.4.1/0.4.2, e a reserva interna se o cartão não existir. -->
+    <external-files-path name="privados" path="private_media/" />
+    <files-path name="privados_internos" path="private_media/" />
+</paths>

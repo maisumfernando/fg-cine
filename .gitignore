@@ -1,0 +1,19 @@
+# Compilação e IDE
+.gradle/
+.kotlin/
+.idea/
+build/
+captures/
+*.iml
+local.properties
+.DS_Store
+
+# Assinatura: nunca publicar a chave nem as senhas
+keystore/
+keystore.properties
+*.jks
+*.keystore
+
+# APKs ficam só nas Releases do GitHub
+*.apk
+*.aab

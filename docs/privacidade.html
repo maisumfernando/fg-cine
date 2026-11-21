@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacidade — FG Cine</title>
+  <meta name="description" content="Política de privacidade do FG Cine: o app não declara a permissão de internet e não coleta dados.">
+  <meta name="theme-color" content="#0b0b0d">
+  <link rel="icon" href="assets/icone.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="estilo.css">
+  <style>
+    .texto { max-width: 760px; padding: 56px 0 96px; }
+    .texto h1 { font-size: clamp(36px, 6vw, 56px); margin-bottom: 10px; }
+    .texto h2 { font-size: 22px; margin: 40px 0 10px; letter-spacing: -0.01em; }
+    .texto p, .texto li { color: #d4d4da; }
+    .texto .data { color: var(--texto-3); font-size: 15px; }
+  </style>
+</head>
+<body>
+<header class="topo">
+  <div class="conteiner">
+    <a class="marca" href="./">
+      <svg viewBox="0 0 108 108" aria-hidden="true"><rect width="108" height="108" rx="26" fill="#000"/><circle cx="54" cy="54" r="24" fill="none" stroke="#FFB547" stroke-width="6"/><circle cx="54" cy="54" r="10" fill="#FFB547"/></svg>
+      FG Cine
+    </a>
+    <nav class="nav"><a class="baixar-curto" href="./#baixar">Baixar</a></nav>
+  </div>
+</header>
+<main class="conteiner texto">
+  <h1>Privacidade</h1>
+  <p class="data">Última atualização: 20 de novembro de 2026. Vale para a versão 0.5.5-beta e seguintes, até ser alterada aqui.</p>
+
+  <h2>Resumo</h2>
+  <p>O FG Cine não coleta, não envia e não vende dados. Ele não declara a permissão de internet, e sem ela o Android não deixa o app abrir conexões de rede. Tudo o que o app cria fica no celular.</p>
+
+  <h2>O que o app guarda no celular</h2>
+  <ul class="lista">
+    <li><strong>Fotos e vídeos</strong> que você grava, na galeria do celular (pasta DCIM/FGCine) ou, se você escolher, numa pasta privada do app.</li>
+    <li><strong>Fichas dos clipes</strong> (formato, câmera, calor, bateria, microfone, sincronia), em Documents/FGCine.</li>
+    <li><strong>Roteiros do teleprompter</strong> e as versões anteriores deles.</li>
+    <li><strong>Ajustes</strong> do app e o <strong>perfil do aparelho</strong> medido pela sonda.</li>
+    <li><strong>Relatórios</strong> do autodiagnóstico e da sonda, quando você os gera.</li>
+  </ul>
+  <p>Desinstalar o app apaga a pasta privada e os ajustes. Fotos e vídeos na galeria do celular continuam lá.</p>
+
+  <h2>Permissões</h2>
+  <table class="tabela">
+    <thead><tr><th scope="col">Permissão</th><th scope="col">Para quê</th></tr></thead>
+    <tbody>
+      <tr><td>Câmera</td><td>Fotos e vídeos.</td></tr>
+      <tr><td>Microfone</td><td>Som dos vídeos, teleprompter que segue a voz e comandos de voz. O reconhecimento acontece no celular, com um modelo que vem dentro do app; o som não é gravado para isso nem enviado a lugar nenhum.</td></tr>
+      <tr><td>Ajustes de áudio</td><td>Abrir o microfone de um fone Bluetooth, quando você o escolhe.</td></tr>
+      <tr><td>Fotos e vídeos</td><td>Mostrar na galeria do app o que ele mesmo gravou, inclusive numa instalação anterior.</td></tr>
+      <tr><td>Ver os apps instalados</td><td>A sonda de capacidades procura o motor de câmera do fabricante. A lista não sai do celular.</td></tr>
+      <tr><td>Sensores</td><td>A sonda mede a frequência do giroscópio para o relatório.</td></tr>
+      <tr><td>Vibrar</td><td>Confirmar toques e comandos de voz.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Compartilhamento</h2>
+  <p>O app só envia algo para fora quando você usa o botão Compartilhar. O Android abre a lista de apps e o arquivo vai para o app que você escolher, sob as regras dele. Os relatórios do autodiagnóstico e da sonda descrevem o aparelho; confira o conteúdo antes de publicar um relatório.</p>
+
+  <h2>Contato e mudanças</h2>
+  <p>Dúvidas e relatos: pelas <a data-campo="issues" href="https://github.com/maisumfernando/fg-cine/issues">issues do repositório no GitHub</a>. Mudanças nesta política aparecem nesta página, com a data no topo.</p>
+</main>
+<footer><div class="conteiner"><p>FG Cine é um projeto independente de Fernando Godinho, de código aberto sob a licença Apache 2.0.</p></div></footer>
+</body>
+</html>
