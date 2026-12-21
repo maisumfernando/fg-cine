@@ -216,8 +216,14 @@ fun FgAsk(
     danger: Boolean = false,
     dismiss: String = "Cancelar",
 ) {
-    FgSheet(visible, onDismiss, title = title) {
-        Text(body, style = FgType.Body.copy(color = FgColors.TextSecondary))
+    // A pergunta respondida desce com o texto que tinha: o nome do que foi apagado já não existe, mas ainda está sendo lido.
+    val asked = remember { arrayOf(title, body) }
+    if (visible) {
+        asked[0] = title
+        asked[1] = body
+    }
+    FgSheet(visible, onDismiss, title = asked[0]) {
+        Text(asked[1], style = FgType.Body.copy(color = FgColors.TextSecondary))
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             FgButton(dismiss, HELP_BACK, onDismiss, Modifier.weight(1f))
             FgButton(confirm, helpId, onConfirm, Modifier.weight(1f), if (danger) FgButtonStyle.DANGER else FgButtonStyle.PRIMARY)

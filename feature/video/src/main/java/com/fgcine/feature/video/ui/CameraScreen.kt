@@ -48,6 +48,7 @@ import com.fgcine.core.help.HelpIds
 import com.fgcine.designsystem.FgAsk
 import com.fgcine.designsystem.FgColors
 import com.fgcine.designsystem.FgMotion
+import com.fgcine.designsystem.FixedChrome
 import com.fgcine.designsystem.LocalQuiet
 import com.fgcine.designsystem.RotatedFrame
 import com.fgcine.designsystem.rememberFgHaptics
@@ -129,26 +130,31 @@ fun CameraScreen(viewModel: CameraViewModel, helpMode: Boolean, nav: CameraNav, 
             }
 
             ControlsBackdrop(frames, width, state)
-            TopBand(state, turn, frames, viewModel, nav, Modifier.fillMaxWidth().height(frames.band.dp))
-            AdjustZone(state, viewModel, frames, turn, param, zoomRuler, onZoomRuler = { zoomRuler = if (it) zoomRuler + 1 else 0 })
-            if (strip) ModeStrip(state, viewModel, turn, param, { param = if (param == it) null else it }, Modifier.at(Area(0f, frames.stripTop, width, CameraLayout.STRIP)))
-            ModeCarousel(
-                state.mode,
-                enabled = !state.busy,
-                onSelect = viewModel::setMode,
-                onBlocked = { viewModel.showNotice(state.busyText("trocar de modo")) },
-                modifier = Modifier.at(Area(0f, frames.carouselTop, width, CameraLayout.CAROUSEL)),
-            )
-            ShutterRow(state, viewModel, nav, turn, Modifier.at(Area(0f, frames.shutterTop, width, frames.shutterHeight)))
+            val looksOpen = state.panel == CameraPanel.LOOKS
+            FixedChrome {
+                TopBand(state, turn, frames, viewModel, nav, Modifier.fillMaxWidth().height(frames.band.dp))
+                AdjustZone(state, viewModel, frames, turn, param, zoomRuler, visible = !looksOpen, onZoomRuler = { zoomRuler = if (it) zoomRuler + 1 else 0 })
+                if (strip) ModeStrip(state, viewModel, turn, param, { param = if (param == it) null else it }, Modifier.at(Area(0f, frames.stripTop, width, CameraLayout.STRIP)))
+                ModeCarousel(
+                    state.modes,
+                    state.mode,
+                    enabled = !state.busy,
+                    onSelect = viewModel::setMode,
+                    onBlocked = { viewModel.showNotice(state.busyText("trocar de modo")) },
+                    modifier = Modifier.at(Area(0f, frames.carouselTop, width, CameraLayout.CAROUSEL)),
+                )
+                ShutterRow(state, viewModel, nav, turn, Modifier.at(Area(0f, frames.shutterTop, width, frames.shutterHeight)))
 
-            // O painel de looks toma o lugar dos controles: a imagem fica inteira à vista para julgar a cor.
-            AnimatedVisibility(
-                state.panel == CameraPanel.LOOKS,
-                Modifier.at(Area(0f, frames.carouselTop - LOOKS_RISE, width, maxHeight.value - frames.carouselTop + LOOKS_RISE)),
-                enter = slideInVertically(FgMotion.sheetOffset) { it } + fadeIn(FgMotion.fade()),
-                exit = slideOutVertically(FgMotion.sheetOffset) { it } + fadeOut(FgMotion.fade()),
-            ) { LooksDeck(state, viewModel, orientation, bottomInset) { erasing = it } }
-            LaunchedEffect(state.panel == CameraPanel.LOOKS, orientation) { if (state.panel == CameraPanel.LOOKS) viewModel.loadLookThumbnails() }
+                // O painel de looks toma o lugar dos controles, da faixa do modo para baixo: nada aparece cortado atrás dele,
+                // e a imagem fica à vista para julgar a cor.
+                val deckTop = if (strip) frames.stripTop else frames.carouselTop - LOOKS_RISE
+                AnimatedVisibility(
+                    looksOpen,
+                    Modifier.at(Area(0f, deckTop, width, maxHeight.value - deckTop)),
+                    enter = slideInVertically(FgMotion.sheetOffset) { it } + fadeIn(FgMotion.fade()),
+                    exit = slideOutVertically(FgMotion.sheetOffset) { it } + fadeOut(FgMotion.fade()),
+                ) { LooksDeck(state, viewModel, orientation, bottomInset) { erasing = it } }
+            }
 
             RotatedFrame(orientation, Modifier.fillMaxSize()) {
                 Panels(state, viewModel, nav, helpMode)
@@ -202,8 +208,8 @@ private fun ControlsBackdrop(frames: com.fgcine.feature.video.CameraFrames, widt
     // Por cima da imagem, um escurecido leve deixa os ícones legíveis até num céu claro.
     if (frames.image.top < 1f) {
         Box(
-            Modifier.at(Area(frames.image.left, 0f, frames.image.width, frames.band + 24f))
-                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xA6000000), Color(0x66000000), Color.Transparent))),
+            Modifier.at(Area(frames.image.left, 0f, frames.image.width, frames.band + 32f))
+                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xCC000000), Color(0x99000000), Color.Transparent))),
         )
     }
     val top = if (state.mode.hasStrip) frames.stripTop else frames.carouselTop

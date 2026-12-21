@@ -4,8 +4,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.PixelFormat
-import android.media.ImageReader
 import android.os.Handler
 import android.os.HandlerThread
 import android.util.Log
@@ -20,7 +18,6 @@ import com.fgcine.core.pipeline.PhotoRecipe
 import com.fgcine.core.pipeline.StillFrame
 import com.fgcine.core.pipeline.SubjectMask
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,7 +25,6 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.ByteBuffer
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.abs
@@ -230,34 +226,24 @@ class ImagemTest {
 
     @Test
     fun oVisorGiraComoOSensorPede() = live(1_280, 720, { canvas, _ -> paint(canvas, 1_280, 720) }) { pipeline ->
-        val reader = ImageReader.newInstance(360, 640, PixelFormat.RGBA_8888, 3)
-        val frames = LinkedBlockingQueue<Bitmap>()
-        val thread = HandlerThread("visor").apply { start() }
-        reader.setOnImageAvailableListener({ r ->
-            r.acquireLatestImage()?.use { image ->
-                val plane = image.planes[0]
-                val bitmap = Bitmap.createBitmap(plane.rowStride / plane.pixelStride, image.height, Bitmap.Config.ARGB_8888)
-                bitmap.copyPixelsFromBuffer(plane.buffer)
-                frames.clear()
-                frames.offer(Bitmap.createBitmap(bitmap, 0, 0, image.width, image.height))
-            }
-        }, Handler(thread.looper))
-        pipeline.setPreview(reader.surface)
         val problems = ArrayList<String>()
         for ((turn, mirror) in listOf(90 to false, 270 to true)) {
             pipeline.setPreviewTransform(turn, mirror)
-            Thread.sleep(600)
-            frames.clear()
-            val shown = frames.poll(5, TimeUnit.SECONDS)
-            assertNotNull("o visor não mostrou nada", shown)
-            keep("visor_${turn}_$mirror", checkNotNull(shown))
+            Thread.sleep(300)
+            // A amostra do visor é desenhada com a mesma conta dele.
+            val pixels = AtomicReference<IntArray?>()
+            val done = CountDownLatch(1)
+            pipeline.requestSnapshot(360, 640) {
+                pixels.set(it)
+                done.countDown()
+            }
+            assertTrue("o visor não mostrou nada", done.await(5, TimeUnit.SECONDS))
+            val shown = Bitmap.createBitmap(checkNotNull(pixels.get()), 360, 640, Bitmap.Config.ARGB_8888)
+            keep("visor_${turn}_$mirror", shown)
             val found = quarters(shown)
             Log.i(TAG, "visor $turn $mirror: $found")
             if (found != expected(turn, mirror)) problems += "visor $turn, espelho $mirror: $found, era ${expected(turn, mirror)}"
         }
-        pipeline.setPreview(null)
-        reader.close()
-        thread.quitSafely()
         assertTrue(problems.joinToString("\n"), problems.isEmpty())
     }
 

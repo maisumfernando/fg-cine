@@ -26,6 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,7 +46,10 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -145,7 +149,8 @@ fun FgIconButton(
 }
 
 /**
- * Escolha entre poucas opções curtas, num trilho com um indicador que desliza até a escolhida.
+ * Escolha entre poucas opções curtas, num trilho com um indicador que desliza até a escolhida. As partes são iguais; se
+ * um nome não cabe assim, cada parte ganha a largura do seu nome.
  * @param mark um sinal pequeno depois do nome (por exemplo, "testar"); nulo não tem.
  */
 @Composable
@@ -163,6 +168,10 @@ fun <T> FgSegmented(
 ) {
     if (options.isEmpty()) return
     val index = options.indexOfFirst(selected)
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val names = options.map(label)
+    val marks = options.map(mark)
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
@@ -171,25 +180,31 @@ fun <T> FgSegmented(
             .background(if (onImage) FgColors.Glass else FgColors.Black.copy(alpha = 0.55f))
             .padding(3.dp),
     ) {
-        val segment = maxWidth / options.size
-        val offset by animateDpAsState(segment * index.coerceAtLeast(0), FgMotion.slide(), label = "indicador")
-        if (index >= 0) Box(Modifier.offset(x = offset).width(segment).height(SEGMENT_HEIGHT).clip(FgShapes.Small).background(FgColors.Raised))
+        val room = maxWidth.value
+        val parts = remember(names, marks, room, density) {
+            val bold = FgType.Label.copy(fontWeight = FontWeight.SemiBold)
+            fun width(text: String, style: TextStyle) = with(density) { measurer.measure(text, style, maxLines = 1, softWrap = false).size.width.toDp().value }
+            Segments.split(names.indices.map { i -> maxOf(width(names[i], bold), marks[i]?.let { width(it, FgType.Tiny) } ?: 0f) + SEGMENT_PADDING.value * 2 }, room)
+        }
+        val offset by animateDpAsState(parts.widths.take(index.coerceAtLeast(0)).sum().dp, FgMotion.slide(), label = "indicador")
+        val width by animateDpAsState(parts.widths[index.coerceAtLeast(0)].dp, FgMotion.slide(), label = "largura do indicador")
+        if (index >= 0) Box(Modifier.offset(x = offset).width(width).height(SEGMENT_HEIGHT).clip(FgShapes.Small).background(FgColors.Raised))
         Row(Modifier.fillMaxWidth().height(SEGMENT_HEIGHT)) {
             options.forEachIndexed { i, option ->
                 val active = i == index
                 val color by animateColorAsState(if (active) FgColors.Amber else if (dimmed(option)) FgColors.TextTertiary else FgColors.TextPrimary, FgMotion.fade(), label = "texto")
                 Column(
                     Modifier
-                        .weight(1f)
+                        .width(parts.widths[i].dp)
                         .fillMaxHeight()
                         .semantics(mergeDescendants = true) { this.selected = active }
-                        .fgControl(helpId, pressScale = 0.97f, enabled = enabled, role = Role.RadioButton) { onSelect(option) }
-                        .padding(horizontal = 4.dp),
+                        .fgControl(helpId, pressScale = 0.97f, enabled = enabled, role = Role.RadioButton) { onSelect(option) },
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text(label(option), style = FgType.Label.copy(color = color, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    mark(option)?.let { Text(it, style = FgType.Tiny.copy(color = if (active) FgColors.Amber else FgColors.TextTertiary), maxLines = 1) }
+                    val size = FgType.Label.fontSize * parts.textScale
+                    Text(names[i], style = FgType.Label.copy(color = color, fontSize = size, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                    marks[i]?.let { Text(it, style = FgType.Tiny.copy(color = if (active) FgColors.Amber else FgColors.TextTertiary), maxLines = 1) }
                 }
             }
         }
@@ -197,6 +212,30 @@ fun <T> FgSegmented(
 }
 
 private val SEGMENT_HEIGHT = 42.dp
+
+/** A folga de cada lado do nome, dentro da parte dele. */
+private val SEGMENT_PADDING = 7.dp
+
+/** Como dividir o trilho de uma escolha entre as partes. */
+object Segments {
+    /** @param textScale quanto encolher a letra quando nem assim tudo cabe. */
+    class Parts(val widths: List<Float>, val textScale: Float)
+
+    /**
+     * @param wanted a largura que cada parte precisa para mostrar o nome inteiro.
+     * @param room a largura do trilho.
+     */
+    fun split(wanted: List<Float>, room: Float): Parts {
+        val equal = room / wanted.size.coerceAtLeast(1)
+        if (wanted.all { it <= equal }) return Parts(wanted.map { equal }, 1f)
+        val total = wanted.sum()
+        // Cabe se cada um ficar com o que precisa: a sobra se divide por igual.
+        if (total <= room) return Parts(wanted.map { it + (room - total) / wanted.size }, 1f)
+        return Parts(wanted.map { it * room / total }, (room / total).coerceAtLeast(MIN_TEXT_SCALE))
+    }
+
+    private const val MIN_TEXT_SCALE = 0.8f
+}
 
 /** Chave liga e desliga. Desligada, o trilho continua visível sobre o cartão. */
 @Composable
@@ -270,9 +309,10 @@ fun FgSlider(
             val line = 4.dp.toPx()
             val usable = size.width - edge * 2
             val y = center.y
-            val from = edge + usable * fraction(origin)
+            // O trilho vai de borda a borda, alinhado com os textos em volta; só o botão para antes, para não sair dele.
+            val from = if (origin > range.start) edge + usable * fraction(origin) else 0f
             val to = edge + usable * shown
-            drawRoundRect(FgColors.Raised, Offset(edge, y - line / 2), Size(usable, line), CornerRadius(line / 2))
+            drawRoundRect(FgColors.Raised, Offset(0f, y - line / 2), Size(size.width, line), CornerRadius(line / 2))
             drawRoundRect(FgColors.Amber, Offset(minOf(from, to), y - line / 2), Size(kotlin.math.abs(to - from), line), CornerRadius(line / 2))
             if (origin > range.start) drawRoundRect(FgColors.TextTertiary, Offset(from - 1.dp.toPx(), y - 6.dp.toPx()), Size(2.dp.toPx(), 12.dp.toPx()), CornerRadius(1.dp.toPx()))
             drawCircle(Color.White, edge, Offset(to, y))

@@ -3,6 +3,7 @@ package com.fgcine.feature.video.ui
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -50,7 +52,7 @@ internal fun TopBand(state: CameraState, turn: Float, frames: CameraFrames, view
     val (left, right) = cutoutMargins()
     Row(modifier.padding(start = left, end = right), verticalAlignment = Alignment.CenterVertically) {
         FlashButton(state, turn, viewModel::cycleFlash)
-        FormatChip(state, turn) {
+        FormatChip(state, turn, onImage = frames.image.top < 1f) {
             if (state.busy) viewModel.showNotice(state.busyText("mudar o formato")) else viewModel.open(CameraPanel.FORMATS)
         }
         Spacer(Modifier.weight(1f))
@@ -105,7 +107,7 @@ private fun FlashButton(state: CameraState, turn: Float, onClick: () -> Unit) {
 
 /** O formato em uso, em duas linhas dentro de um quadrado: assim ele gira no lugar com o celular. Toque abre os formatos. */
 @Composable
-private fun FormatChip(state: CameraState, turn: Float, onClick: () -> Unit) {
+private fun FormatChip(state: CameraState, turn: Float, onImage: Boolean, onClick: () -> Unit) {
     val (top, bottom) = formatLines(state)
     Box(
         Modifier
@@ -115,7 +117,8 @@ private fun FormatChip(state: CameraState, turn: Float, onClick: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Column(
-            Modifier.size(42.dp).turned(turn).border(1.dp, Color.White.copy(alpha = 0.28f), FgShapes.Small),
+            // Sobre a imagem, o selo tem fundo próprio: as letras pequenas somem num céu claro.
+            Modifier.size(42.dp).turned(turn).clip(FgShapes.Small).background(if (onImage) FgColors.Glass else Color.Transparent).border(1.dp, Color.White.copy(alpha = 0.28f), FgShapes.Small),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {

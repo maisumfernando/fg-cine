@@ -59,7 +59,8 @@ data class PrompterPrefs(
     val mirrorVertical: Boolean = false,
     val countdown: Boolean = true,
     val restrictVocabulary: Boolean = true,
-    val readingLine: Float = 0.16f,
+    /** A altura da linha que está sendo lida, no quadro do texto. Bem no alto: em pé, é onde está a câmera frontal. */
+    val lineAt: Float = 0.06f,
     val learnedWpm: Int = 0,
     val currentScriptId: String? = null,
 )

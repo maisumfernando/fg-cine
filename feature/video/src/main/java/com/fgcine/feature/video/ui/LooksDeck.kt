@@ -73,6 +73,7 @@ import com.fgcine.designsystem.LocalHelpMode
 import com.fgcine.designsystem.RotatedFrame
 import com.fgcine.designsystem.fadingEdges
 import com.fgcine.designsystem.fgControl
+import com.fgcine.designsystem.quarterTurn
 import com.fgcine.designsystem.turnFor
 import com.fgcine.feature.video.CameraState
 import com.fgcine.feature.video.CameraViewModel
@@ -128,7 +129,7 @@ internal fun LooksDeck(state: CameraState, viewModel: CameraViewModel, orientati
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        items(all, key = { it?.id ?: "" }) { look -> LookCard(look, state.lookThumbs[look?.id ?: ""], look?.id == state.settings.lookId, Modifier.fillMaxWidth(), 1.45f) { viewModel.updatePrefs { it.copy(lookId = look?.id) } } }
+                        items(all, key = { it?.id ?: "" }) { look -> LookCard(look, state.lookThumbs[look?.id ?: ""], turn, look?.id == state.settings.lookId, Modifier.fillMaxWidth(), 1.45f) { viewModel.updatePrefs { it.copy(lookId = look?.id) } } }
                         item(key = "importar") { ImportCard(Modifier.fillMaxWidth(), 1.45f, import) }
                     }
                 } else {
@@ -142,7 +143,7 @@ internal fun LooksDeck(state: CameraState, viewModel: CameraViewModel, orientati
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.Top,
                     ) {
-                        items(all, key = { it?.id ?: "" }) { look -> LookCard(look, state.lookThumbs[look?.id ?: ""], look?.id == state.settings.lookId, Modifier.width(74.dp), 0.98f) { viewModel.updatePrefs { it.copy(lookId = look?.id) } } }
+                        items(all, key = { it?.id ?: "" }) { look -> LookCard(look, state.lookThumbs[look?.id ?: ""], turn, look?.id == state.settings.lookId, Modifier.width(74.dp), 0.98f) { viewModel.updatePrefs { it.copy(lookId = look?.id) } } }
                         item(key = "importar") { ImportCard(Modifier.width(74.dp), 0.98f, import) }
                     }
                 }
@@ -194,8 +195,9 @@ private fun ImportCard(modifier: Modifier, ratio: Float, onClick: () -> Unit) {
     }
 }
 
+/** @param turn quanto o painel está girado: a miniatura gira de volta e fica na mesma posição da imagem grande. */
 @Composable
-private fun LookCard(look: Look?, thumb: Bitmap?, selected: Boolean, modifier: Modifier, ratio: Float, onSelect: () -> Unit) {
+private fun LookCard(look: Look?, thumb: Bitmap?, turn: Int, selected: Boolean, modifier: Modifier, ratio: Float, onSelect: () -> Unit) {
     val ring by animateColorAsState(if (selected) FgColors.Amber else Color.Transparent, FgMotion.fade(), label = "escolhido")
     val image = remember(thumb) { thumb?.asImageBitmap() }
     val name = look?.name ?: "Natural"
@@ -211,7 +213,7 @@ private fun LookCard(look: Look?, thumb: Bitmap?, selected: Boolean, modifier: M
     ) {
         // O anel fica por fora, com uma folga: assim ele não come a miniatura nem muda o tamanho dela.
         Box(Modifier.fillMaxWidth().aspectRatio(ratio).border(2.dp, ring, FgShapes.Medium).padding(4.dp).clip(FgShapes.Small).background(FgColors.Card), contentAlignment = Alignment.Center) {
-            if (image != null) Image(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            if (image != null) Image(image, null, Modifier.fillMaxSize().quarterTurn(-turn), contentScale = ContentScale.Crop)
         }
         Text(
             name,

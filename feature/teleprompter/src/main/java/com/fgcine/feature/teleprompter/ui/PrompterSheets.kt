@@ -120,7 +120,7 @@ private fun ColumnScope.PrompterSettings(viewModel: TeleprompterViewModel, onOpe
         FgDivider()
         Level("Largura", "${(prefs.widthFraction * 100).roundToInt()}%", HelpIds.PROMPTER_WIDTH, prefs.widthFraction, 0.5f..1f) { v -> viewModel.updatePrefs { it.copy(widthFraction = v) } }
         FgDivider()
-        Level("Altura da linha de leitura", "${(prefs.readingLine * 100).roundToInt()}%", HelpIds.PROMPTER_READING_LINE, prefs.readingLine, 0.05f..0.5f) { v -> viewModel.updatePrefs { it.copy(readingLine = v) } }
+        Level("Altura da linha de leitura", "${(prefs.lineAt * 100).roundToInt()}%", HelpIds.PROMPTER_READING_LINE, prefs.lineAt, 0.02f..0.5f) { v -> viewModel.updatePrefs { it.copy(lineAt = v) } }
     }
     FgGroup("Aparência") {
         Level("Tamanho da letra", "${prefs.textSize.roundToInt()}", HelpIds.PROMPTER_TEXT_SIZE, prefs.textSize, 18f..60f) { v -> viewModel.updatePrefs { it.copy(textSize = v) } }

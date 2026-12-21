@@ -31,13 +31,11 @@ internal object Shaders {
         if (Feature.CAMERA in features) append("#extension GL_OES_EGL_image_external_essl3 : require\n")
         features.forEach { append("#define ").append(it.name).append(" 1\n") }
         append(HEAD)
+        // Escrito aqui, e não com #ifdef: há implementações do OpenGL que procuram o tipo da textura no texto sem olhar se
+        // aquele trecho vale, e leriam a textura errada.
+        append(if (Feature.CAMERA in features) "uniform samplerExternalOES uTex;\n" else "uniform sampler2D uTex;\n")
         append(
             """
-            #ifdef CAMERA
-            uniform samplerExternalOES uTex;
-            #else
-            uniform sampler2D uTex;
-            #endif
             uniform vec2 uTexel;
             #ifdef BALANCE
             uniform vec3 uGain;

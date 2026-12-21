@@ -86,6 +86,7 @@ import com.fgcine.designsystem.FgIcons
 import com.fgcine.designsystem.FgMotion
 import com.fgcine.designsystem.FgShapes
 import com.fgcine.designsystem.FgType
+import com.fgcine.designsystem.FixedChrome
 import com.fgcine.designsystem.LocalHelpMode
 import com.fgcine.designsystem.LocalHelpRequest
 import com.fgcine.designsystem.LocalTurn
@@ -121,6 +122,9 @@ private const val WIDE_SHARE = 0.62f
 /** À esquerda ou à direita, com o celular em pé, o texto fica mais estreito: senão os lados seriam iguais. */
 private const val SIDE_WIDTH = 0.66f
 
+/** Com o celular deitado e o texto na lente, a altura da linha de leitura: um pouco acima do meio, onde está a câmera. */
+private const val SIDEWAYS_LINE = 0.46f
+
 /**
  * O teleprompter sobre a imagem. O texto encosta na câmera frontal, para o olhar não fugir da lente: a primeira coisa
  * abaixo dela é a linha que está sendo lida. Os botões ficam embaixo do texto, longe do olhar. A palavra a ler fica
@@ -152,7 +156,16 @@ fun BoxScope.PrompterOverlay(viewModel: TeleprompterViewModel, lens: Dp, control
     } else {
         Modifier.align(if (prefs.place == PrompterPlace.CENTRO) Alignment.Center else Alignment.TopCenter).padding(top = lens + 4.dp, bottom = controls + 4.dp, start = 8.dp, end = 8.dp).fillMaxWidth().fillMaxHeight(TALL_SHARE)
     }
-    Column(region, verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    // O texto e os botões encostam no mesmo lado.
+    val lean = when {
+        sideways -> Alignment.CenterHorizontally
+        prefs.place == PrompterPlace.ESQUERDA -> Alignment.Start
+        prefs.place == PrompterPlace.DIREITA -> Alignment.End
+        else -> Alignment.CenterHorizontally
+    }
+    // Deitado, a câmera frontal fica no meio da altura: a linha que se lê desce até perto dela.
+    val lineAt = if (sideways && prefs.place == PrompterPlace.LENTE) SIDEWAYS_LINE + prefs.lineAt * 0.3f else prefs.lineAt
+    Column(region, verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = lean) {
         val across = when {
             sideways -> 1f
             prefs.place == PrompterPlace.ESQUERDA || prefs.place == PrompterPlace.DIREITA -> minOf(prefs.widthFraction, SIDE_WIDTH)
@@ -161,14 +174,6 @@ fun BoxScope.PrompterOverlay(viewModel: TeleprompterViewModel, lens: Dp, control
         Box(
             Modifier
                 .weight(1f)
-                .align(
-                    when {
-                        sideways -> Alignment.CenterHorizontally
-                        prefs.place == PrompterPlace.ESQUERDA -> Alignment.Start
-                        prefs.place == PrompterPlace.DIREITA -> Alignment.End
-                        else -> Alignment.CenterHorizontally
-                    },
-                )
                 .fillMaxWidth(across)
                 .clip(FgShapes.Large)
                 .background(Color.Black.copy(alpha = prefs.bandOpacity)),
@@ -186,14 +191,14 @@ fun BoxScope.PrompterOverlay(viewModel: TeleprompterViewModel, lens: Dp, control
                         },
                 ) {
                     // O texto que continua some aos poucos nas bordas: nenhuma linha fica cortada ao meio.
-                    ScrollingScript(script, state, viewModel.position, onJump = viewModel::jumpTo, Modifier.fillMaxSize().fadingEdges(top = 14.dp, bottom = 44.dp))
+                    ScrollingScript(script, state, viewModel.position, lineAt, onJump = viewModel::jumpTo, Modifier.fillMaxSize().fadingEdges(top = if (lineAt > 0.12f) 34.dp else 12.dp, bottom = 56.dp))
                 }
             }
             // A contagem fica no meio do texto, perto da lente: o olhar já começa no lugar certo.
             PrompterCountdown(state.countdown, Modifier.align(Alignment.Center))
         }
         PrompterNotice(state.message, viewModel::dismissMessage)
-        if (state.script != null) ControlBar(state, viewModel)
+        if (state.script != null) FixedChrome { ControlBar(state, viewModel) }
     }
 }
 
@@ -273,7 +278,7 @@ private fun wordAt(offset: Int, script: Script, built: BuiltScript): Int {
 }
 
 @Composable
-private fun ScrollingScript(script: Script, state: PrompterUiState, position: StateFlow<Float>, onJump: (Int) -> Unit, modifier: Modifier) {
+private fun ScrollingScript(script: Script, state: PrompterUiState, position: StateFlow<Float>, lineAt: Float, onJump: (Int) -> Unit, modifier: Modifier) {
     val prefs = state.prefs
     val built = remember(script, prefs.yellowText) { buildScript(script, prefs) }
     var layout by remember(built) { mutableStateOf<TextLayoutResult?>(null) }
@@ -288,7 +293,7 @@ private fun ScrollingScript(script: Script, state: PrompterUiState, position: St
 
     BoxWithConstraints(modifier.clipToBounds()) {
         val viewport = constraints.maxHeight.toFloat()
-        val readingLine = viewport * prefs.readingLine
+        val readingLine = viewport * lineAt
         val textLayout = layout
         // A posição chega por um canal próprio e só move a rolagem: a tela não é refeita a cada quadro.
         // A rolagem persegue o alvo um pouco a cada quadro, na proporção do tempo passado: nunca trava
@@ -406,9 +411,9 @@ private fun ScrollingScript(script: Script, state: PrompterUiState, position: St
         Canvas(Modifier.fillMaxSize()) {
             val y = readingLine + with(density) { (prefs.textSize * prefs.lineSpacing).sp.toPx() } / 2f
             val arrow = Path().apply {
-                moveTo(2f, y - 9f)
-                lineTo(13f, y)
-                lineTo(2f, y + 9f)
+                moveTo(5.dp.toPx(), y - 5.dp.toPx())
+                lineTo(12.dp.toPx(), y)
+                lineTo(5.dp.toPx(), y + 5.dp.toPx())
                 close()
             }
             drawPath(arrow, FgColors.Amber)

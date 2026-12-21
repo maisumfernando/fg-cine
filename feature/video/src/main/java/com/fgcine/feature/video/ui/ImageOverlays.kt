@@ -262,11 +262,13 @@ private fun loudness(peak: Float): Float = if (peak <= 0.0001f) 0f else ((20f * 
 private fun HelpBanner(visible: Boolean, onClose: () -> Unit) {
     AnimatedVisibility(visible, enter = fadeIn(FgMotion.fade()) + expandVertically(FgMotion.snappy()), exit = fadeOut(FgMotion.fade()) + shrinkVertically(FgMotion.snappy())) {
         Row(
-            Modifier.widthIn(max = 380.dp).clip(FgShapes.Medium).background(FgColors.Amber).padding(start = 14.dp),
+            Modifier.widthIn(max = 380.dp).clip(FgShapes.Medium).background(NOTICE_BACK).padding(start = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text("Toque em qualquer controle para saber o que ele faz.", style = FgType.Secondary.copy(color = FgColors.Black, fontWeight = FontWeight.Medium), modifier = Modifier.weight(1f, fill = false))
-            FgIconButton(FgIcons.Close, HelpIds.VIDEO_HELP_MODE, "Sair do modo ajuda", onClose, tint = FgColors.Black, ignoresHelpMode = true)
+            Icon(FgIcons.Help, null, tint = FgColors.Amber, modifier = Modifier.size(18.dp))
+            Text("Toque num controle para saber o que ele faz.", style = FgType.Secondary.copy(color = FgColors.TextPrimary), modifier = Modifier.weight(1f, fill = false))
+            FgIconButton(FgIcons.Close, HelpIds.VIDEO_HELP_MODE, "Sair do modo ajuda", onClose, ignoresHelpMode = true)
         }
     }
 }

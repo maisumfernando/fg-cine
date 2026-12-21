@@ -30,6 +30,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -41,26 +42,48 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/** Some aos poucos nas bordas: um conteúdo que continua para fora não acaba num corte seco. */
+/**
+ * Some aos poucos nas bordas: um conteúdo que continua para fora não acaba num corte seco. Ele some de todo um pouco antes
+ * da borda: uma letra pela metade, mesmo fraca, ainda parece um defeito.
+ */
 fun Modifier.fadingEdges(start: Dp = 0.dp, end: Dp = 0.dp, top: Dp = 0.dp, bottom: Dp = 0.dp): Modifier =
     graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
         drawContent()
         val width = size.width
         val height = size.height
-        if (start > 0.dp) drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), 0f, start.toPx()), blendMode = BlendMode.DstIn)
-        if (end > 0.dp) drawRect(Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), width - end.toPx(), width), blendMode = BlendMode.DstIn)
-        if (top > 0.dp) drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black), 0f, top.toPx()), blendMode = BlendMode.DstIn)
-        if (bottom > 0.dp) drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), height - bottom.toPx(), height), blendMode = BlendMode.DstIn)
+        val appears = arrayOf(0f to Color.Transparent, EDGE_CLEAR to Color.Transparent, 1f to Color.Black)
+        val vanishes = arrayOf(0f to Color.Black, 1f - EDGE_CLEAR to Color.Transparent, 1f to Color.Transparent)
+        if (start > 0.dp) drawRect(Brush.horizontalGradient(*appears, startX = 0f, endX = start.toPx()), blendMode = BlendMode.DstIn)
+        if (end > 0.dp) drawRect(Brush.horizontalGradient(*vanishes, startX = width - end.toPx(), endX = width), blendMode = BlendMode.DstIn)
+        if (top > 0.dp) drawRect(Brush.verticalGradient(*appears, startY = 0f, endY = top.toPx()), blendMode = BlendMode.DstIn)
+        if (bottom > 0.dp) drawRect(Brush.verticalGradient(*vanishes, startY = height - bottom.toPx(), endY = height), blendMode = BlendMode.DstIn)
     }
+
+/** A parte da borda, em relação à faixa que some, onde já não se vê nada. */
+private const val EDGE_CLEAR = 0.3f
+
+/**
+ * Para o que tem tamanho fixo (faixas, botões e selos da câmera): a letra grande do sistema vale até onde cabe. Nas páginas
+ * e nas folhas, que rolam, ela vale inteira.
+ */
+@Composable
+fun FixedChrome(content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(CHROME_FONT_SCALE)), content = content)
+}
+
+private const val CHROME_FONT_SCALE = 1.1f
 
 /** Um grupo de ajustes: o nome por fora e as linhas num cartão. */
 @Composable

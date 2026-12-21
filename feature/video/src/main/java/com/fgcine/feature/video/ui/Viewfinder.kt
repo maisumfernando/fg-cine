@@ -55,7 +55,6 @@ import com.fgcine.designsystem.FgMotion
 import com.fgcine.designsystem.FgType
 import com.fgcine.designsystem.turnFor
 import com.fgcine.feature.video.CameraFrames
-import com.fgcine.feature.video.CameraMode
 import com.fgcine.feature.video.CameraState
 import com.fgcine.feature.video.CameraViewModel
 import com.fgcine.feature.video.FocusState
@@ -173,7 +172,7 @@ internal fun Viewfinder(state: CameraState, viewModel: CameraViewModel, frames: 
                                 event.changes.forEach { if (it.positionChanged()) it.consume() }
                             } else if (intent == Drag.MODE && abs(travelled.x) > MODE_TRAVEL.toPx()) {
                                 intent = Drag.DONE
-                                val next = CameraMode.entries.getOrNull(latest.mode.ordinal + if (travelled.x < 0) 1 else -1)
+                                val next = latest.modes.getOrNull(latest.modes.indexOf(latest.mode) + if (travelled.x < 0) 1 else -1)
                                 if (next != null && !latest.busy) viewModel.setMode(next)
                             }
                         } while (event.changes.any { it.pressed })

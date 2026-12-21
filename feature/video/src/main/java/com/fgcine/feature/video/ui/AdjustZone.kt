@@ -1,8 +1,10 @@
 package com.fgcine.feature.video.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -36,6 +39,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fgcine.core.capabilities.options.ZoomModel
@@ -68,9 +72,10 @@ private enum class Adjusting { ZOOM_STOPS, ZOOM_RULER, PRO }
  * A linha entre a imagem e os modos: os botões de zoom, a régua do zoom ou a régua do controle Pro aberto. Um de cada
  * vez, sempre no mesmo lugar.
  * @param zoomRuler zero é fechada; cada número novo a mantém aberta por mais um tempo.
+ * @param visible some enquanto outro painel ocupa este lugar.
  */
 @Composable
-internal fun AdjustZone(state: CameraState, viewModel: CameraViewModel, frames: CameraFrames, turn: Float, param: ProParam?, zoomRuler: Int, onZoomRuler: (Boolean) -> Unit) {
+internal fun AdjustZone(state: CameraState, viewModel: CameraViewModel, frames: CameraFrames, turn: Float, param: ProParam?, zoomRuler: Int, visible: Boolean, onZoomRuler: (Boolean) -> Unit) {
     val zooms = state.zoomModel.max > state.zoomModel.min && !state.macroActive
     LaunchedEffect(zoomRuler) {
         if (zoomRuler > 0) {
@@ -86,20 +91,25 @@ internal fun AdjustZone(state: CameraState, viewModel: CameraViewModel, frames: 
     // As réguas são mais altas que a linha dos botões. Fora da imagem, usam também a folga que há embaixo.
     val stops = frames.zoomTop + CameraLayout.ZOOM
     val bottom = if (frames.zoomOnImage) stops else minOf(stops + RULER_DROP, (if (state.mode.hasStrip) frames.stripTop else frames.carouselTop) - 2f)
-    Box(
-        Modifier.fillMaxWidth().offset(y = (bottom - ZONE_HEIGHT).dp).height(ZONE_HEIGHT.dp),
-        contentAlignment = Alignment.BottomCenter,
+    // De um modo para outro a linha muda de altura: ela desliza até lá, em vez de pular.
+    val settled by animateFloatAsState(bottom, FgMotion.snappy(), label = "altura do ajuste")
+    AnimatedVisibility(
+        visible,
+        Modifier.fillMaxWidth().offset { IntOffset(0, (settled - ZONE_HEIGHT).dp.roundToPx()) }.height(ZONE_HEIGHT.dp),
+        enter = fadeIn(FgMotion.fade()), exit = fadeOut(FgMotion.fade(140)),
     ) {
-        AnimatedContent(
-            showing,
-            transitionSpec = { (fadeIn(FgMotion.fade(160)) + scaleIn(FgMotion.snappy(), 0.94f)) togetherWith (fadeOut(FgMotion.fade(120)) + scaleOut(FgMotion.fade(120), 0.96f)) using SizeTransform(clip = false) },
-            contentAlignment = Alignment.BottomCenter,
-            label = "ajuste",
-        ) { which ->
-            when (which) {
-                Adjusting.ZOOM_STOPS -> Box(Modifier.padding(bottom = (bottom - stops).coerceAtLeast(0f).dp)) { ZoomStops(state, viewModel, turn, frames.zoomOnImage) { onZoomRuler(true) } }
-                Adjusting.ZOOM_RULER -> ZoomRuler(state, viewModel, turn, frames.zoomOnImage) { onZoomRuler(true) }
-                Adjusting.PRO -> ProRuler(state, viewModel, param ?: ProParam.ISO, turn, frames.zoomOnImage)
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+            AnimatedContent(
+                showing,
+                transitionSpec = { (fadeIn(FgMotion.fade(160)) + scaleIn(FgMotion.snappy(), 0.94f)) togetherWith (fadeOut(FgMotion.fade(120)) + scaleOut(FgMotion.fade(120), 0.96f)) using SizeTransform(clip = false) },
+                contentAlignment = Alignment.BottomCenter,
+                label = "ajuste",
+            ) { which ->
+                when (which) {
+                    Adjusting.ZOOM_STOPS -> Box(Modifier.padding(bottom = (bottom - stops).coerceAtLeast(0f).dp)) { ZoomStops(state, viewModel, turn, frames.zoomOnImage) { onZoomRuler(true) } }
+                    Adjusting.ZOOM_RULER -> ZoomRuler(state, viewModel, turn, frames.zoomOnImage) { onZoomRuler(true) }
+                    Adjusting.PRO -> ProRuler(state, viewModel, param ?: ProParam.ISO, turn, frames.zoomOnImage)
+                }
             }
         }
     }

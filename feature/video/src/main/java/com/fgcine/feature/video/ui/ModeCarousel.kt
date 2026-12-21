@@ -46,15 +46,15 @@ import kotlin.math.roundToInt
  * somem aos poucos, para ficar claro que há mais.
  */
 @Composable
-internal fun ModeCarousel(selected: CameraMode, enabled: Boolean, onSelect: (CameraMode) -> Unit, onBlocked: () -> Unit, modifier: Modifier) {
-    val modes = CameraMode.entries
+internal fun ModeCarousel(modes: List<CameraMode>, selected: CameraMode, enabled: Boolean, onSelect: (CameraMode) -> Unit, onBlocked: () -> Unit, modifier: Modifier) {
+    val here = modes.indexOf(selected).coerceAtLeast(0)
     val scope = rememberCoroutineScope()
     val haptics = rememberFgHaptics()
-    val position = remember { Animatable(selected.ordinal.toFloat()) }
+    val position = remember { Animatable(here.toFloat()) }
     var centers by remember { mutableStateOf(FloatArray(0)) }
     var dragging by remember { mutableStateOf(false) }
     val choose by rememberUpdatedState(onSelect)
-    LaunchedEffect(selected) { if (!dragging) position.animateTo(selected.ordinal.toFloat(), FgMotion.slide()) }
+    LaunchedEffect(here) { if (!dragging) position.animateTo(here.toFloat(), FgMotion.slide()) }
 
     fun dragBy(pixels: Float) {
         if (centers.size < 2) return
@@ -82,7 +82,7 @@ internal fun ModeCarousel(selected: CameraMode, enabled: Boolean, onSelect: (Cam
                     val pushed = position.value - velocity / FLING_PER_MODE
                     val target = pushed.roundToInt().coerceIn(0, modes.size - 1).coerceIn(position.value.roundToInt() - 2, position.value.roundToInt() + 2)
                     scope.launch { position.animateTo(target.toFloat(), FgMotion.slide()) }
-                    if (target != selected.ordinal) choose(modes[target])
+                    if (target != here) choose(modes[target])
                 },
             ),
     ) {

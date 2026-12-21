@@ -6,7 +6,6 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
-import android.graphics.Matrix
 import android.hardware.camera2.CameraMetadata
 import android.media.MediaActionSound
 import android.net.Uri
@@ -359,7 +358,12 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
             if (front != null && hasBack) beforePrompter = Before(profile.mainBack?.id, 1f, false)
             cameraId = front ?: profile.mainBack?.id ?: profile.mainFront?.id
         }
-        _state.update { it.copy(macroLens = VideoOptions.macroLens(profile), canFlip = hasBack && profile.mainFront != null, zoomModel = zoomModel()) }
+        // Um modo que nenhuma câmera do celular cumpre não aparece.
+        val slow = listOfNotNull(profile.mainBack, profile.mainFront).any { FormatRules.slowMotion(it).isNotEmpty() }
+        val modes = CameraMode.entries.filter { it != CameraMode.LENTA || slow }
+        _state.update {
+            it.copy(modes = modes, mode = it.mode.takeIf { mode -> mode in modes } ?: CameraMode.VIDEO, macroLens = VideoOptions.macroLens(profile), canFlip = hasBack && profile.mainFront != null, zoomModel = zoomModel())
+        }
     }
 
     /** Vídeos que ficaram pela metade numa queda voltam para a galeria. */
@@ -1171,6 +1175,10 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun startRecordingLocked() {
         val s = _state.value
         if (!s.ready || s.photoCapture) return
+        if (s.slow && s.offer.slow.isEmpty()) {
+            tell("Esta câmera não faz câmera lenta. Troque de câmera ou de modo.")
+            return
+        }
         if (engine.freeBytes() < MIN_FREE_BYTES) {
             warn("Falta espaço para gravar. Libere pelo menos 500 MB no celular.")
             return
@@ -1737,21 +1745,17 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         val all = looks.all()
         _state.update { it.copy(looks = all) }
         val height = (THUMB_WIDTH * _state.value.viewAspect.coerceIn(1f, 1.34f)).toInt()
-        // A imagem vem como aparece na tela em pé. Com o celular deitado, o painel gira com ele: a miniatura é girada
-        // de volta, para a cena ficar em pé para quem olha.
-        val turn = com.fgcine.designsystem.turnFor(_orientation.value)
+        // A imagem vem como aparece na tela em pé. Com o celular deitado, é o painel que a gira ao desenhar.
         val mine = ++thumbsGeneration
-        fun upright(bitmap: Bitmap): Bitmap =
-            if (turn == 0) bitmap else Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, Matrix().apply { postRotate(-turn.toFloat()) }, false)
         viewModelScope.launch(Dispatchers.Default) {
             val pixels = (if (_state.value.ready) snapshot(THUMB_WIDTH, height) else null) ?: LookThumbnails.sampleScene(THUMB_WIDTH, height)
             val thumbs = HashMap<String, Bitmap>()
-            thumbs[""] = upright(Bitmap.createBitmap(pixels, THUMB_WIDTH, height, Bitmap.Config.ARGB_8888))
+            thumbs[""] = Bitmap.createBitmap(pixels, THUMB_WIDTH, height, Bitmap.Config.ARGB_8888)
             for (look in all) {
                 val lut = runCatching { looks.lut(look.id) }.getOrNull() ?: continue
-                thumbs[look.id] = upright(LookThumbnails.grade(pixels, THUMB_WIDTH, height, lut))
+                thumbs[look.id] = LookThumbnails.grade(pixels, THUMB_WIDTH, height, lut)
             }
-            // Se o celular girou de novo enquanto isto era feito, vale a carga mais nova.
+            // Se o painel foi aberto de novo enquanto isto era feito, vale a carga mais nova.
             if (mine == thumbsGeneration) _state.update { it.copy(lookThumbs = thumbs) }
         }
     }

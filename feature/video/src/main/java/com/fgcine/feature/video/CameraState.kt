@@ -66,6 +66,8 @@ data class CameraState(
     /** Por que a câmera não abriu; nulo se está tudo bem. Com isto, a tela oferece tentar de novo. */
     val cameraProblem: String? = null,
     val mode: CameraMode = CameraMode.VIDEO,
+    /** Os modos que este celular consegue cumprir, na ordem do carrossel. */
+    val modes: List<CameraMode> = CameraMode.entries,
     val settings: VideoSettings = VideoSettings(),
     val offer: CameraOffer = CameraOffer(),
     val zoom: Float = 1f,

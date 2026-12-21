@@ -16,6 +16,8 @@ import com.fgcine.feature.teleprompter.engine.ScrollMode
 import com.fgcine.feature.video.CameraMode
 import com.fgcine.feature.video.CameraPanel
 import com.fgcine.feature.video.CameraViewModel
+import com.fgcine.feature.video.SettingsPage
+import com.fgcine.core.capabilities.model.Mime
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.FixMethodOrder
@@ -79,19 +81,57 @@ class TelasTest {
         Thread.sleep(700)
     }
 
+    /** O leitor da tela guarda onde cada coisa estava, e não percebe o que só mudou de lugar: isto o faz ler de novo. */
+    private fun readAgain() {
+        runCatching { instrumentation.uiAutomation.let { it.serviceInfo = it.serviceInfo } }
+    }
+
     private fun shot(name: String, waitMs: Long = 700) {
         Thread.sleep(waitMs)
-        closeSystemDialogs()
-        device.takeScreenshot(File(folder, "$name.png"), 0.5f, 90)
+        val file = File(folder, "$name.png")
+        // A captura vem primeiro: procurar janelas do sistema leva segundos, e um aviso passageiro já teria sumido.
+        device.takeScreenshot(file, 0.5f, 90)
+        readAgain()
         runCatching { File(folder, "$name.xml").outputStream().use { device.dumpWindowHierarchy(it) } }
+        if (device.hasObject(By.textContains("keeps stopping")) || device.hasObject(By.textContains("isn't responding"))) {
+            closeSystemDialogs()
+            device.takeScreenshot(file, 0.5f, 90)
+        }
     }
 
     private fun ui(action: () -> Unit) = instrumentation.runOnMainSync(action)
 
+    /** Toca no que tem este texto ou este nome. A tela ainda pode estar chegando ao lugar: espera e tenta de novo. */
     private fun tap(text: String): Boolean {
-        val target = device.findObject(By.text(text)) ?: device.findObject(By.desc(text)) ?: device.findObject(By.descContains(text)) ?: return false
-        target.click()
-        return true
+        repeat(4) {
+            readAgain()
+            val done = runCatching {
+                val target = device.findObject(By.text(text)) ?: device.findObject(By.desc(text)) ?: device.findObject(By.descContains(text))
+                target?.click()
+                target != null
+            }.getOrDefault(false)
+            if (done) return true
+            Thread.sleep(500)
+        }
+        return false
+    }
+
+    /** Toca em [text] até [next] aparecer. */
+    private fun go(text: String, next: String): Boolean {
+        repeat(4) {
+            tap(text)
+            if (device.wait(Until.hasObject(By.text(next)), 2_500) == true) return true
+        }
+        return false
+    }
+
+    /** Volta até [text] aparecer: com o teclado aberto, o primeiro Voltar só o fecha. */
+    private fun backTo(text: String) {
+        repeat(4) {
+            if (device.hasObject(By.text(text))) return
+            device.pressBack()
+            Thread.sleep(900)
+        }
     }
 
     private fun mode(mode: CameraMode) {
@@ -199,12 +239,8 @@ class TelasTest {
         mode(CameraMode.VIDEO)
         ui { camera.open(CameraPanel.SETTINGS) }
         shot("c0_ajustes", 1_000)
-        for (page in listOf("Vídeo", "Foto", "Som", "Visor", "Comportamento", "Projeto e arquivos", "Comandos de voz", "Sobre o app")) {
-            if (!tap(page)) {
-                device.swipe(device.displayWidth / 2, device.displayHeight * 3 / 4, device.displayWidth / 2, device.displayHeight / 4, 20)
-                Thread.sleep(500)
-                tap(page)
-            }
+        for (page in SettingsPage.entries.drop(1).map { it.title }) {
+            ui { camera.openSettingsPage(SettingsPage.entries.first { it.title == page }) }
             shot("c1_${page.lowercase().replace(' ', '_').replace("í", "i")}", 900)
             if (page == "Vídeo" || page == "Foto" || page == "Comandos de voz") {
                 device.swipe(device.displayWidth / 2, device.displayHeight * 4 / 5, device.displayWidth / 2, device.displayHeight / 5, 20)
@@ -213,11 +249,10 @@ class TelasTest {
             if (page == "Comportamento") {
                 tap("Voltar aos ajustes originais")
                 shot("c4_pergunta", 1_000)
-                device.pressBack()
+                tap("Cancelar")
                 Thread.sleep(500)
             }
-            device.pressBack()
-            Thread.sleep(500)
+            backTo("Ajustes")
         }
         turn(90)
         shot("c3_ajustes_deitado")
@@ -228,6 +263,9 @@ class TelasTest {
     @Test
     fun d_recordingAndGallery() {
         mode(CameraMode.VIDEO)
+        // O codificador do emulador é um programa, não um chip: em 720p e H.264 ele acompanha.
+        ui { camera.updateSettings { it.copy(mime = Mime.AVC, width = 1280, height = 720, fps = 30) } }
+        waitCamera()
         ui { camera.toggleRecording() }
         Thread.sleep(3_500)
         assertTrue("A gravação não começou: ${camera.state.value.notice?.text}", camera.state.value.recording)
@@ -238,15 +276,19 @@ class TelasTest {
         shot("d2_pausado", 1_200)
         ui { camera.togglePause() }
         Thread.sleep(1_200)
+        ui { camera.setScreenDark(true) }
+        shot("d2_tela_apagada", 900)
+        ui { camera.setScreenDark(false) }
         ui { camera.toggleRecording() }
         shot("d3_salvo", 2_000)
         mode(CameraMode.FOTO)
         ui { camera.takePhoto() }
         shot("d4_foto_tirada", 3_500)
-        ui { camera.updatePrefs { it.copy(photoTimer = 3) } }
+        ui { camera.updatePrefs { it.copy(photoTimer = 10) } }
         ui { camera.takePhoto() }
-        shot("d5_temporizador", 600)
-        Thread.sleep(4_500)
+        shot("d5_temporizador", 1_500)
+        ui { camera.cancelTimer() }
+        Thread.sleep(800)
         ui { camera.updatePrefs { it.copy(photoTimer = 0) } }
         mode(CameraMode.NOITE)
         ui { camera.takePhoto() }
@@ -263,21 +305,28 @@ class TelasTest {
         tap("Detalhes")
         shot("d9_detalhes", 1_000)
         device.pressBack()
-        Thread.sleep(400)
+        Thread.sleep(700)
         tap("Ver a galeria toda")
         shot("e0_galeria", 1_800)
-        device.findObject(By.descStartsWith("Foto de"))?.longClick()
+        runCatching { device.findObject(By.descStartsWith("Foto de"))?.longClick() }
         shot("e1_escolhendo", 900)
         tap("Apagar")
-        shot("e2_apagar", 900)
-        device.pressBack()
-        Thread.sleep(400)
-        device.pressBack()
-        Thread.sleep(400)
+        shot("e2_apagar", 1_000)
+        tap("Cancelar")
+        Thread.sleep(500)
+        tap("Parar de escolher")
+        Thread.sleep(500)
         tap("Galeria")
-        shot("e3_albuns", 900)
+        shot("e3_albuns", 1_000)
         device.pressBack()
-        Thread.sleep(400)
+        Thread.sleep(700)
+        // Um vídeo aberto na grade, tocando.
+        runCatching { device.findObject(By.descStartsWith("Vídeo de"))?.click() }
+        shot("e4_video", 1_500)
+        tap("Tocar")
+        shot("e5_video_tocando", 1_800)
+        device.pressBack()
+        shot("e6_de_volta_a_grade", 900)
         device.pressBack()
         waitCamera()
     }
@@ -285,6 +334,8 @@ class TelasTest {
     @Test
     fun e_prompter() {
         mode(CameraMode.PROMPTER)
+        ui { camera.updateSettings { it.copy(mime = Mime.AVC, width = 1280, height = 720, fps = 30) } }
+        waitCamera()
         ui { prompter.updatePrefs { it.copy(mode = ScrollMode.VELOCIDADE, countdown = false) } }
         for (place in PrompterPlace.entries) {
             ui { prompter.updatePrefs { it.copy(place = place) } }
@@ -310,40 +361,33 @@ class TelasTest {
         ui { prompter.dismissStats() }
         Thread.sleep(500)
         ui { camera.open(CameraPanel.SETTINGS) }
-        Thread.sleep(700)
-        tap("Roteiros")
+        Thread.sleep(1_200)
+        go("Roteiros", "Buscar no título ou no texto")
         shot("g0_roteiros", 1_200)
-        tap("Adicionar roteiro")
+        go("Adicionar roteiro", "Escrever")
         shot("g1_adicionar", 900)
-        tap("Escrever")
+        go("Escrever", "Novo roteiro")
         shot("g2_editor_novo", 1_200)
-        device.pressBack()
-        Thread.sleep(700)
-        device.findObject(By.descStartsWith("Opções de"))?.click()
-        shot("g3_opcoes", 900)
-        tap("Editar")
+        backTo("Roteiros")
+        runCatching { device.findObject(By.descStartsWith("Opções de"))?.click() }
+        shot("g3_opcoes", 1_000)
+        go("Editar", "Editar roteiro")
         shot("g4_editor", 1_200)
-        device.pressBack()
-        Thread.sleep(700)
-        device.pressBack()
+        runCatching { device.findObject(By.desc("Texto do roteiro"))?.click() }
+        shot("g5_editor_com_teclado", 1_800)
+        backTo("Roteiros")
+        backTo("Ajustes")
         waitCamera()
-        ui { camera.open(CameraPanel.SETTINGS) }
-        Thread.sleep(600)
-        tap("Sobre o app")
-        Thread.sleep(600)
-        tap("Autodiagnóstico")
+        ui { camera.openSettingsPage(SettingsPage.ABOUT) }
+        Thread.sleep(900)
+        go("Autodiagnóstico", "Começar")
         shot("h0_autodiagnostico", 1_200)
-        device.pressBack()
-        waitCamera()
         // Quem saiu pelos ajustes volta para a mesma página deles.
+        backTo("Sobre o app")
         shot("h2_de_volta_aos_ajustes")
-        ui { camera.open(CameraPanel.SETTINGS) }
-        Thread.sleep(600)
-        tap("Sobre o app")
-        Thread.sleep(600)
-        tap("Sonda do aparelho")
+        go("Sonda do aparelho", "Começar")
         shot("h1_sonda", 1_200)
-        device.pressBack()
+        backTo("Sobre o app")
         waitCamera()
         mode(CameraMode.VIDEO)
     }
