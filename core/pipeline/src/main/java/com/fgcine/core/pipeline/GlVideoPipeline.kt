@@ -72,6 +72,7 @@ class GlVideoPipeline {
     private var encoderWidth = 0
     private var encoderHeight = 0
     private var encoderNotBeforeNs = 0L
+    private var encoderWaitUntilNs = 0L
     private var selector: FrameSelector = FrameSelector.all()
     private var onEncoderFrame: ((Long) -> Unit)? = null
 
@@ -349,6 +350,7 @@ class GlVideoPipeline {
         selector = frames
         onEncoderFrame = onFrame
         encoderNotBeforeNs = notBeforeNs
+        encoderWaitUntilNs = System.nanoTime() + ENCODER_WAIT_NS
         encoderWidth = width
         encoderHeight = height
         if (surface != null) encoder = checkNotNull(egl.window(surface)) { "O codificador não aceitou a imagem." }
@@ -462,7 +464,12 @@ class GlVideoPipeline {
 
     private fun toEncoder(input: Input, timestamp: Long) {
         val surface = encoder ?: return
-        if (encoderPaused || timestamp < encoderNotBeforeNs) return
+        if (encoderPaused) return
+        if (timestamp < encoderNotBeforeNs) {
+            // A espera é de poucos quadros. Uma câmera com o relógio trocado não pode segurar a gravação para sempre.
+            if (System.nanoTime() < encoderWaitUntilNs) return
+            encoderNotBeforeNs = 0L
+        }
         val stamp = selector.stampFor(timestamp)
         if (stamp == FrameSelector.SKIP) return
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
@@ -857,6 +864,9 @@ class GlVideoPipeline {
         internal const val MAX_BLUR = 0.055f
         private val IDENTITY = floatArrayOf(1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f)
         private const val THUMB_BLOCK = 8
+
+        /** Quanto a gravação espera, no máximo, pelo primeiro quadro captado depois de o som começar. */
+        private const val ENCODER_WAIT_NS = 500_000_000L
         private const val HISTOGRAM_SIDE = 64
         private const val HISTOGRAM_BINS = 64
         private const val HISTOGRAM_INTERVAL_NS = 200_000_000L

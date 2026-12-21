@@ -55,7 +55,8 @@ class TelasTest {
         Thread.sleep(2_500)
         closeSystemDialogs()
         // Os dois são buscados aqui: dentro da thread da tela, a busca não funciona.
-        check(camera !== prompter)
+        checkNotNull(camera.state.value)
+        checkNotNull(prompter.state.value)
         waitCamera()
     }
 

@@ -53,4 +53,18 @@ class VideoClockTest {
         assertTrue(VideoClock.problem(VideoClock.Spans(60_000_000, 60_000_000, 60_000_000, 0, 62_000_000, true))!!.contains("termina 2,0 s depois"))
         assertTrue(VideoClock.problem(VideoClock.Spans(60_000_000, 60_000_000, 60_000_000, -1, -1, true))!!.contains("sem som"))
     }
+
+    @Test
+    fun `o relogio da camera e o que ela usa e nao o que ela declara`() {
+        val mono = 50_000_000_000L
+        val boot = mono + 20_000_000_000L
+        // Declara o que conta o sono, mas carimba no outro.
+        assertEquals(false, VideoClock.isBootTime(mono - 40_000_000L, boot, mono, declared = true))
+        assertEquals(true, VideoClock.isBootTime(boot - 40_000_000L, boot, mono, declared = false))
+        // Sem quadros, ou com os dois relógios juntos, vale a declaração.
+        assertEquals(true, VideoClock.isBootTime(0L, boot, mono, declared = true))
+        assertEquals(false, VideoClock.isBootTime(mono - 40_000_000L, mono + 5_000_000L, mono, declared = false))
+        // Um carimbo que não bate com nenhum não muda nada.
+        assertEquals(true, VideoClock.isBootTime(5L, boot, mono, declared = true))
+    }
 }

@@ -10,6 +10,8 @@ import android.media.ImageReader
 import android.net.Uri
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.SystemClock
+import android.util.Log
 import android.util.Size
 import android.view.Surface
 import com.fgcine.core.audio.AudioHub
@@ -27,6 +29,7 @@ import com.fgcine.core.capabilities.options.Aspects
 import com.fgcine.core.capabilities.options.FormatRoute
 import com.fgcine.core.capabilities.options.FormatRules
 import com.fgcine.core.capabilities.options.RouteKind
+import com.fgcine.core.encoder.VideoClock
 import com.fgcine.core.encoder.VideoEncoder
 import com.fgcine.core.encoder.VideoEncoderConfig
 import com.fgcine.core.pipeline.ColorTemperature
@@ -138,7 +141,10 @@ class CameraEngine(private val context: Context, val audioHub: AudioHub = AudioH
     val previewMirrored: Boolean get() = isFront
     val isRecording: Boolean get() = recorder != null
     val isPaused: Boolean get() = recorder?.paused == true
-    val clockIsBootTime: Boolean get() = sensorClockIsBootTime
+
+    /** O relógio dos carimbos da câmera, medido pelos últimos quadros: é nele que o som precisa ser carimbado. */
+    val clockIsBootTime: Boolean
+        get() = VideoClock.isBootTime(camera.recentSensorTimestampsNs().lastOrNull() ?: 0L, SystemClock.elapsedRealtimeNanos(), System.nanoTime(), sensorClockIsBootTime)
 
     /** Os quadros por segundo que a câmera está entregando ao visor. */
     val inputFps: Double get() = pipeline.inputMeter.recentFps()
@@ -341,7 +347,7 @@ class CameraEngine(private val context: Context, val audioHub: AudioHub = AudioH
                     val buffer = image.planes[0].buffer
                     queue.trySend(ByteArray(buffer.remaining()).also { buffer.get(it) })
                 }
-            }
+            }.onFailure { Log.w(LOG_TAG, "a foto chegou, mas não pôde ser lida", it) }
         }, photoHandler)
         jpegReader = reader
         val surface = pipeline.configureInput(view.width, view.height, PHOTO_FPS)
@@ -503,9 +509,8 @@ class CameraEngine(private val context: Context, val audioHub: AudioHub = AudioH
         while (jpegs.tryReceive().isSuccess) Unit
         if (flash != StillFlash.OFF) camera.prepareFlash(flash)
         try {
-            camera.captureStill(listOf(reader.surface), turn, onExposure) ?: return null
-            val jpeg = withTimeoutOrNull(PHOTO_TIMEOUT_MS) { jpegs.receive() } ?: return null
-            return raw(jpeg, null, turn)
+            val measured = camera.captureStill(listOf(reader.surface), turn, onExposure)
+            return receivePhoto(measured != null)?.let { raw(it, null, turn) }
         } finally {
             if (flash != StillFlash.OFF) camera.finishFlash()
         }
@@ -518,12 +523,23 @@ class CameraEngine(private val context: Context, val audioHub: AudioHub = AudioH
         while (jpegs.tryReceive().isSuccess) Unit
         var taken = 0
         while (keepGoing() && taken < limit) {
-            camera.captureStill(listOf(reader.surface), turn) ?: break
-            val jpeg = withTimeoutOrNull(PHOTO_TIMEOUT_MS) { jpegs.receive() } ?: break
+            val measured = camera.captureStill(listOf(reader.surface), turn)
+            val jpeg = receivePhoto(measured != null) ?: break
             taken++
             onShot(raw(jpeg, null, turn))
         }
         return taken
+    }
+
+    /**
+     * A foto que a câmera entregou. O que vale é ela: há câmeras que mandam a foto e se perdem nas medidas, e essa foto
+     * não pode ser jogada fora.
+     * @param measured as medidas da foto chegaram, então ela está a caminho com certeza.
+     */
+    private suspend fun receivePhoto(measured: Boolean): ByteArray? {
+        val jpeg = withTimeoutOrNull(if (measured) PHOTO_TIMEOUT_MS else LATE_PHOTO_MS) { jpegs.receive() }
+        if (jpeg == null) Log.w(LOG_TAG, "a foto não chegou (medidas: $measured)") else if (!measured) Log.w(LOG_TAG, "a foto chegou sem as medidas")
+        return jpeg
     }
 
     /** Uma foto do que está sendo gravado, sem parar a gravação. */
@@ -544,13 +560,15 @@ class CameraEngine(private val context: Context, val audioHub: AudioHub = AudioH
         val turn = turnFor(deviceOrientation)
         val done = CompletableDeferred<StillFrame?>()
         val before = framing.manual
-        camera.update { it.copy(manual = ManualControls(iso = plan.iso, exposureNs = plan.exposureNs, kelvin = before?.kelvin, focusDiopters = before?.focusDiopters)) }
+        // Uma câmera sem controle manual soma os quadros do automático mesmo: já é menos ruído do que um só.
+        val byHand = obeysManual()
+        if (byHand) camera.update { it.copy(manual = ManualControls(iso = plan.iso, exposureNs = plan.exposureNs, kelvin = before?.kelvin, focusDiopters = before?.focusDiopters)) }
         bigSurface?.let { big -> camera.setLive(listOf(big, checkNotNull(viewSurface))) }
         try {
             pipeline.stack(
                 plan.frames,
                 plan.lift,
-                accepts = { abs((camera.lastCapture.exposureNs ?: 0L) - plan.exposureNs) < plan.exposureNs / 10 },
+                accepts = { !byHand || abs((camera.lastCapture.exposureNs ?: 0L) - plan.exposureNs) < plan.exposureNs / 10 },
                 onProgress = { onProgress(it, plan.frames) },
                 onDone = { done.complete(it) },
             )
@@ -564,12 +582,15 @@ class CameraEngine(private val context: Context, val audioHub: AudioHub = AudioH
         }
     }
 
+    private fun obeysManual(): Boolean = cameraId?.let { camera.characteristics(it).get(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES) }
+        ?.contains(CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR) == true
+
     private fun isoRange(): IntRange? = cameraId?.let { camera.characteristics(it).get(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE) }?.let { it.lower..it.upper }
 
     /** Começa a somar luz; o visor mostra a foto se formando. */
     suspend fun startLight(scene: LightScene) {
         val light = lightProduct(camera.lastCapture)
-        val manual = LightPlan.exposure(scene, light, isoRange() ?: 50..3_200)
+        val manual = if (obeysManual()) LightPlan.exposure(scene, light, isoRange() ?: 50..3_200) else null
         camera.update { it.copy(manual = manual ?: framing.manual) }
         bigSurface?.let { big -> camera.setLive(listOf(big)) }
         // Os primeiros quadros ainda são da exposição de antes.
@@ -610,7 +631,7 @@ class CameraEngine(private val context: Context, val audioHub: AudioHub = AudioH
         check(recorder == null) { "Já está gravando." }
         val id = checkNotNull(cameraId) { "A câmera está fechada." }
         val plan = planFor(id, checkNotNull(job), request, turnFor(deviceOrientation))
-        val created = ClipRecorder(context, store, pipeline, plan, sensorClockIsBootTime, request.mic, audioHub, encoderInput.takeIf { plan.direct }, { camera.recentSensorTimestampsNs() }) { camera.lastCapture }
+        val created = ClipRecorder(context, store, pipeline, plan, clockIsBootTime, request.mic, audioHub, encoderInput.takeIf { plan.direct }, { camera.recentSensorTimestampsNs() }) { camera.lastCapture }
         created.start()
         val view = checkNotNull(viewSurface)
         try {
@@ -707,10 +728,14 @@ class CameraEngine(private val context: Context, val audioHub: AudioHub = AudioH
     }
 
     private companion object {
+        const val LOG_TAG = "FGCine"
         const val PHOTO_FPS = 30
         const val HIGH_SPEED_VIEW_FPS = 30
         const val MAX_VIEW_WIDTH = 1_920
         const val PHOTO_TIMEOUT_MS = 8_000L
+
+        /** Quanto ainda esperar por uma foto cujas medidas não vieram. */
+        const val LATE_PHOTO_MS = 1_500L
         const val NIGHT_PATIENCE_MS = 4_000L
         const val LIGHT_SETTLE_MS = 250L
 

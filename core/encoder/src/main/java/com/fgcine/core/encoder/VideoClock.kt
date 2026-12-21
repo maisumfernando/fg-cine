@@ -48,6 +48,26 @@ object VideoClock {
     }
 
     /**
+     * Em que relógio os carimbos da câmera estão de verdade: no que conta o sono do aparelho ou no que não conta. Há
+     * câmeras que declaram um e usam o outro. Acreditar na declaração faria a gravação esperar quadros que parecem do
+     * passado, ou deixaria o som longe da imagem pelo tempo que o aparelho dormiu.
+     * @param latestNs o carimbo do último quadro que a câmera entregou; zero se ainda não houve nenhum.
+     * @return verdadeiro para o relógio que conta o sono.
+     */
+    fun isBootTime(latestNs: Long, nowBootNs: Long, nowMonoNs: Long, declared: Boolean): Boolean {
+        // Aparelho que quase não dormiu: os dois relógios marcam o mesmo, e tanto faz.
+        if (latestNs <= 0L || nowBootNs - nowMonoNs < CLOCKS_APART_NS) return declared
+        // Um quadro acabou de chegar: no relógio dele, ele é de há pouco.
+        val boot = nowBootNs - latestNs in -FUTURE_SLACK_NS..RECENT_NS
+        val mono = nowMonoNs - latestNs in -FUTURE_SLACK_NS..RECENT_NS
+        return if (boot == mono) declared else boot
+    }
+
+    private const val CLOCKS_APART_NS = 100_000_000L
+    private const val FUTURE_SLACK_NS = 50_000_000L
+    private const val RECENT_NS = 2_000_000_000L
+
+    /**
      * O que se mediu de um clipe pronto, em microssegundos. -1 = não medido.
      * @param videoUs do primeiro ao último quadro no arquivo.
      * @param stampUs do primeiro ao último quadro mandado ao codificador, pelos carimbos da câmera.

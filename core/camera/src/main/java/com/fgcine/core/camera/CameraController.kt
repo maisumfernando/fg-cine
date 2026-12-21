@@ -20,6 +20,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.SystemClock
+import android.util.Log
 import android.util.Range
 import android.view.Surface
 import kotlinx.coroutines.CancellationException
@@ -363,18 +364,25 @@ class CameraController(private val manager: CameraManager) {
                     }
 
                     override fun onCaptureFailed(s: CameraCaptureSession, r: CaptureRequest, failure: CaptureFailure) {
+                        Log.w(LOG_TAG, "a câmera ${camera.id} falhou na foto: motivo ${failure.reason}, imagem captada ${failure.wasImageCaptured()}")
                         done.complete(null)
                     }
 
                     override fun onCaptureSequenceAborted(s: CameraCaptureSession, sequenceId: Int) {
+                        Log.w(LOG_TAG, "a câmera ${camera.id} abandonou a foto")
                         done.complete(null)
                     }
                 },
                 handler,
             )
-        }.onFailure { return@withContext null }
+        }.onFailure {
+            Log.w(LOG_TAG, "a câmera ${camera.id} recusou o pedido da foto", it)
+            return@withContext null
+        }
         val slack = (params.manual?.exposureNs ?: 0L) / 1_000_000 * 2
-        withTimeoutOrNull(STILL_TIMEOUT_MS + slack) { done.await() }
+        val result = withTimeoutOrNull(STILL_TIMEOUT_MS + slack) { done.await() }
+        if (result == null && !done.isCompleted) Log.w(LOG_TAG, "a câmera ${camera.id} não respondeu ao pedido da foto")
+        result
     }
 
     /**
@@ -681,6 +689,7 @@ class CameraController(private val manager: CameraManager) {
     private companion object {
         const val SENSOR_STAMPS = 256
         const val FPS_WINDOW = 60
+        const val LOG_TAG = "FGCine"
         const val OPEN_ATTEMPTS = 4
         const val OPEN_RETRY_MS = 250L
         const val OPEN_TIMEOUT_MS = 4_000L
