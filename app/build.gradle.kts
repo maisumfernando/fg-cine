@@ -32,11 +32,11 @@ android {
 
     buildTypes {
         release {
-            // A sonda lÃª chaves e classes por reflexÃ£o: sem R8 nada some do APK nesta fase.
+            // A sonda lê chaves e classes por reflexão: sem R8 nada some do APK nesta fase.
             isMinifyEnabled = false
             signingConfig = signingConfigs.findByName("release")
-            // A entrega Ã© para celulares de 64 bits (o Pura 80 Pro Ã© arm64): as bibliotecas nativas do
-            // reconhecimento de voz para outros processadores sÃ³ aumentariam o APK em 30 MB. O debug, usado
+            // A entrega é para celulares de 64 bits (o Pura 80 Pro é arm64): as bibliotecas nativas do
+            // reconhecimento de voz para outros processadores só aumentariam o APK em 30 MB. O debug, usado
             // no emulador x86_64, continua com todas.
             ndk { abiFilters += listOf("arm64-v8a") }
         }
@@ -65,4 +65,9 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
 
     testImplementation(libs.junit)
+
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.rules)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.uiautomator)
 }
