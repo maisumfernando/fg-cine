@@ -374,7 +374,7 @@
     "id": "camera.mode",
     "nome": "Modos da câmera",
     "resumo": "Cada modo prepara a câmera para um tipo de captura.",
-    "para_que_serve": "Toque num nome, arraste a fita ou deslize a imagem para o lado. Luz longa, Noite, Retrato e Foto fotografam. Vídeo, Prompter, Lenta e Time-lapse filmam. O Pro faz os dois, com os controles na mão.",
+    "para_que_serve": "Toque num nome, arraste a fita ou deslize a imagem para o lado. Luz longa, Noite, Retrato e Foto fotografam. Vídeo, Teleprompter, Lenta e Time-lapse filmam. O Pro faz os dois, com os controles na mão.",
     "quando_usar": "Escolha o modo antes de enquadrar.",
     "quando_evitar": "Gravando, o modo não troca.",
     "nivel": "basico"

@@ -35,6 +35,7 @@ import com.fgcine.designsystem.fadingEdges
 import com.fgcine.designsystem.fgControl
 import com.fgcine.designsystem.rememberFgHaptics
 import com.fgcine.feature.video.CameraMode
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.floor
@@ -62,7 +63,8 @@ internal fun ModeCarousel(selected: CameraMode, enabled: Boolean, onSelect: (Cam
         val gap = (centers[at + 1] - centers[at]).coerceAtLeast(1f)
         val next = (position.value - pixels / gap).coerceIn(-0.35f, modes.size - 0.65f)
         if (next.roundToInt() != position.value.roundToInt()) haptics.tick()
-        scope.launch { position.snapTo(next) }
+        // Já, e não no próximo quadro: dois movimentos no mesmo quadro partiriam do mesmo lugar e um deles se perderia.
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { position.snapTo(next) }
     }
 
     Box(

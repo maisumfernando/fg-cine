@@ -108,7 +108,8 @@ internal class ClipRecorder(
     private val store: ClipStore,
     private val pipeline: GlVideoPipeline,
     val plan: ClipPlan,
-    private val sensorClockIsBootTime: Boolean,
+    /** O relógio em que a câmera carimba os quadros é o que conta o sono do aparelho. */
+    val clockIsBootTime: Boolean,
     private var mic: MicRoute?,
     private val audioHub: AudioHub,
     /** A superfície que já está na sessão da câmera (caminho direto), se o aparelho aceita. */
@@ -245,13 +246,12 @@ internal class ClipRecorder(
 
     /**
      * O arquivo começa no primeiro quadro captado depois de o som começar: os quadros que já estavam a caminho são de
-     * antes. Nunca espera um instante que ainda não chegou (um carimbo de som errado não pode segurar a gravação), e
-     * só vale quando o relógio do sensor é o do sistema, que dá para comparar.
+     * antes. Nunca espera um instante que ainda não chegou: um carimbo de som errado não pode segurar a gravação.
      */
     private fun firstFrameNotBeforeNs(): Long {
         val audio = firstAudioPtsUs
-        if (!plan.withAudio || audio <= 0L || !sensorClockIsBootTime) return 0L
-        return minOf(audio * 1_000, SystemClock.elapsedRealtimeNanos())
+        if (!plan.withAudio || audio <= 0L) return 0L
+        return minOf(audio * 1_000, if (clockIsBootTime) SystemClock.elapsedRealtimeNanos() else System.nanoTime())
     }
 
     /**
@@ -284,7 +284,7 @@ internal class ClipRecorder(
                 boot = now
             }
         }
-        val shift = VideoClock.audioShiftUs(firstVideoPtsUs, runCatching { sensorTimestamps() }.getOrDefault(LongArray(0)), bootMinusMono, boot, sensorClockIsBootTime)
+        val shift = VideoClock.audioShiftUs(firstVideoPtsUs, runCatching { sensorTimestamps() }.getOrDefault(LongArray(0)), bootMinusMono, boot, clockIsBootTime)
         Log.i(LOG_TAG, "relogio da imagem no caminho direto: som ajustado em ${shift / 1000} ms (diferenca entre os relogios: ${bootMinusMono / 1_000_000} ms)")
         return shift
     }
@@ -294,7 +294,7 @@ internal class ClipRecorder(
         audioEncoder = encoder
         // A captura é dividida com o teleprompter: se ele já estava ouvindo, o som do vídeo começa na hora.
         mic?.let { if (audioHub.running) audioHub.switchTo(it) else audioHub.route = it }
-        audioHub.attach(HUB_KEY, sensorClockIsBootTime) { samples, count, pts ->
+        audioHub.attach(HUB_KEY, clockIsBootTime) { samples, count, pts ->
             if (audioFlowing.count > 0L) {
                 firstAudioPtsUs = pts
                 audioFlowing.countDown()

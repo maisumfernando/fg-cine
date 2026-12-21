@@ -106,7 +106,7 @@ private fun tiles(state: CameraState, viewModel: CameraViewModel, nav: CameraNav
     add(Tile(FgIcons.Zebra, "Zebra", HelpIds.VIDEO_ZEBRA, s.zebra) { viewModel.updatePrefs { it.copy(zebra = !it.zebra) } })
     add(Tile(FgIcons.Histogram, "Histograma", HelpIds.VIDEO_HISTOGRAM, s.histogram) { viewModel.updatePrefs { it.copy(histogram = !it.histogram) } })
     add(Tile(FgIcons.Pulse, "Dados técnicos", HelpIds.CAMERA_DATA, s.technicalData) { viewModel.updatePrefs { it.copy(technicalData = !it.technicalData) } })
-    if (state.mode == CameraMode.PROMPTER) add(Tile(FgIcons.TextSize, "Texto do prompter", HelpIds.PROMPTER_SETTINGS, false) {
+    if (state.mode == CameraMode.PROMPTER) add(Tile(FgIcons.TextSize, "Texto do teleprompter", HelpIds.PROMPTER_SETTINGS, false) {
         viewModel.closePanel()
         nav.openPrompterSettings()
     })

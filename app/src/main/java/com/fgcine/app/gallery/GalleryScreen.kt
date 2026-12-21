@@ -156,7 +156,6 @@ fun GalleryScreen(viewModel: GalleryViewModel, startAtLatest: Boolean, onBack: (
             erasing.isNotEmpty() -> erasing = emptyList()
             details != null -> details = null
             albumsOpen -> albumsOpen = false
-            viewing != null -> closeViewer()
             chosen != null -> chosen = null
             else -> onBack()
         }
@@ -207,6 +206,9 @@ fun GalleryScreen(viewModel: GalleryViewModel, startAtLatest: Boolean, onBack: (
                 onShare = onShare,
                 onVisibility = ::move,
                 onDelete = { erasing = it },
+                message = message,
+                onMessageRead = viewModel::dismissMessage,
+                covered = erasing.isNotEmpty() || details != null,
             )
         }
         FgSheet(albumsOpen, { albumsOpen = false }, title = "Álbuns") {

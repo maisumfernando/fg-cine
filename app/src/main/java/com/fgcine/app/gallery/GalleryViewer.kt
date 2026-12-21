@@ -3,6 +3,7 @@ package com.fgcine.app.gallery
 import android.graphics.Bitmap
 import android.media.MediaPlayer
 import android.widget.VideoView
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animate
@@ -283,6 +284,8 @@ private suspend fun PointerInputScope.zoomAndPull(zoom: ZoomState, zoomable: Boo
  * Tela cheia. Deslizar para os lados passa; pinça e dois toques ampliam a foto; um toque esconde ou mostra
  * os botões; arrastar para baixo fecha; toque longo abre as opções.
  * @param onGrid mostra a grade da galeria (só quando o visualizador foi aberto direto da câmera).
+ * @param message o resultado de algo que a pessoa pediu aqui e não deu certo.
+ * @param covered há uma folha ou uma pergunta por cima: o Voltar é dela.
  */
 @Composable
 internal fun Viewer(
@@ -295,6 +298,9 @@ internal fun Viewer(
     onShare: (List<MediaItem>) -> Unit,
     onVisibility: (List<MediaItem>) -> Unit,
     onDelete: (List<MediaItem>) -> Unit,
+    message: String?,
+    onMessageRead: () -> Unit,
+    covered: Boolean,
 ) {
     if (list.isEmpty()) {
         // O último arquivo saiu (apagado ou movido): fecha.
@@ -316,7 +322,14 @@ internal fun Viewer(
     }
     val closeDistance = with(LocalDensity.current) { PULL_CLOSE.toPx() }
     val appear = remember { MutableTransitionState(false).apply { targetState = true } }
-    AnimatedVisibility(appear, enter = fadeIn(tween(180)) + scaleIn(tween(220), initialScale = 0.96f), exit = fadeOut() + scaleOut()) {
+    // Fechar é o caminho de volta de abrir: a imagem se despede e a grade já está atrás dela.
+    LaunchedEffect(appear.isIdle, appear.currentState, appear.targetState) { if (appear.isIdle && !appear.currentState && !appear.targetState) onClose() }
+    // Aberto direto da câmera, não há grade atrás: quem anima a saída é a troca de tela.
+    fun close() {
+        if (onGrid != null) onClose() else appear.targetState = false
+    }
+    BackHandler(enabled = !covered) { close() }
+    AnimatedVisibility(appear, enter = fadeIn(tween(180)) + scaleIn(tween(220), initialScale = 0.96f), exit = fadeOut(tween(180)) + scaleOut(tween(200), targetScale = 0.94f)) {
         // Puxando para baixo, o fundo clareia e a imagem encolhe um pouco: dá para ver que vai fechar.
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 1f - (pull / (closeDistance * 3f)).coerceIn(0f, 0.6f)))) {
             HorizontalPager(
@@ -340,7 +353,7 @@ internal fun Viewer(
                     onPull = { pull = it.coerceAtLeast(0f) },
                     onPullEnd = { velocity ->
                         if (pull > closeDistance || velocity > PULL_VELOCITY) {
-                            onClose()
+                            close()
                         } else {
                             scope.launch { animate(pull, 0f) { value, _ -> pull = value } }
                         }
@@ -360,7 +373,7 @@ internal fun Viewer(
                         .padding(horizontal = FgSpace.Page - 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    FgIconButton(FgIcons.Back, HELP_BACK, "Voltar", onClose, ignoresHelpMode = true)
+                    FgIconButton(FgIcons.Back, HELP_BACK, "Voltar", ::close, ignoresHelpMode = true)
                     Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
                         Text(current?.let { whenTaken(it.takenMs) }.orEmpty(), style = FgType.Label, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text("${pager.currentPage + 1} de ${list.size}", style = FgType.Secondary, maxLines = 1)
@@ -379,6 +392,12 @@ internal fun Viewer(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
+                    AnimatedVisibility(message != null, enter = fadeIn(), exit = fadeOut()) {
+                        Text(
+                            message.orEmpty(), style = FgType.Body, textAlign = TextAlign.Center,
+                            modifier = Modifier.fgControl(HelpIds.VIDEO_MESSAGE, pressScale = 0.98f, onClick = onMessageRead).clip(FgShapes.Medium).background(FgColors.Card).padding(horizontal = 16.dp, vertical = 12.dp),
+                        )
+                    }
                     val playing = video
                     if (current?.isVideo == true && playing != null && playing.started && playing.error == null) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {

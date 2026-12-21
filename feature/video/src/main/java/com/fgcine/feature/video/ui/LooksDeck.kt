@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import com.fgcine.core.color.Look
 import com.fgcine.core.help.HelpIds
 import com.fgcine.designsystem.FgColors
+import com.fgcine.designsystem.FgIconBack
 import com.fgcine.designsystem.FgIconButton
 import com.fgcine.designsystem.FgIcons
 import com.fgcine.designsystem.FgMotion
@@ -94,7 +95,7 @@ internal fun LooksDeck(state: CameraState, viewModel: CameraViewModel, orientati
     }
     val import = {
         // Abrir os arquivos do celular tira a câmera da tela, e isso encerraria a gravação.
-        if (state.recording) viewModel.showNotice("Pare a gravação para importar um look.") else importer.launch(arrayOf("*/*"))
+        if (state.busy) viewModel.showNotice(state.busyText("importar um look")) else importer.launch(arrayOf("*/*"))
     }
     val turn = turnFor(orientation)
     val sideways = turn == 90 || turn == -90
@@ -110,7 +111,7 @@ internal fun LooksDeck(state: CameraState, viewModel: CameraViewModel, orientati
                 Row(Modifier.fillMaxWidth().height(48.dp).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(selected?.name ?: "Natural", style = FgType.Section, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     if (selected?.imported == true) FgIconButton(FgIcons.Trash, HelpIds.VIDEO_LOOK_IMPORT, "Apagar este look", { onErase(selected) })
-                    FgIconButton(FgIcons.Close, HelpIds.GENERAL_BACK, "Fechar", viewModel::closePanel, ignoresHelpMode = true)
+                    FgIconButton(FgIcons.Close, HelpIds.GENERAL_BACK, "Fechar", viewModel::closePanel, size = 34.dp, back = FgIconBack.SOLID, ignoresHelpMode = true)
                 }
                 AnimatedVisibility(selected != null, enter = fadeIn(FgMotion.fade()) + expandVertically(FgMotion.snappy()), exit = fadeOut(FgMotion.fade()) + shrinkVertically(FgMotion.snappy())) {
                     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {

@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.net.Uri
 import android.util.Log
@@ -82,8 +83,9 @@ class PhotoDeveloper(private val context: Context) {
             val turned = turn % 180 != 0
             val aspect = recipe.aspect?.let { if (turned) 1f / it else it }
             val large = PhotoRecipe(look = recipe.look, gains = recipe.gains, zoom = recipe.zoom)
-            if (aspect == null && !large.changesPixels) return jpeg to null
+            if (aspect == null && !large.changesPixels && finish.stamp == null) return jpeg to null
             val bitmap = lab.finishLarge(jpeg, aspect, large)
+            finish.stamp?.let { drawStamp(bitmap, stamp(it), turn) }
             return PhotoExif.copy(jpeg, compress(bitmap), context.cacheDir, upright = false) to null
         }
         val source = checkNotNull(BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size)) { "A foto da câmera não abriu." }
@@ -145,6 +147,26 @@ class PhotoDeveloper(private val context: Context) {
         // A largura do carimbo é fixa em relação à foto: um texto curto não pode ficar gigante.
         val canvasWidth = maxOf(width, STAMP_MIN_WIDTH)
         return Bitmap.createBitmap(canvasWidth, 150, Bitmap.Config.ARGB_8888).also { Canvas(it).drawText(text, 16f, 106f, paint) }
+    }
+
+    /** O carimbo numa foto que continua deitada no arquivo: desenhado virado, ele abre em pé junto com ela. */
+    private fun drawStamp(photo: Bitmap, figure: Bitmap, turnDegrees: Int) {
+        val turned = turnDegrees % 180 != 0
+        val width = if (turned) photo.height else photo.width
+        val height = if (turned) photo.width else photo.height
+        val across = width * PhotoRecipe().stampWidth
+        val tall = across * figure.height / figure.width
+        val margin = minOf(width, height) * PhotoLab.STAMP_MARGIN
+        Canvas(photo).apply {
+            when (turnDegrees) {
+                90 -> translate(0f, photo.height.toFloat())
+                180 -> translate(photo.width.toFloat(), photo.height.toFloat())
+                270 -> translate(photo.width.toFloat(), 0f)
+            }
+            rotate(-turnDegrees.toFloat())
+            drawBitmap(figure, null, RectF(margin, height - margin - tall, margin + across, height - margin), Paint(Paint.FILTER_BITMAP_FLAG))
+        }
+        figure.recycle()
     }
 
     fun release() {

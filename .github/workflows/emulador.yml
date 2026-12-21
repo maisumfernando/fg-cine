@@ -1,5 +1,6 @@
 # Abre o app num celular emulado com a tela do Pura 80 Pro (1276 x 2848, com recorte no meio), passa por todas as telas e
-# guarda as capturas. Roda só quando pedido, ou quando a mensagem do commit traz [telas].
+# guarda as capturas. Roda só quando pedido, ou quando a mensagem do commit traz [telas]. Com [imagem], confere só as
+# contas da GPU, que é bem mais rápido.
 name: Testar no emulador
 on:
   push:
@@ -12,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   telas:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[telas]')
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[telas]') || contains(github.event.head_commit.message, '[imagem]')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -35,6 +36,8 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Passar por todas as telas
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          SO_IMAGEM: ${{ contains(github.event.head_commit.message, '[imagem]') }}
         with:
           api-level: 31
           target: google_apis
@@ -44,7 +47,7 @@ jobs:
           ram-size: 4096M
           heap-size: 512M
           disable-animations: false
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back virtualscene -camera-front emulated
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
           pre-emulator-launch-script: bash ferramentas/tela_do_emulador.sh
           script: bash ferramentas/telas.sh
       - name: Capturas no registro

@@ -51,7 +51,7 @@ internal fun TopBand(state: CameraState, turn: Float, frames: CameraFrames, view
     Row(modifier.padding(start = left, end = right), verticalAlignment = Alignment.CenterVertically) {
         FlashButton(state, turn, viewModel::cycleFlash)
         FormatChip(state, turn) {
-            if (state.busy) viewModel.showNotice("Pare a gravação para mudar o formato.") else viewModel.open(CameraPanel.FORMATS)
+            if (state.busy) viewModel.showNotice(state.busyText("mudar o formato")) else viewModel.open(CameraPanel.FORMATS)
         }
         Spacer(Modifier.weight(1f))
         AnimatedVisibility(state.mode.acceptsLook, enter = fadeIn(FgMotion.fade()), exit = fadeOut(FgMotion.fade())) {
@@ -90,7 +90,7 @@ private fun cutoutMargins(): Pair<androidx.compose.ui.unit.Dp, androidx.compose.
 @Composable
 private fun FlashButton(state: CameraState, turn: Float, onClick: () -> Unit) {
     // A câmera da frente não tem flash, mas a tela serve de luz para a foto.
-    val available = state.offer.hasFlash || state.photoCapture && state.isFront
+    val available = state.usesFlash && (state.offer.hasFlash || state.photoCapture && state.isFront)
     AnimatedVisibility(available, enter = fadeIn(FgMotion.fade()), exit = fadeOut(FgMotion.fade())) {
         val (icon, on, name) = when {
             !state.photoCapture -> Triple(FgIcons.Torch, state.torch, if (state.torch) "Apagar a luz" else "Acender a luz")

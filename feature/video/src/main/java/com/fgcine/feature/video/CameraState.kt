@@ -18,6 +18,11 @@ import com.fgcine.core.thermal.DeviceVitals
 /** O que está aberto por cima da câmera. Só uma coisa por vez. */
 enum class CameraPanel { NONE, QUICK, FORMATS, SOUND, LOOKS, SETTINGS }
 
+/** As páginas dos ajustes. Cada uma cabe numa ideia só. */
+enum class SettingsPage(val title: String) {
+    ROOT("Ajustes"), VIDEO("Vídeo"), PHOTO("Foto"), SOUND("Som"), VIEW("Visor"), BEHAVIOR("Comportamento"), FILES("Projeto e arquivos"), VOICE("Comandos de voz"), ABOUT("Sobre o app")
+}
+
 /** O foco num ponto escolhido com o dedo. */
 enum class FocusState { FOLLOWING, SEARCHING, HELD, LOCKED }
 
@@ -58,6 +63,8 @@ data class CameraState(
     val ready: Boolean = false,
     /** A câmera está sendo remontada: o toque foi aceito. */
     val opening: Boolean = false,
+    /** Por que a câmera não abriu; nulo se está tudo bem. Com isto, a tela oferece tentar de novo. */
+    val cameraProblem: String? = null,
     val mode: CameraMode = CameraMode.VIDEO,
     val settings: VideoSettings = VideoSettings(),
     val offer: CameraOffer = CameraOffer(),
@@ -96,6 +103,7 @@ data class CameraState(
     val screenFlash: Boolean = false,
     val notice: Notice? = null,
     val panel: CameraPanel = CameraPanel.NONE,
+    val settingsPage: SettingsPage = SettingsPage.ROOT,
     val screenDark: Boolean = false,
     /** Câmera em espera depois de minutos sem uso: poupa bateria e calor. Um toque volta. */
     val standby: Boolean = false,
@@ -123,6 +131,17 @@ data class CameraState(
 
     /** Nada pode ser trocado agora: gravando, contando ou no meio de uma foto longa. */
     val busy: Boolean get() = recording || countdown > 0 || nightProgress != null || lightRunning || burstCount > 0 || search != null
+
+    /** Por que um toque não foi cumprido agora, e o que fazer. @param what "trocar de modo", "mudar o formato"... */
+    fun busyText(what: String): String = when {
+        recording -> "Pare a gravação para $what."
+        countdown > 0 -> "Cancele o temporizador para $what."
+        lightRunning -> "Termine a foto para $what."
+        else -> "Espere a foto sair para $what."
+    }
+
+    /** O flash só serve onde a foto é uma só: somando quadros, a noturna e a luz longa trabalham com a luz da cena. */
+    val usesFlash: Boolean get() = mode != CameraMode.NOITE && mode != CameraMode.LUZ
     val flash: PhotoFlash get() = PhotoFlash.entries.firstOrNull { it.name == settings.photoFlash } ?: PhotoFlash.OFF
     val lightScene: LightScene get() = LightScene.entries.firstOrNull { it.name == settings.lightScene } ?: LightScene.CARROS
 

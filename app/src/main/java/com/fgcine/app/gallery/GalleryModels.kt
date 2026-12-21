@@ -65,7 +65,9 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     val loads: StateFlow<Int> = _loads.asStateFlow()
 
     /** Miniaturas já lidas: rolar a grade para cima e para baixo não relê nem pisca. */
-    private val thumbs = android.util.LruCache<String, Bitmap>(THUMB_CACHE)
+    private val thumbs = object : android.util.LruCache<String, Bitmap>(THUMB_CACHE_KB) {
+        override fun sizeOf(key: String, value: Bitmap): Int = (value.allocationByteCount / 1024).coerceAtLeast(1)
+    }
 
     fun refresh() {
         viewModelScope.launch(Dispatchers.IO) {
@@ -314,6 +316,8 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
 
     private companion object {
         const val THUMB_SIDE = 360
-        const val THUMB_CACHE = 160
+
+        /** Quanta memória as miniaturas podem ocupar: umas 120 da grade. */
+        const val THUMB_CACHE_KB = 64 * 1024
     }
 }

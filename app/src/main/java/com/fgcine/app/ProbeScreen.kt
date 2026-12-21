@@ -58,7 +58,8 @@ fun ProbeScreen(
     var summary by remember { mutableStateOf(false) }
     val reading = summary && state is ProbeUiState.Finished
     BackHandler(enabled = reading) { summary = false }
-    FgPage(if (reading) "Resumo da sonda" else "Sonda do aparelho", onBack = { if (reading) summary = false else if (state !is ProbeUiState.Running) onBack() }) {
+    val back = { if (reading) summary = false else onBack() }
+    FgPage(if (reading) "Resumo da sonda" else "Sonda do aparelho", back.takeIf { state !is ProbeUiState.Running }) {
         when (state) {
             is ProbeUiState.Ready -> Ready(state, partialMessage, onStart, onExportPartial, onClearSkips)
             is ProbeUiState.Running -> Running(state)

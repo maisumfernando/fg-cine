@@ -117,6 +117,7 @@ internal fun BoxScope.ImageOverlays(state: CameraState, viewModel: CameraViewMod
             if (state.mode != CameraMode.PROMPTER) Instruments(state, viewModel)
         }
         Countdown(state.countdown, Modifier.align(Alignment.Center))
+        CameraProblem(state.cameraProblem.takeIf { !state.opening && !state.standby && state.hasCameraPermission }, viewModel::retryCamera, Modifier.align(Alignment.Center))
         OpeningPill(state.opening && state.hasCameraPermission && !state.standby && state.search == null, Modifier.align(Alignment.Center))
     }
 }
@@ -125,6 +126,9 @@ internal fun BoxScope.ImageOverlays(state: CameraState, viewModel: CameraViewMod
 @Composable
 private fun StatusPill(state: CameraState, viewModel: CameraViewModel) {
     val hint = rememberHint(state)
+    // A dica que está saindo de cena sai com o texto dela, e não vazia.
+    val lastHint = remember { arrayOf("") }
+    if (hint != null) lastHint[0] = hint
     val kind = when {
         state.recording -> Pill.RECORDING
         state.lightRunning -> Pill.LIGHT
@@ -145,7 +149,7 @@ private fun StatusPill(state: CameraState, viewModel: CameraViewModel) {
             Pill.LIGHT -> Plate { Dot(FgColors.Amber); Text(Clocks.counter(state.lightElapsedMs), style = CLOCK) }
             Pill.BURST -> Plate { Text(if (state.burstCount == 1) "1 foto" else "${state.burstCount} fotos", style = CLOCK) }
             Pill.NIGHT -> Plate { Text("Segure firme", style = FgType.Label) }
-            Pill.HINT -> Plate { Text(hint.orEmpty(), style = FgType.Secondary.copy(color = FgColors.TextPrimary), textAlign = TextAlign.Center) }
+            Pill.HINT -> Plate { Text(hint ?: lastHint[0], style = FgType.Secondary.copy(color = FgColors.TextPrimary), textAlign = TextAlign.Center) }
             Pill.METER -> MeterPill(viewModel) { viewModel.open(CameraPanel.SOUND) }
             Pill.NONE -> Spacer(Modifier.size(1.dp))
         }
@@ -418,6 +422,25 @@ private fun Countdown(seconds: Int, modifier: Modifier) {
             Box(Modifier.size(132.dp).clip(CircleShape).background(FgColors.Glass).semantics { liveRegion = LiveRegionMode.Assertive }, contentAlignment = Alignment.Center) {
                 Text("$left", style = FgType.Display.copy(fontSize = 68.sp, lineHeight = 76.sp))
             }
+        }
+    }
+}
+
+/** A câmera não abriu: o motivo e a saída, no lugar da imagem que falta. */
+@Composable
+private fun CameraProblem(problem: String?, onRetry: () -> Unit, modifier: Modifier) {
+    val last = remember { arrayOf("") }
+    if (problem != null) last[0] = problem
+    AnimatedVisibility(problem != null, modifier, enter = fadeIn(FgMotion.fade()), exit = fadeOut(FgMotion.fade())) {
+        Column(
+            Modifier.widthIn(max = 340.dp).padding(horizontal = 24.dp).clip(FgShapes.Large).background(NOTICE_BACK).padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(FgIcons.Warning, null, tint = FgColors.Amber, modifier = Modifier.size(28.dp))
+            Text("A câmera não abriu", style = FgType.Title, textAlign = TextAlign.Center)
+            Text(last[0], style = FgType.Body.copy(color = FgColors.TextSecondary), textAlign = TextAlign.Center)
+            FgButton("Tentar de novo", HelpIds.VIDEO_MESSAGE, onRetry, Modifier.padding(top = 6.dp), style = FgButtonStyle.PRIMARY)
         }
     }
 }

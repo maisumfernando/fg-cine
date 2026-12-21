@@ -18,13 +18,17 @@ adb install -r -g app/build/outputs/apk/debug/app-debug.apk
 adb install -r -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 for permissao in CAMERA RECORD_AUDIO READ_EXTERNAL_STORAGE; do adb shell pm grant $pacote android.permission.$permissao; done
 adb logcat -c
-adb shell am instrument -w -e class "$pacote.TelasTest" "$pacote.test/androidx.test.runner.AndroidJUnitRunner" | tee telas/resultado.txt
-adb shell am instrument -w -e class "$pacote.DiagnosticoTest" "$pacote.test/androidx.test.runner.AndroidJUnitRunner" | tee -a telas/resultado.txt
+testar() { adb shell am instrument -w -e class "$pacote.$1" "$pacote.test/androidx.test.runner.AndroidJUnitRunner" | tee -a telas/resultado.txt; }
+testar ImagemTest
+if [ "${SO_IMAGEM:-false}" != true ]; then
+  testar TelasTest
+  testar DiagnosticoTest
+fi
 adb logcat -d -v time > telas/registro.txt
 echo "--- autodiagnóstico ---"
 adb shell cat "/sdcard/Android/data/$pacote/files/diagnostico.txt"
 echo "--- registro do app ---"
-grep -E "FGCine" telas/registro.txt | grep -v "FGCineTeste.*\[" | cut -c7-280 | tail -260
+grep -E "[VDIWE]/FGCine" telas/registro.txt | grep -v "FGCineTeste.*\[" | cut -c7-280 | tail -260
 echo "--- quedas e câmera ---"
 grep -E "AndroidRuntime|FATAL|E/Camera|E/Emulated|E/ACodec|E/MediaCodec" telas/registro.txt | cut -c7-240 | tail -60
 adb pull "/sdcard/Android/data/$pacote/files/telas" telas/capturas > /dev/null

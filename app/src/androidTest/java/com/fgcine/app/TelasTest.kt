@@ -210,6 +210,12 @@ class TelasTest {
                 device.swipe(device.displayWidth / 2, device.displayHeight * 4 / 5, device.displayWidth / 2, device.displayHeight / 5, 20)
                 shot("c2_${page.lowercase().replace(' ', '_').replace("í", "i")}_fim", 900)
             }
+            if (page == "Comportamento") {
+                tap("Voltar aos ajustes originais")
+                shot("c4_pergunta", 1_000)
+                device.pressBack()
+                Thread.sleep(500)
+            }
             device.pressBack()
             Thread.sleep(500)
         }
@@ -329,6 +335,8 @@ class TelasTest {
         shot("h0_autodiagnostico", 1_200)
         device.pressBack()
         waitCamera()
+        // Quem saiu pelos ajustes volta para a mesma página deles.
+        shot("h2_de_volta_aos_ajustes")
         ui { camera.open(CameraPanel.SETTINGS) }
         Thread.sleep(600)
         tap("Sobre o app")

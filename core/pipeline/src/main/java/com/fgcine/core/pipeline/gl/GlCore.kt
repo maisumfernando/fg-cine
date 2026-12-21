@@ -40,12 +40,16 @@ internal class EglScope {
         makeIdle()
     }
 
-    /** @return a janela para desenhar na superfície, ou nulo se ela não serve. */
-    fun window(surface: Surface): EGLSurface? {
+    /**
+     * @param keepsAll nenhum quadro é trocado por outro mais novo: se quem recebe se atrasa, quem desenha espera. É o que o
+     * arquivo precisa. O visor é o contrário: vale o quadro mais novo, e ele nunca pode fazer a GPU esperar.
+     * @return a janela para desenhar na superfície, ou nulo se ela não serve.
+     */
+    fun window(surface: Surface, keepsAll: Boolean = false): EGLSurface? {
         val created = runCatching { EGL14.eglCreateWindowSurface(display, config, surface, intArrayOf(EGL14.EGL_NONE), 0) }.getOrNull()
         if (created == null || created == EGL14.EGL_NO_SURFACE) return null
         makeCurrent(created)
-        EGL14.eglSwapInterval(display, 0)
+        EGL14.eglSwapInterval(display, if (keepsAll) 1 else 0)
         makeIdle()
         return created
     }

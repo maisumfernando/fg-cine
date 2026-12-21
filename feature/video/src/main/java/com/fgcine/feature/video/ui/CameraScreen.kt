@@ -136,7 +136,7 @@ fun CameraScreen(viewModel: CameraViewModel, helpMode: Boolean, nav: CameraNav, 
                 state.mode,
                 enabled = !state.busy,
                 onSelect = viewModel::setMode,
-                onBlocked = { viewModel.showNotice(if (state.recording) "Pare a gravação para trocar de modo." else "Espere terminar para trocar de modo.") },
+                onBlocked = { viewModel.showNotice(state.busyText("trocar de modo")) },
                 modifier = Modifier.at(Area(0f, frames.carouselTop, width, CameraLayout.CAROUSEL)),
             )
             ShutterRow(state, viewModel, nav, turn, Modifier.at(Area(0f, frames.shutterTop, width, frames.shutterHeight)))
@@ -223,7 +223,7 @@ private fun BoxScope.Panels(state: CameraState, viewModel: CameraViewModel, nav:
         state.panel == CameraPanel.SETTINGS,
         enter = slideInVertically(FgMotion.sheetOffset) { it / 8 } + fadeIn(FgMotion.fade()),
         exit = slideOutVertically(FgMotion.sheetOffset) { it / 8 } + fadeOut(FgMotion.fade()),
-    ) { SettingsScreen(state, viewModel, nav) }
+    ) { Box(Modifier.fillMaxSize()) { SettingsScreen(state, viewModel, nav) } }
 }
 
 /** A câmera abre com a tela e fecha com ela. Enquanto o visor está aberto, a tela não apaga. */

@@ -105,7 +105,7 @@ class DiagnosticViewModel(app: Application) : AndroidViewModel(app) {
 @Composable
 fun DiagnosticScreen(viewModel: DiagnosticViewModel, onBack: () -> Unit, onShare: (DiagnosticReport) -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    FgPage("Autodiagnóstico", onBack = { if (!viewModel.running) onBack() }) {
+    FgPage("Autodiagnóstico", onBack.takeIf { state !is DiagnosticUiState.Running }) {
         AnimatedContent(state, contentKey = { it::class }, transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) }, label = "etapa") { current ->
             Column(verticalArrangement = Arrangement.spacedBy(FgSpace.Group)) {
                 when (current) {

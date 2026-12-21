@@ -8,6 +8,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -19,7 +20,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -27,7 +27,6 @@ import androidx.compose.ui.unit.dp
 import com.fgcine.core.help.HelpIds
 import com.fgcine.designsystem.FgAsk
 import com.fgcine.designsystem.FgButton
-import com.fgcine.designsystem.FgCard
 import com.fgcine.designsystem.FgChip
 import com.fgcine.designsystem.FgChoiceRow
 import com.fgcine.designsystem.FgColors
@@ -43,17 +42,18 @@ import com.fgcine.designsystem.FgToggleRow
 import com.fgcine.designsystem.FgType
 import com.fgcine.feature.video.CameraState
 import com.fgcine.feature.video.CameraViewModel
+import com.fgcine.feature.video.SettingsPage
 import com.fgcine.feature.video.VoiceCommand
 
-/** As páginas dos ajustes. Cada uma cabe numa ideia só. */
-private enum class SettingsPage(val title: String) {
-    ROOT("Ajustes"), VIDEO("Vídeo"), PHOTO("Foto"), SOUND("Som"), VIEW("Visor"), BEHAVIOR("Comportamento"), FILES("Projeto e arquivos"), VOICE("Comandos de voz"), ABOUT("Sobre o app")
-}
-
+/**
+ * Os ajustes. A página aberta fica no estado da câmera: quem sai dela para outra tela (roteiros, autodiagnóstico) volta
+ * para onde estava.
+ */
 @Composable
-internal fun SettingsScreen(state: CameraState, viewModel: CameraViewModel, nav: CameraNav) {
-    var page by rememberSaveable { mutableStateOf(SettingsPage.ROOT) }
-    val back = { if (page == SettingsPage.ROOT) viewModel.closePanel() else page = SettingsPage.ROOT }
+internal fun BoxScope.SettingsScreen(state: CameraState, viewModel: CameraViewModel, nav: CameraNav) {
+    val page = state.settingsPage
+    var resetting by remember { mutableStateOf(false) }
+    val back = { if (page == SettingsPage.ROOT) viewModel.closePanel() else viewModel.openSettingsPage(SettingsPage.ROOT) }
     BackHandler(onBack = back)
     AnimatedContent(
         page,
@@ -66,7 +66,7 @@ internal fun SettingsScreen(state: CameraState, viewModel: CameraViewModel, nav:
     ) { shown ->
         FgPage(shown.title, back) {
             when (shown) {
-                SettingsPage.ROOT -> Root(state, viewModel, nav) { page = it }
+                SettingsPage.ROOT -> Root(state, viewModel, nav, viewModel::openSettingsPage)
                 SettingsPage.VIDEO -> {
                     VideoFormat(state, viewModel, title = "Formato")
                     VideoFile(state, viewModel)
@@ -74,13 +74,22 @@ internal fun SettingsScreen(state: CameraState, viewModel: CameraViewModel, nav:
                 SettingsPage.PHOTO -> Photo(state, viewModel)
                 SettingsPage.SOUND -> SoundControls(state, viewModel)
                 SettingsPage.VIEW -> View(state, viewModel)
-                SettingsPage.BEHAVIOR -> Behavior(state, viewModel)
+                SettingsPage.BEHAVIOR -> Behavior(state, viewModel) { resetting = true }
                 SettingsPage.FILES -> Files(state, viewModel)
                 SettingsPage.VOICE -> Voice(state, viewModel)
-                SettingsPage.ABOUT -> About(viewModel, nav)
+                SettingsPage.ABOUT -> About(nav)
             }
         }
     }
+    FgAsk(
+        resetting, "Voltar aos ajustes originais?", "Os ajustes da câmera voltam ao que eram na primeira vez. As fotos, os vídeos, os roteiros e os formatos já testados ficam.", "Voltar",
+        onConfirm = {
+            resetting = false
+            viewModel.resetSettings()
+        },
+        onDismiss = { resetting = false }, helpId = HelpIds.SETTINGS_RESET, danger = true,
+    )
+    BackHandler(enabled = resetting) { resetting = false }
 }
 
 @Composable
@@ -156,31 +165,18 @@ private fun View(state: CameraState, viewModel: CameraViewModel) {
 }
 
 @Composable
-private fun Behavior(state: CameraState, viewModel: CameraViewModel) {
+private fun Behavior(state: CameraState, viewModel: CameraViewModel, onReset: () -> Unit) {
     val s = state.settings
     FgGroup(null) {
         if (state.macroLens != null) {
             FgToggleRow("Macro automática", HelpIds.MACRO_AUTO, s.macroAuto, "Troca de lente sozinho quando o objeto está perto demais.") { on -> viewModel.updatePrefs { it.copy(macroAuto = on) } }
             FgDivider()
         }
-        FgToggleRow("Apagar a tela ao gravar", HelpIds.VIDEO_SCREEN_OFF, s.darkScreenWhileRecording, "Cinco segundos depois de começar. Esquenta menos e gasta menos bateria.") { on -> viewModel.updatePrefs { it.copy(darkScreenWhileRecording = on) } }
+        FgToggleRow("Apagar a tela ao gravar", HelpIds.VIDEO_SCREEN_OFF, s.darkScreenWhileRecording, "Depois de cinco segundos sem toque. Esquenta menos e gasta menos bateria.") { on -> viewModel.updatePrefs { it.copy(darkScreenWhileRecording = on) } }
         FgDivider()
         FgToggleRow("Descansar a câmera parada", HelpIds.VIDEO_STANDBY, s.standbyEnabled, "Desliga depois de três minutos sem uso. Um toque volta.") { on -> viewModel.updatePrefs { it.copy(standbyEnabled = on) } }
     }
-    var asking by remember { mutableStateOf(false) }
-    FgButton("Voltar aos ajustes originais", HelpIds.SETTINGS_RESET, { asking = true }, Modifier.fillMaxWidth(), icon = FgIcons.Restart)
-    if (asking) {
-        FgCard {
-            Column(Modifier.padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Todos os ajustes da câmera voltam ao que eram na primeira vez. As fotos, os vídeos, os roteiros e os formatos já testados ficam.", style = FgType.Body)
-                FgButton("Voltar ao original", HelpIds.SETTINGS_RESET, {
-                    asking = false
-                    viewModel.resetSettings()
-                }, Modifier.fillMaxWidth(), style = com.fgcine.designsystem.FgButtonStyle.DANGER)
-                FgButton("Cancelar", HelpIds.GENERAL_BACK, { asking = false }, Modifier.fillMaxWidth())
-            }
-        }
-    }
+    FgButton("Voltar aos ajustes originais", HelpIds.SETTINGS_RESET, onReset, Modifier.fillMaxWidth(), icon = FgIcons.Restart)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -226,12 +222,12 @@ private val VoiceCommand.effect: String
         VoiceCommand.MODO_FOTO -> "vai para Foto"
         VoiceCommand.MODO_VIDEO -> "vai para Vídeo"
         VoiceCommand.VIRAR -> "troca a câmera"
-        VoiceCommand.APAGAR_TELA -> "gravando"
-        VoiceCommand.ACENDER_TELA -> "gravando"
+        VoiceCommand.APAGAR_TELA -> "durante o vídeo"
+        VoiceCommand.ACENDER_TELA -> "durante o vídeo"
     }
 
 @Composable
-private fun About(viewModel: CameraViewModel, nav: CameraNav) {
+private fun About(nav: CameraNav) {
     val context = LocalContext.current
     val version = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty() }
     FgGroup(null) {

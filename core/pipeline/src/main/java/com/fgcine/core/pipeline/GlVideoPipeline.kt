@@ -353,7 +353,7 @@ class GlVideoPipeline {
         encoderWaitUntilNs = System.nanoTime() + ENCODER_WAIT_NS
         encoderWidth = width
         encoderHeight = height
-        if (surface != null) encoder = checkNotNull(egl.window(surface)) { "O codificador não aceitou a imagem." }
+        if (surface != null) encoder = checkNotNull(egl.window(surface, keepsAll = true)) { "O codificador não aceitou a imagem." }
         egl.makeIdle()
     }
 

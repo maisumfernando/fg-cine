@@ -21,7 +21,9 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
@@ -40,6 +42,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
@@ -70,6 +73,7 @@ import com.fgcine.feature.teleprompter.ui.PrompterSheets
 import com.fgcine.feature.teleprompter.ui.ScriptEditorScreen
 import com.fgcine.feature.teleprompter.ui.ScriptLibraryScreen
 import com.fgcine.feature.video.CameraMode
+import com.fgcine.feature.video.CameraPanel
 import com.fgcine.feature.video.CameraViewModel
 import com.fgcine.feature.video.ui.CameraNav
 import com.fgcine.feature.video.ui.CameraScreen
@@ -141,9 +145,14 @@ class MainActivity : ComponentActivity() {
                 CompositionLocalProvider(LocalHelpRequest provides { helpId = it }, LocalHelpMode provides helpMode) {
                     AnimatedContent(
                         route,
+                        // Uma tela entra por cima da que fica, e na volta sai de cima dela. A de baixo não se mexe: a imagem
+                        // da câmera é uma camada à parte do sistema, que não desliza nem some junto com o resto.
                         transitionSpec = {
                             val forward = targetState.depth >= initialState.depth
-                            (slideInHorizontally { if (forward) it / 4 else -it / 4 } + fadeIn()) togetherWith (slideOutHorizontally { if (forward) -it / 5 else it / 5 } + fadeOut())
+                            val slide = tween<IntOffset>(PAGE_MS, easing = FastOutSlowInEasing)
+                            val stays = fadeOut(tween(PAGE_MS), targetAlpha = 0.99f)
+                            val move = if (forward) slideInHorizontally(slide) { it } togetherWith stays else EnterTransition.None togetherWith slideOutHorizontally(slide) { it }
+                            move.apply { targetContentZIndex = targetState.depth.toFloat() }
                         },
                         modifier = Modifier.fillMaxSize().background(FgColors.Black),
                         label = "tela",
@@ -266,7 +275,8 @@ class MainActivity : ComponentActivity() {
             camera.showNotice("Pare a gravação para sair da câmera.")
             return
         }
-        camera.closePanel()
+        // Quem saiu pelos ajustes volta para eles, na mesma página.
+        if (camera.state.value.panel != CameraPanel.SETTINGS) camera.closePanel()
         prompter.setSettingsOpen(false)
         if (target == Route.GALLERY) askMediaPermission()
         galleryOpensLatest = latest
@@ -290,6 +300,7 @@ class MainActivity : ComponentActivity() {
 
     private fun openPrompter() {
         route = Route.CAMERA
+        camera.closePanel()
         camera.setMode(CameraMode.PROMPTER)
     }
 
@@ -335,7 +346,7 @@ class MainActivity : ComponentActivity() {
 
     private fun cameraKey(code: Int): Boolean {
         // Com um campo de texto ou uma página aberta por cima, as teclas são de quem está digitando.
-        if (route != Route.CAMERA || camera.state.value.panel == com.fgcine.feature.video.CameraPanel.SETTINGS) return false
+        if (route != Route.CAMERA || camera.state.value.panel == CameraPanel.SETTINGS) return false
         return if (camera.state.value.mode == CameraMode.PROMPTER) code in FORWARD_KEYS || code in BACKWARD_KEYS || code in PLAY_KEYS else code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN
     }
 
@@ -351,7 +362,11 @@ class MainActivity : ComponentActivity() {
 
     private fun askMediaPermission() {
         val missing = if (Build.VERSION.SDK_INT >= 33) missing(Manifest.permission.READ_MEDIA_VIDEO, Manifest.permission.READ_MEDIA_IMAGES) else missing(Manifest.permission.READ_EXTERNAL_STORAGE)
-        if (missing.isNotEmpty()) mediaPermissions.launch(missing)
+        // Uma vez só: as capturas desta instalação aparecem sem ela, e repetir a pergunta a cada visita cansa.
+        val asked = getSharedPreferences("galeria", MODE_PRIVATE)
+        if (missing.isEmpty() || asked.getBoolean("permissao_pedida", false)) return
+        asked.edit().putBoolean("permissao_pedida", true).apply()
+        mediaPermissions.launch(missing)
     }
 
     private fun openMedia(item: MediaItem) {
@@ -409,6 +424,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private companion object {
+        /** Quanto dura a troca de tela. */
+        const val PAGE_MS = 320
         val FORWARD_KEYS = setOf(
             KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_PAGE_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT,
             KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_MEDIA_NEXT,

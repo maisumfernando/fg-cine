@@ -192,7 +192,7 @@ fun ScriptLibraryScreen(viewModel: TeleprompterViewModel, onBack: () -> Unit, on
                 FgDivider()
                 FgListRow(if (doc.favorite) "Tirar dos favoritos" else "Marcar como favorito", HelpIds.SCRIPT_FAVORITE, { options = null; viewModel.toggleFavorite(doc) }, icon = FgIcons.Star, chevron = false)
                 FgDivider()
-                FgListRow("Apagar", HelpIds.SCRIPT_DELETE, { options = null; erasing = doc }, icon = FgIcons.Trash, chevron = false, tint = FgColors.RecRed)
+                FgListRow("Apagar", HelpIds.SCRIPT_DELETE, { options = null; erasing = doc }, icon = FgIcons.Trash, chevron = false)
             }
         }
         FgAsk(

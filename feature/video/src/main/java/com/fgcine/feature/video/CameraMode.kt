@@ -10,7 +10,7 @@ enum class CameraMode(val label: String, val photo: Boolean) {
     RETRATO("Retrato", true),
     FOTO("Foto", true),
     VIDEO("Vídeo", false),
-    PROMPTER("Prompter", false),
+    PROMPTER("Teleprompter", false),
     PRO("Pro", false),
     LENTA("Lenta", false),
     LAPSO("Time-lapse", false),

@@ -144,7 +144,8 @@ class CameraEngine(private val context: Context, val audioHub: AudioHub = AudioH
 
     /** O relógio dos carimbos da câmera, medido pelos últimos quadros: é nele que o som precisa ser carimbado. */
     val clockIsBootTime: Boolean
-        get() = VideoClock.isBootTime(camera.recentSensorTimestampsNs().lastOrNull() ?: 0L, SystemClock.elapsedRealtimeNanos(), System.nanoTime(), sensorClockIsBootTime)
+        // Gravando, vale o relógio com que a gravação começou: trocá-lo no meio tiraria o som do lugar.
+        get() = recorder?.clockIsBootTime ?: VideoClock.isBootTime(camera.recentSensorTimestampsNs().lastOrNull() ?: 0L, SystemClock.elapsedRealtimeNanos(), System.nanoTime(), sensorClockIsBootTime)
 
     /** Os quadros por segundo que a câmera está entregando ao visor. */
     val inputFps: Double get() = pipeline.inputMeter.recentFps()

@@ -282,7 +282,7 @@ class PhotoLab {
     private fun stamp(figure: Bitmap, share: Float, width: Int, height: Int) {
         val w = (width * share).roundToInt()
         val h = w * figure.height / figure.width.coerceAtLeast(1)
-        val margin = (minOf(width, height) * 0.035f).roundToInt()
+        val margin = (minOf(width, height) * STAMP_MARGIN).roundToInt()
         val texture = upload(figure)
         // A figura já vem com a cor multiplicada pela transparência. O alvo está de cabeça para baixo: a base da foto
         // é o alto dele, e a primeira linha da figura fica para o lado do começo.
@@ -312,10 +312,12 @@ class PhotoLab {
         thread.quitSafely()
     }
 
-    private companion object {
-        val IDENTITY = floatArrayOf(1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f)
-        const val SOFT_LONG_SIDE = 1_280f
-        const val TILE = 2_048
-        const val TIMEOUT_S = 25L
+    companion object {
+        /** Do carimbo à borda da foto, em relação ao lado menor dela. */
+        const val STAMP_MARGIN = 0.035f
+        private val IDENTITY = floatArrayOf(1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f)
+        private const val SOFT_LONG_SIDE = 1_280f
+        private const val TILE = 2_048
+        private const val TIMEOUT_S = 25L
     }
 }

@@ -188,11 +188,12 @@ fun FgListRow(
 /**
  * Página inteira: barra com voltar e título, e o conteúdo que rola por baixo das barras do sistema e some aos poucos.
  * O ícone de voltar e o texto da página começam na mesma linha vertical.
+ * @param onBack nulo esconde o botão: há um trabalho em andamento, e a saída dele está na página.
  */
 @Composable
 fun FgPage(
     title: String,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
     action: (@Composable () -> Unit)? = null,
     scroll: Boolean = true,
@@ -232,14 +233,14 @@ fun FgPage(
 }
 
 @Composable
-fun FgPageBar(title: String, onBack: () -> Unit, action: (@Composable () -> Unit)? = null, subtitle: String? = null) {
+fun FgPageBar(title: String, onBack: (() -> Unit)?, action: (@Composable () -> Unit)? = null, subtitle: String? = null) {
     Row(
         // O botão tem 12 dp de folga em volta do ícone: descontada, o ícone cai na margem da página.
         Modifier.fillMaxWidth().height(60.dp).padding(start = FgSpace.Page - 12.dp, end = FgSpace.Page - 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        FgIconButton(FgIcons.Back, HELP_BACK, "Voltar", onBack, ignoresHelpMode = true)
-        Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
+        if (onBack != null) FgIconButton(FgIcons.Back, HELP_BACK, "Voltar", onBack, ignoresHelpMode = true)
+        Column(Modifier.weight(1f).padding(start = if (onBack != null) 4.dp else 12.dp, end = 4.dp)) {
             Text(title, style = FgType.Title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
             if (subtitle != null) Text(subtitle, style = FgType.Secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }

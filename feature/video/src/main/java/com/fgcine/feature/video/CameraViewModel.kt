@@ -79,6 +79,7 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
 import kotlin.math.round
@@ -146,7 +147,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     private var profile = DeviceProfile()
     private var overrides = DeviceOverrides()
     @Volatile private var requested = VideoSettings()
-    private var loaded = false
+    @Volatile private var loaded = false
     @Volatile private var foreground = false
     @Volatile private var cameraId: String? = null
     private var knowledge = FormatKnowledge()
@@ -164,13 +165,28 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Pedidos de remontar a câmera: cada um tem um número, e só o mais novo é cumprido. */
     private val reopenTicket = AtomicInteger(0)
+
+    /** O último pedido que a câmera montada agora já atende. */
+    @Volatile private var builtTicket = 0
     private val saveLock = Mutex()
+    private val unsaved = AtomicBoolean(false)
+    private val meterLock = Mutex()
+    private val savingFlatLut = AtomicBoolean(false)
+
+    /** Um modo pedido antes de os ajustes serem lidos (um texto compartilhado que abriu o app). */
+    @Volatile private var modeOnStart: CameraMode? = null
+
+    /** Toques no disparador que chegaram com a foto anterior ainda saindo: nenhum se perde. */
+    private val waitingShots = AtomicInteger(0)
     private var thumbsGeneration = 0
     private var appliedLook: String? = NO_LOOK_YET
     private var lowFpsTicks = 0
     private var heatNoticeShown = false
     private var rateNoticeShown = false
-    private var darkAfterTicks = -1
+    private var problemTold: String? = null
+
+    /** A pessoa pediu por voz para acender a tela: ela fica acesa até o fim da gravação. */
+    private var keepLit = false
     private var nearTicks = 0
     private var farTicks = 0
     private var macroByAuto = false
@@ -203,13 +219,17 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         // O celular apontou para outro lugar: o ponto focado não está mais ali.
         levels.onTurned = { if (_state.value.focus == FocusState.HELD) releaseFocus() }
         engine.onCameraFailure = { problem ->
-            _state.update { it.copy(ready = false) }
+            Log.w(LOG_TAG, "a câmera caiu: $problem")
+            _state.update { it.copy(ready = false, opening = true) }
             viewModelScope.launch(clock) {
                 operations.withLock {
-                    if (engine.isRecording) finishRecording()
-                    warn("$problem Tentando de novo…", sticky = false)
-                    delay(RECONNECT_DELAY_MS)
-                    if (foreground) buildLocked()
+                    try {
+                        if (engine.isRecording) finishRecording()
+                        delay(RECONNECT_DELAY_MS)
+                        if (foreground) buildLocked()
+                    } finally {
+                        _state.update { it.copy(opening = false) }
+                    }
                 }
             }
         }
@@ -273,12 +293,15 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
 
     /** O medidor de som antes de gravar: liga nos modos com som e desliga nos outros. */
     private fun refreshMeter() {
-        val s = _state.value
-        val wanted = foreground && s.ready && s.hasAudioPermission && s.settings.soundMeter && !s.photoCapture && !s.lapse && !s.slow && !s.standby
         viewModelScope.launch(Dispatchers.IO) {
-            runCatching {
-                if (wanted && !audioHub.has(METER_KEY)) audioHub.attach(METER_KEY, engine.clockIsBootTime) { _, _, _ -> }
-                if (!wanted && audioHub.has(METER_KEY)) audioHub.detach(METER_KEY)
+            // Um pedido por vez, e cada um olha o estado de agora: ligar e desligar em seguida não termina ligado.
+            meterLock.withLock {
+                val s = _state.value
+                val wanted = foreground && s.ready && s.hasAudioPermission && s.settings.soundMeter && !s.photoCapture && !s.lapse && !s.slow && !s.standby
+                runCatching {
+                    if (wanted && !audioHub.has(METER_KEY)) audioHub.attach(METER_KEY, engine.clockIsBootTime) { _, _, _ -> }
+                    if (!wanted && audioHub.has(METER_KEY)) audioHub.detach(METER_KEY)
+                }
             }
         }
     }
@@ -292,13 +315,14 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(standby = false) }
         viewModelScope.launch(clock) {
             operations.withLock {
+                loadSettings()
                 val camera = granted(Manifest.permission.CAMERA)
                 _state.update { it.copy(hasCameraPermission = camera, hasAudioPermission = granted(Manifest.permission.RECORD_AUDIO), permissionsChecked = true) }
                 refreshLatestCapture()
                 if (!camera || !foreground) return@withLock
                 _state.update { it.copy(opening = true) }
                 try {
-                    load()
+                    loadProfile()
                     previewSurface?.let { engine.attachPreview(it) }
                     buildLocked()
                 } catch (t: CancellationException) {
@@ -313,19 +337,20 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private suspend fun load() {
+    /** Os ajustes guardados, lidos uma vez, antes de tudo: enquanto não chegam, nada é gravado por cima deles. */
+    private suspend fun loadSettings() {
+        if (loaded) return
+        val saved = runCatching { store.readVideoSettings()?.let { json.decodeFromString<VideoSettings>(it) } }.getOrNull() ?: VideoSettings()
+        val start = modeOnStart ?: CameraMode.of(saved.mode)
+        requested = saved.copy(mode = start.name)
+        _state.update { it.copy(mode = start, settings = requested) }
+        loaded = true
+        rescueClips()
+    }
+
+    private fun loadProfile() {
         profile = profiles.load()
         overrides = profiles.overrides()
-        if (!loaded) {
-            store.readVideoSettings()?.let { saved ->
-                runCatching { json.decodeFromString<VideoSettings>(saved) }.onSuccess { settings ->
-                    requested = settings
-                    _state.update { it.copy(mode = CameraMode.of(settings.mode), settings = settings) }
-                }
-            }
-            loaded = true
-            rescueClips()
-        }
         val hasBack = profile.mainBack != null
         if (cameraId == null) {
             // O teleprompter é lido olhando para a tela: se o app abre nele, abre na câmera frontal, e sair dele leva
@@ -352,7 +377,9 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     fun onBackground() {
         foreground = false
         burstHeld = false
-        photoJob?.cancel()
+        waitingShots.set(0)
+        // Uma foto que a câmera já está entregando termina antes de ela fechar; a contagem e a foto noturna param.
+        if (_state.value.countdown > 0 || _state.value.nightProgress != null) photoJob?.cancel()
         searchJob?.cancel()
         levels.stop()
         viewModelScope.launch(clock) {
@@ -446,8 +473,9 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Monta a câmera para o que está pedido agora. Só com [operations] na mão. */
     private suspend fun buildLocked() {
+        builtTicket = reopenTicket.get()
         val camera = facts() ?: run {
-            warn("Nenhuma câmera disponível neste aparelho.")
+            _state.update { it.copy(cameraProblem = "O Android não informa nenhuma câmera neste aparelho.") }
             return
         }
         knowledge = memory.of(camera.id, overrides)
@@ -455,7 +483,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         val settings = effective(requested, camera, mode)
         val job = jobFor(mode, camera, settings)
         usedRateKey = job is CameraJob.Video && job.route.kind == RouteKind.GPU && job.recipe != VendorRecipe.PLAIN
-        _state.update { it.copy(ready = false, focus = FocusState.FOLLOWING, settings = settings, isFront = camera.isFront, viewAspect = job.aspect, quickEv = 0, offer = offer(camera, settings, job)) }
+        _state.update { it.copy(ready = false, cameraProblem = null, focus = FocusState.FOLLOWING, settings = settings, isFront = camera.isFront, viewAspect = job.aspect, quickEv = 0, offer = offer(camera, settings, job)) }
         val model = zoomModel()
         val macro = _state.value.macroActive && camera.id == _state.value.macroLens?.cameraId
         val zoom = _state.value.zoom.coerceIn(model.min, model.max)
@@ -478,8 +506,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
             throw t
         } catch (t: Throwable) {
             Log.w(LOG_TAG, "camera ${camera.id} nao abriu: $job", t)
-            refuseIfBeyondAnnounced(camera, job)
-            warn("A câmera não abriu: ${t.message}", sticky = false)
+            if (refusedBeyondAnnounced(camera, job)) buildLocked() else _state.update { it.copy(cameraProblem = t.message ?: "Ela não respondeu.") }
             return
         }
         val hasFlash = engine.hasFlash
@@ -502,11 +529,17 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Um formato além do anúncio que passou a não abrir sai da lista: insistir nele deixaria o app sem imagem. */
-    private suspend fun refuseIfBeyondAnnounced(camera: CameraFacts, job: CameraJob) {
-        if (job !is CameraJob.Video || job.route.kind != RouteKind.DIRETO) return
+    private fun refusedBeyondAnnounced(camera: CameraFacts, job: CameraJob): Boolean {
+        if (job !is CameraJob.Video || job.route.kind != RouteKind.DIRETO) return false
         memory.refuse(camera.id, job.width, job.height, job.fps)
         warn("${FormatRules.label(job.width, job.height)} a ${job.fps} não abriu nesta câmera e saiu da lista. Voltei para um formato que funciona.")
-        buildLocked()
+        return true
+    }
+
+    /** O botão de tentar de novo, quando a câmera não abriu. */
+    fun retryCamera() {
+        _state.update { it.copy(cameraProblem = null) }
+        rebuild()
     }
 
     private fun offer(camera: CameraFacts, s: VideoSettings, job: CameraJob): CameraOffer {
@@ -549,7 +582,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
             operations.withLock {
                 try {
                     // Uma gravação que começou enquanto o pedido esperava nunca é derrubada por ele.
-                    if (mine == reopenTicket.get() && foreground && !engine.isRecording) buildLocked()
+                    if (mine == reopenTicket.get() && mine > builtTicket && foreground && !engine.isRecording) buildLocked()
                 } catch (t: CancellationException) {
                     throw t
                 } catch (t: Throwable) {
@@ -565,6 +598,10 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Troca de modo pelo carrossel. O teleprompter usa a câmera frontal, que fica perto do texto. */
     fun setMode(mode: CameraMode) {
+        if (!loaded) {
+            modeOnStart = mode
+            return
+        }
         val before = _state.value
         if (before.busy || mode == before.mode) return
         val front = profile.mainFront?.id
@@ -596,7 +633,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     fun flip() {
         val s = _state.value
         if (s.busy) {
-            tell("Pare a gravação para trocar de câmera.".takeIf { s.recording } ?: "Espere a foto terminar para trocar de câmera.")
+            tell(s.busyText("trocar de câmera"))
             return
         }
         // Decide pela câmera pedida, não pela que está na tela (que só muda depois de abrir): dois toques seguidos vão
@@ -697,7 +734,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     private fun enterMacro(auto: Boolean) {
         val macro = _state.value.macroLens ?: return
         if (_state.value.busy) {
-            tell("Para usar a lente macro, pare a gravação: ela é uma câmera separada.")
+            tell(_state.value.busyText("usar a lente macro"))
             return
         }
         macroByAuto = auto
@@ -828,11 +865,14 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     // ---------- painéis ----------
 
     fun open(panel: CameraPanel) {
-        _state.update { it.copy(panel = panel) }
+        // Os ajustes abrem sempre pela primeira página; só quem volta de outra tela encontra a página em que estava.
+        _state.update { it.copy(panel = panel, settingsPage = SettingsPage.ROOT) }
         if (panel == CameraPanel.LOOKS) loadLookThumbnails()
     }
 
     fun closePanel() = _state.update { it.copy(panel = CameraPanel.NONE) }
+
+    fun openSettingsPage(page: SettingsPage) = _state.update { it.copy(settingsPage = page) }
 
     // ---------- disparo ----------
 
@@ -898,47 +938,72 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** A contagem do temporizador, com o número na tela. */
+    private suspend fun countDown() {
+        for (left in _state.value.settings.photoTimer downTo 1) {
+            _state.update { it.copy(countdown = left) }
+            delay(1_000)
+        }
+        _state.update { it.copy(countdown = 0) }
+    }
+
     /** Foto, com o temporizador escolhido. */
     fun takePhoto() {
-        if (photoJob?.isActive == true || _state.value.recording) return
+        val before = _state.value
+        if (before.recording || before.burstCount > 0) return
+        if (photoJob?.isActive == true) {
+            // Quem toca depressa quer mais fotos: o toque espera a anterior sair, em vez de sumir.
+            if (before.capturing && before.nightProgress == null && !before.lightRunning && waitingShots.get() < MAX_WAITING_SHOTS) waitingShots.incrementAndGet()
+            return
+        }
+        waitingShots.set(0)
         photoJob = viewModelScope.launch(clock) {
             try {
-                for (left in _state.value.settings.photoTimer downTo 1) {
-                    _state.update { it.copy(countdown = left) }
-                    delay(1_000)
-                }
-                _state.update { it.copy(countdown = 0) }
+                countDown()
                 if (!awaitReady()) {
                     warn("A câmera não ficou pronta a tempo. Tente de novo.", sticky = false)
                     return@launch
                 }
-                _state.update { it.copy(capturing = true) }
-                val s = _state.value
-                // A câmera da frente não tem flash: a tela inteira acende, e a câmera precisa de um instante para medir.
-                if (s.isFront && !s.offer.hasFlash && (s.flash == PhotoFlash.ON || s.flash == PhotoFlash.AUTO && engine.sceneIsDark)) {
-                    _state.update { it.copy(screenFlash = true) }
-                    delay(SELFIE_LIGHT_MS)
-                }
-                val raw = operations.withLock {
-                    if (s.mode == CameraMode.NOITE) {
-                        _state.update { it.copy(nightProgress = 0f) }
-                        exposed(s)
-                        engine.shootNight(deviceOrientation, levels.steady) { taken, total -> _state.update { it.copy(nightProgress = taken.toFloat() / total) } }
-                    } else {
-                        val flash = when {
-                            !s.offer.hasFlash -> StillFlash.OFF
-                            s.flash == PhotoFlash.ON -> StillFlash.ON
-                            s.flash == PhotoFlash.AUTO && engine.sceneIsDark -> StillFlash.ON
-                            else -> StillFlash.OFF
-                        }
-                        engine.shoot(deviceOrientation, flash) { exposed(s) }
+                do {
+                    val raw = shootOnce()
+                    if (raw == null) {
+                        warn("A foto não saiu. Tente de novo.", sticky = false)
+                        break
                     }
-                }
-                if (raw == null) warn("A foto não saiu. Tente de novo.", sticky = false) else develop(raw, finishFor(s))
+                } while (waitingShots.getAndUpdate { (it - 1).coerceAtLeast(0) } > 0)
             } finally {
+                waitingShots.set(0)
                 _state.update { it.copy(capturing = false, countdown = 0, nightProgress = null, screenFlash = false) }
             }
         }
+    }
+
+    /** Uma foto do modo de agora, já mandada para o acabamento. */
+    private suspend fun shootOnce(): RawPhoto? {
+        _state.update { it.copy(capturing = true) }
+        val s = _state.value
+        // A câmera da frente não tem flash: a tela inteira acende, e a câmera precisa de um instante para medir.
+        if (s.usesFlash && s.isFront && !s.offer.hasFlash && (s.flash == PhotoFlash.ON || s.flash == PhotoFlash.AUTO && engine.sceneIsDark)) {
+            _state.update { it.copy(screenFlash = true) }
+            delay(SELFIE_LIGHT_MS)
+        }
+        val raw = operations.withLock {
+            if (s.mode == CameraMode.NOITE) {
+                _state.update { it.copy(nightProgress = 0f) }
+                exposed(s)
+                engine.shootNight(deviceOrientation, levels.steady) { taken, total -> _state.update { it.copy(nightProgress = taken.toFloat() / total) } }
+            } else {
+                val flash = when {
+                    !s.offer.hasFlash -> StillFlash.OFF
+                    s.flash == PhotoFlash.ON -> StillFlash.ON
+                    s.flash == PhotoFlash.AUTO && engine.sceneIsDark -> StillFlash.ON
+                    else -> StillFlash.OFF
+                }
+                engine.shoot(deviceOrientation, flash) { exposed(s) }
+            }
+        }
+        if (raw != null) develop(raw, finishFor(s))
+        return raw
     }
 
     /** A luz da foto está entrando: é a hora da piscada e do som. */
@@ -950,7 +1015,13 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     /** Segurar o disparador: fotos seguidas até soltar. */
     fun startBurst() {
         val s = _state.value
-        if (s.mode != CameraMode.FOTO || s.busy || !s.ready || s.settings.photoHighRes || burstJob?.isActive == true) return
+        if (s.mode != CameraMode.FOTO || s.busy || !s.ready || burstJob?.isActive == true) return
+        if (s.settings.photoHighRes && s.offer.highResMegapixels != null) {
+            // Cada foto dessas leva um segundo ou mais: sai uma, e o aviso diz por quê.
+            tell("Em alta resolução sai uma foto por vez. Para a sequência, desligue a alta resolução.")
+            takePhoto()
+            return
+        }
         burstHeld = true
         burstJob = viewModelScope.launch(clock) {
             val queue = Channel<RawPhoto>(BURST_BUFFER)
@@ -990,7 +1061,16 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         if (photoJob?.isActive == true) return
         photoJob = viewModelScope.launch(clock) {
             if (!_state.value.lightRunning) {
-                if (!awaitReady()) return@launch
+                // O temporizador vale aqui também: tocar no celular apoiado o faz tremer.
+                try {
+                    countDown()
+                } finally {
+                    _state.update { it.copy(countdown = 0) }
+                }
+                if (!awaitReady()) {
+                    warn("A câmera não ficou pronta a tempo. Tente de novo.", sticky = false)
+                    return@launch
+                }
                 operations.withLock {
                     val s = _state.value
                     exposed(s)
@@ -1115,7 +1195,8 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
                 ),
                 deviceOrientation,
             )
-            darkAfterTicks = DARK_AFTER_TICKS
+            keepLit = false
+            problemTold = null
             _telemetry.update { it.copy(elapsedMs = 0, fileMs = 0, gaps = 0) }
             _state.update { it.copy(recording = true, paused = false, panel = CameraPanel.NONE, zoomFloor = it.zoomModel.minOf(cameraId), zoomCeiling = it.zoomModel.maxOf(cameraId)) }
             when {
@@ -1167,6 +1248,8 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun finishRecording() {
         val recording = engine.isRecording
+        // Um toque duplo não pode deixar um arquivo sem imagem: a gravação espera ter um mínimo dentro dela.
+        if (recording) withTimeoutOrNull(SHORTEST_CLIP_WAIT_MS) { while (engine.recordingFileNs < SHORTEST_CLIP_NS && engine.recordingProblem == null) delay(40) }
         val result = try {
             engine.stopRecording()
         } catch (t: Throwable) {
@@ -1178,7 +1261,6 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
             mics.closeBluetooth()
             engine.pipelineControls.previewEnabled = true
             engine.pipelineControls.previewDivisor = 1
-            darkAfterTicks = -1
             _state.update { it.copy(recording = false, paused = false, screenDark = false, zoomFloor = it.zoomModel.min, zoomCeiling = it.zoomModel.max) }
         }
         result ?: return
@@ -1276,7 +1358,8 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
                 peakLeft = audioHub.peakLeft,
                 peakRight = audioHub.peakRight,
                 vitals = if (slow) vitalsReader.read() else now.vitals,
-                remainingSeconds = if (free >= 0) StorageMath.remainingSeconds((free - MIN_FREE_BYTES).coerceAtLeast(0), s.offer.bitrateBps) else now.remainingSeconds,
+                // No time-lapse, o que importa é quanto tempo ainda dá para ficar gravando, e não quanto o vídeo dura.
+                remainingSeconds = if (free >= 0) StorageMath.remainingSeconds((free - MIN_FREE_BYTES).coerceAtLeast(0), s.offer.bitrateBps) * (if (s.lapse) s.settings.lapseSpeed else 1) else now.remainingSeconds,
                 iso = info.iso,
                 exposureNs = info.exposureNs,
             )
@@ -1288,7 +1371,11 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
             rateNoticeShown = true
             warn(RateNotice.whileRecording(fps, vitals.thermalStatus))
         }
-        engine.recordingProblem?.let { warn("Problema na gravação: $it") }
+        // Uma vez por problema: um aviso já lido e fechado não volta a cada instante.
+        engine.recordingProblem?.takeIf { it != problemTold }?.let {
+            problemTold = it
+            warn("Problema na gravação: $it")
+        }
         if (free in 0 until MIN_FREE_BYTES) stopToSave("O espaço acabou. A gravação foi encerrada e salva para o arquivo não se perder.")
         if (slow && !vitals.charging && (vitals.batteryPercent ?: 100) <= SAVE_BATTERY_PERCENT) stopToSave("A bateria está em ${vitals.batteryPercent}%. A gravação foi encerrada e salva antes que o celular desligue.")
         if (slow && vitals.thermalStatus >= SAVE_THERMAL_STATUS) stopToSave(HEAT_STOP)
@@ -1313,10 +1400,15 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * Gravando, a tela apaga sozinha depois de alguns segundos sem toque, se a pessoa ligou isso. Nunca no teleprompter:
+     * ali a tela está sendo lida.
+     */
     private fun maybeDarkenScreen(recording: Boolean) {
-        if (!recording || !_state.value.settings.darkScreenWhileRecording || darkAfterTicks < 0) return
-        if (darkAfterTicks == 0) setScreenDark(true)
-        darkAfterTicks--
+        val s = _state.value
+        if (!recording || !s.settings.darkScreenWhileRecording || s.screenDark || keepLit || s.mode == CameraMode.PROMPTER || s.panel != CameraPanel.NONE) return
+        if (_telemetry.value.elapsedMs < DARK_AFTER_MS || System.currentTimeMillis() - lastInteractionMs < DARK_AFTER_MS) return
+        setScreenDark(true)
     }
 
     /** Apaga a tela durante a gravação: é o que mais tira calor do aparelho. Um toque acende de novo. */
@@ -1344,7 +1436,8 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         if (System.currentTimeMillis() - lastInteractionMs < STANDBY_MS) return
         viewModelScope.launch(clock) {
             operations.withLock {
-                if (engine.isRecording || !foreground) return@withLock
+                // Um toque que chegou enquanto isto esperava a vez vale mais que o descanso.
+                if (engine.isRecording || !foreground || _state.value.standby || System.currentTimeMillis() - lastInteractionMs < STANDBY_MS) return@withLock
                 runCatching { engine.close() }
                 _state.update { it.copy(standby = true, ready = false, panel = CameraPanel.NONE) }
                 refreshMeter()
@@ -1366,11 +1459,15 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { it.copy(voiceHeard = VoiceHeard(command.label, done)) }
             why?.let { tell(it) }
         }
-        fun unlessRecording(why: String, action: () -> Unit) = if (recording) heard(false, why) else { heard(true); action() }
+        fun unlessBusy(what: String, action: () -> Unit) = if (s.busy) heard(false, s.busyText(what)) else { heard(true); action() }
         when (command) {
-            VoiceCommand.GRAVAR -> unlessRecording("Já está gravando.") {
-                if (s.photoCapture) setMode(CameraMode.VIDEO)
-                toggleRecording()
+            VoiceCommand.GRAVAR -> if (recording) {
+                heard(false, "Já está gravando.")
+            } else {
+                unlessBusy("gravar") {
+                    if (s.photoCapture) setMode(CameraMode.VIDEO)
+                    toggleRecording()
+                }
             }
             VoiceCommand.PARAR -> if (recording) {
                 heard(true)
@@ -1379,28 +1476,28 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
             } else {
                 heard(false, "Não há gravação em andamento.")
             }
-            VoiceCommand.FOTO -> {
+            VoiceCommand.FOTO -> if (recording) {
                 heard(true)
-                when {
-                    recording -> snapshotWhileRecording()
-                    s.photoCapture && s.mode != CameraMode.LUZ -> takePhoto()
-                    else -> {
-                        setMode(CameraMode.FOTO)
-                        takePhoto()
-                    }
+                snapshotWhileRecording()
+            } else {
+                unlessBusy("tirar outra") {
+                    if (!s.photoCapture || s.mode == CameraMode.LUZ) setMode(CameraMode.FOTO)
+                    takePhoto()
                 }
             }
-            VoiceCommand.MODO_FOTO -> unlessRecording("Pare a gravação para trocar de modo.") { setMode(CameraMode.FOTO) }
-            VoiceCommand.MODO_VIDEO -> unlessRecording("Pare a gravação para trocar de modo.") { setMode(CameraMode.VIDEO) }
-            VoiceCommand.VIRAR -> unlessRecording("Pare a gravação para trocar de câmera.") { flip() }
+            VoiceCommand.MODO_FOTO -> unlessBusy("trocar de modo") { setMode(CameraMode.FOTO) }
+            VoiceCommand.MODO_VIDEO -> unlessBusy("trocar de modo") { setMode(CameraMode.VIDEO) }
+            VoiceCommand.VIRAR -> unlessBusy("trocar de câmera") { flip() }
             VoiceCommand.APAGAR_TELA -> if (recording) {
                 heard(true)
+                keepLit = false
                 setScreenDark(true)
             } else {
                 heard(false, "Por voz, a tela apaga durante a gravação. Parada, a câmera descansa sozinha.")
             }
             VoiceCommand.ACENDER_TELA -> {
                 heard(true)
+                keepLit = true
                 if (s.screenDark) setScreenDark(false)
             }
         }
@@ -1412,8 +1509,12 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Guarda os ajustes pedidos. Uma gravação por vez e sempre com o valor mais novo: a ordem nunca se inverte. */
     private fun saveRequested() {
+        // Antes de ler o que está guardado, gravar seria apagar.
+        if (!loaded) return
+        unsaved.set(true)
         viewModelScope.launch(clock) {
-            saveLock.withLock { runCatching { store.writeVideoSettings(json.encodeToString(VideoSettings.serializer(), requested)) } }
+            // Arrastar um controle muda o valor dezenas de vezes por segundo: grava-se só o último de cada leva.
+            saveLock.withLock { if (unsaved.compareAndSet(true, false)) runCatching { store.writeVideoSettings(json.encodeToString(VideoSettings.serializer(), requested)) } }
         }
     }
 
@@ -1435,7 +1536,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun updateSettings(change: (VideoSettings) -> VideoSettings) {
         if (_state.value.busy) {
-            tell("Pare a gravação para mudar este ajuste.")
+            tell(_state.value.busyText("mudar este ajuste"))
             return
         }
         val shown = _state.value.settings
@@ -1601,14 +1702,14 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Na primeira vez que o log é ligado, a LUT de correção vai para Documents/FGCine/LUTs, para o editor. */
     private fun saveFlatRestoreLut() {
-        if (lensPrefs.getBoolean("lut_flat_salva", false)) return
+        if (lensPrefs.getBoolean("lut_flat_salva", false) || !savingFlatLut.compareAndSet(false, true)) return
         viewModelScope.launch(Dispatchers.IO) {
             runCatching {
                 saveDocument("FG-Flat-para-Rec709.cube", "application/octet-stream", "Documents/FGCine/LUTs", CubeFile.write(FlatLog.restoreLut(), "FG Flat para Rec.709"))
             }.onSuccess {
                 lensPrefs.edit().putBoolean("lut_flat_salva", true).apply()
                 tell("A LUT que devolve a cor normal está em Documentos/FGCine/LUTs, para usar no editor.")
-            }
+            }.onFailure { savingFlatLut.set(false) }
         }
     }
 
@@ -1713,7 +1814,12 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         const val MIN_FREE_BYTES = 500_000_000L
         const val RECONNECT_DELAY_MS = 1_500L
         const val HOT_THERMAL_STATUS = 3
-        const val DARK_AFTER_TICKS = 40
+        const val DARK_AFTER_MS = 5_000L
+        const val MAX_WAITING_SHOTS = 3
+
+        /** O menor vídeo que vale a pena fechar, e quanto esperar por ele. */
+        const val SHORTEST_CLIP_NS = 500_000_000L
+        const val SHORTEST_CLIP_WAIT_MS = 1_500L
         const val STANDBY_MS = 180_000L
 
         /** Emergência térmica do Android (5 de 6): a câmera ou o celular podem desligar a qualquer momento. */
