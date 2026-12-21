@@ -12,6 +12,8 @@ O APK do FG Cine inclui componentes de terceiros, cada um sob a própria licenç
 - JNA (Java Native Access) — Apache License 2.0 (também oferecido sob LGPL 2.1; usado aqui sob Apache 2.0)
 - PdfBox-Android (Tom Roush), derivado do Apache PDFBox (The Apache Software Foundation) — Apache License 2.0.
   Inclui métricas de fonte AFM da Adobe Systems Incorporated e a fonte Liberation Sans (SIL Open Font License 1.1).
+- TensorFlow Lite (The TensorFlow Authors) — Apache License 2.0
+- Modelos selfie_segmentation e face_landmark do MediaPipe 0.8.9 (The MediaPipe Authors), em core/ml — Apache License 2.0
 - Fontes Inter (The Inter Project Authors) e JetBrains Mono (The JetBrains Mono Project Authors), em designsystem — SIL Open
   Font License 1.1 (textos em designsystem/fonts-licencas/)
 

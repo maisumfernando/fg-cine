@@ -92,6 +92,10 @@ internal fun LooksDeck(state: CameraState, viewModel: CameraViewModel, orientati
             viewModel.importLook(uri, name)
         }
     }
+    val import = {
+        // Abrir os arquivos do celular tira a câmera da tela, e isso encerraria a gravação.
+        if (state.recording) viewModel.showNotice("Pare a gravação para importar um look.") else importer.launch(arrayOf("*/*"))
+    }
     val turn = turnFor(orientation)
     val sideways = turn == 90 || turn == -90
     val selected = state.looks.firstOrNull { it.id == state.settings.lookId }
@@ -106,17 +110,13 @@ internal fun LooksDeck(state: CameraState, viewModel: CameraViewModel, orientati
                 Row(Modifier.fillMaxWidth().height(48.dp).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(selected?.name ?: "Natural", style = FgType.Section, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     if (selected?.imported == true) FgIconButton(FgIcons.Trash, HelpIds.VIDEO_LOOK_IMPORT, "Apagar este look", { onErase(selected) })
-                    if (selected != null) Compare(viewModel)
-                    FgIconButton(FgIcons.Import, HelpIds.VIDEO_LOOK_IMPORT, "Importar um look", {
-                        // Abrir os arquivos do celular tira a câmera da tela, e isso encerraria a gravação.
-                        if (state.recording) viewModel.showNotice("Pare a gravação para importar um look.") else importer.launch(arrayOf("*/*"))
-                    })
                     FgIconButton(FgIcons.Close, HelpIds.GENERAL_BACK, "Fechar", viewModel::closePanel, ignoresHelpMode = true)
                 }
                 AnimatedVisibility(selected != null, enter = fadeIn(FgMotion.fade()) + expandVertically(FgMotion.snappy()), exit = fadeOut(FgMotion.fade()) + shrinkVertically(FgMotion.snappy())) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         FgSlider(state.settings.lookStrength, 0f..1f, HelpIds.VIDEO_LOOK_STRENGTH, { v -> viewModel.updatePrefs { it.copy(lookStrength = v) } }, Modifier.weight(1f), description = "Força do look")
                         Text("${(state.settings.lookStrength * 100).roundToInt()}%", style = FgType.Secondary, textAlign = TextAlign.End, modifier = Modifier.width(40.dp))
+                        Compare(viewModel)
                     }
                 }
                 if (sideways) {
@@ -128,6 +128,7 @@ internal fun LooksDeck(state: CameraState, viewModel: CameraViewModel, orientati
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         items(all, key = { it?.id ?: "" }) { look -> LookCard(look, state.lookThumbs[look?.id ?: ""], look?.id == state.settings.lookId, Modifier.fillMaxWidth(), 1.45f) { viewModel.updatePrefs { it.copy(lookId = look?.id) } } }
+                        item(key = "importar") { ImportCard(Modifier.fillMaxWidth(), 1.45f, import) }
                     }
                 } else {
                     val list = rememberLazyListState()
@@ -141,6 +142,7 @@ internal fun LooksDeck(state: CameraState, viewModel: CameraViewModel, orientati
                         verticalAlignment = Alignment.Top,
                     ) {
                         items(all, key = { it?.id ?: "" }) { look -> LookCard(look, state.lookThumbs[look?.id ?: ""], look?.id == state.settings.lookId, Modifier.width(74.dp), 0.98f) { viewModel.updatePrefs { it.copy(lookId = look?.id) } } }
+                        item(key = "importar") { ImportCard(Modifier.width(74.dp), 0.98f, import) }
                     }
                 }
             }
@@ -176,6 +178,19 @@ private fun Compare(viewModel: CameraViewModel) {
             ),
         contentAlignment = Alignment.Center,
     ) { Icon(FgIcons.Eye, null, tint = color, modifier = Modifier.size(24.dp)) }
+}
+
+/** O último da fila: trazer um look de fora. */
+@Composable
+private fun ImportCard(modifier: Modifier, ratio: Float, onClick: () -> Unit) {
+    Column(
+        modifier.semantics(mergeDescendants = true) { contentDescription = "Importar um look" }.fgControl(HelpIds.VIDEO_LOOK_IMPORT, pressScale = 0.96f, onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Box(Modifier.fillMaxWidth().aspectRatio(ratio).padding(4.dp).clip(FgShapes.Small).background(FgColors.Card), contentAlignment = Alignment.Center) { Icon(FgIcons.Plus, null, tint = FgColors.TextPrimary, modifier = Modifier.size(22.dp)) }
+        Text("Importar .cube", style = FgType.Tiny, textAlign = TextAlign.Center, maxLines = 2)
+    }
 }
 
 @Composable

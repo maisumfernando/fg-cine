@@ -50,7 +50,9 @@ import com.fgcine.feature.video.PhotoDeveloper
 import com.fgcine.feature.video.PhotoFinish
 import com.fgcine.feature.video.RawPhoto
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
@@ -131,7 +133,10 @@ class DiagnosticRunner(private val app: Application, private val crashLog: Crash
             }
             photoChecks(engine, developer, profile, ::advance)
         } finally {
-            runCatching { engine.close() }
+            withContext(NonCancellable) {
+                runCatching { engine.stopRecording() }
+                runCatching { engine.close() }
+            }
             engine.release()
             developer.release()
             // Tudo o que foi gravado aqui é do próprio diagnóstico: sai no fim, com sucesso ou não.

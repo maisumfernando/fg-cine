@@ -9,7 +9,10 @@ import com.fgcine.core.capabilities.options.FormatRoute
 import com.fgcine.core.capabilities.options.RouteKind
 import com.fgcine.core.pipeline.ImageVerdict
 import com.fgcine.core.storage.PrivateStore
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
@@ -77,7 +80,9 @@ class FormatSearch(private val context: Context, private val engine: CameraEngin
             erase(uri)
             val slow = clip.averageFps < fps * RATE_SHARE
             return SearchAttempt(recipe.id, mime, cameraFps, clip.averageFps, if (slow && verdict == ImageVerdict.CONFERE) ImageVerdict.INCONCLUSIVA else verdict, if (slow) "o arquivo não acompanhou" else null)
-        } catch (t: kotlinx.coroutines.CancellationException) {
+        } catch (t: CancellationException) {
+            // Desistiram no meio do teste: a gravação fecha antes de a câmera voltar para quem chamou.
+            withContext(NonCancellable) { runCatching { engine.stopRecording()?.uri?.let(::erase) } }
             throw t
         } catch (t: Throwable) {
             runCatching { engine.stopRecording()?.uri?.let(::erase) }

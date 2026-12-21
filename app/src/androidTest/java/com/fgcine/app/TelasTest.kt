@@ -54,6 +54,8 @@ class TelasTest {
         device.wait(Until.hasObject(By.pkg(context.packageName).depth(0)), 15_000)
         Thread.sleep(2_500)
         closeSystemDialogs()
+        // Os dois são buscados aqui: dentro da thread da tela, a busca não funciona.
+        check(camera !== prompter)
         waitCamera()
     }
 
@@ -342,12 +344,13 @@ class TelasTest {
     fun f_largeText() {
         device.executeShellCommand("settings put system font_scale 1.3")
         try {
-            Thread.sleep(2_500)
+            Thread.sleep(3_500)
+            // A letra maior recria a tela, mas o controlador da câmera continua o mesmo.
             waitCamera()
             shot("i0_letra_grande_video")
-            ui { ViewModelProvider(activity())[CameraViewModel::class.java].open(CameraPanel.QUICK) }
+            ui { camera.open(CameraPanel.QUICK) }
             shot("i1_letra_grande_painel", 1_000)
-            ui { ViewModelProvider(activity())[CameraViewModel::class.java].open(CameraPanel.SETTINGS) }
+            ui { camera.open(CameraPanel.SETTINGS) }
             shot("i2_letra_grande_ajustes", 1_000)
             device.pressBack()
         } finally {

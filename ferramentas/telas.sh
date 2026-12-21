@@ -6,8 +6,9 @@ pacote=com.fgcine.app
 mkdir -p telas
 adb wait-for-device
 adb shell wm size; adb shell wm density
-# O furo da câmera no meio do alto da tela.
-adb shell cmd overlay enable --user 0 com.android.internal.display.cutout.emulation.tall
+# Sem o recorte de tela emulado: no Android 12 ele derruba a interface do sistema em seguida, e a janela de erro dela fica
+# por cima de tudo.
+adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell cmd overlay enable --user 0 com.android.internal.systemui.navbar.gestural
 adb shell settings put system screen_off_timeout 1800000
 adb shell settings put secure show_ime_with_hard_keyboard 1
@@ -23,7 +24,9 @@ adb logcat -d -v time > telas/registro.txt
 echo "--- autodiagnóstico ---"
 adb shell cat "/sdcard/Android/data/$pacote/files/diagnostico.txt"
 echo "--- registro do app ---"
-grep -E "FGCine|AndroidRuntime|FATAL|fg-" telas/registro.txt | grep -v "chatty" | cut -c1-260 | tail -220
+grep -E "FGCine" telas/registro.txt | grep -v "FGCineTeste.*\[" | cut -c7-280 | tail -260
+echo "--- quedas e câmera ---"
+grep -E "AndroidRuntime|FATAL|E/Camera|E/Emulated|E/ACodec|E/MediaCodec" telas/registro.txt | cut -c7-240 | tail -60
 adb pull "/sdcard/Android/data/$pacote/files/telas" telas/capturas > /dev/null
 ls telas/capturas | wc -l
 ! grep -q "FAILURES\|Process crashed" telas/resultado.txt

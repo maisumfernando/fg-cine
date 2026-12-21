@@ -4,6 +4,42 @@ Todas as versões são de testes (anteriores à 1.0). Datas em 2026. "Testada no
 em que o app foi usado. Numeração: `0.x.0` traz uma etapa com recursos novos; `0.x.y` é a rodada depois de um teste no aparelho,
 na maioria correções.
 
+## 0.6.0-beta — 21 de dezembro
+
+Câmera, gravação e interface refeitas. Testada no emulador e com os testes automáticos; ainda não no aparelho.
+
+**Câmera e formatos**
+- O app avisa a câmera, ao abrir, que o uso é vídeo e em que taxa, com as mesmas indicações que o sistema da Huawei usa. Era o que
+  faltava para pedir formatos que ela não anuncia, como 4K a 60 na frontal. O app tenta cada jeito de pedir, mede os quadros,
+  grava um teste e só libera o que tiver a imagem conferida. As taxas ainda não testadas aparecem marcadas com "testar".
+- Zoom numa régua só, da ultra-angular ao fim da tele, sem escolher câmera. 1080p a 60 na frontal, pela câmera lenta dela.
+- Trocar de modo ou de ajuste não fecha mais a câmera: a imagem desfoca por um instante e volta no formato novo.
+- O foco espera acertar antes de travar, e volta ao automático quando o celular aponta para outro lugar.
+- Branco em Kelvin de verdade, e ISO ou obturador automáticos quando só o outro está na mão.
+
+**Modos novos**
+- Noite (vários quadros alinhados e somados), Retrato (desfoque ao vivo), Luz longa (trânsito, pintura com luz, água e estrelas),
+  Câmera lenta (4× e 8×) e Time-lapse (5× a 300×).
+- Foto em alta resolução, sequência de fotos ao segurar o disparador, foto no sorriso, tela como flash na selfie e carimbo.
+
+**Gravação**
+- Pausar e continuar no mesmo arquivo. Foto sem parar o vídeo.
+- O vídeo é guardado aos poucos: se o celular desligar ou o app fechar no meio, o que já foi gravado é recuperado na próxima abertura.
+- Medidor de som antes de gravar, volume da captação e filtro de vento.
+
+**Interface**
+- Redesenhada. Nada mais fica por cima da imagem além do que depende dela; os modos e o disparador têm lugar fixo; os avisos
+  aparecem um por vez e empurram os outros em vez de cobri-los.
+- Painel rápido, réguas do Pro com o valor parado no meio, ajustes em páginas, looks sem cobrir a imagem e com comparação.
+- Teleprompter com o texto encostado na lente, no centro, à esquerda ou à direita, e que começa junto com a gravação.
+- Galeria com escolha de vários arquivos e álbuns no título. Editor de roteiros com as marcações acima do teclado.
+- O autodiagnóstico não abre mais sozinho por cima do pedido de permissão.
+
+**Correções**
+- O toque no disparador não se perde mais enquanto a câmera abre ou uma foto está sendo salva.
+- Trocar de microfone podia travar o som por 1,5 segundo. O look nas fotos era aplicado devagar no processador; agora é na GPU.
+- Avisos comuns não aparecem mais como alerta vermelho. O foco em 16:9 caía num ponto diferente do tocado.
+
 ## 0.5.5-beta — 14 de novembro
 
 Sincronia de som e imagem e looks. Testada no emulador e com os testes automáticos; ainda não no aparelho.
