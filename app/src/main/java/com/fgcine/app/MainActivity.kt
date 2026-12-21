@@ -390,7 +390,7 @@ class MainActivity : ComponentActivity() {
         val send = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
             type = "*/*"
             putExtra(Intent.EXTRA_SUBJECT, "Relatório da sonda FG Cine: ${state.export.baseName}")
-            putParcelableArrayListExtra(Intent.EXTRA_STREAM, probeViewModel.shareUris(state.export))
+            putParcelableArrayListExtra(Intent.EXTRA_STREAM, probe.shareUris(state.export))
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         startActivity(Intent.createChooser(send, "Compartilhar relatório"))

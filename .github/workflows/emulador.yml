@@ -45,6 +45,7 @@ jobs:
           heap-size: 512M
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back virtualscene -camera-front emulated
+          pre-emulator-launch-script: bash ferramentas/tela_do_emulador.sh
           script: bash ferramentas/telas.sh
       - name: Capturas no registro
         if: always()
