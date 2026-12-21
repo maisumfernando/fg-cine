@@ -392,7 +392,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun zoomModel(): ZoomModel {
         val front = profile.mainFront
-        if (cameraId != null && cameraId == front?.id) return ZoomModel.front(front)
+        if (front != null && cameraId == front.id) return ZoomModel.front(front)
         val main = profile.mainBack ?: return front?.let { ZoomModel.front(it) } ?: ZoomModel("", 1f)
         val s = _state.value
         val direct = s.mode == CameraMode.LENTA || (!s.photoCapture && s.offer.route == RouteKind.DIRETO)

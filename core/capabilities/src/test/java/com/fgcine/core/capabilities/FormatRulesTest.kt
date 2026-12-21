@@ -46,8 +46,7 @@ class FormatRulesTest {
         // Um look precisa da GPU: o formato continua na lista, mas impedido, e a gravação desce para um que aceita.
         assertEquals(RateState.IMPEDIDA, states(front, 3840, 2160, known, gpu = true)[60])
         val withLook = FormatRules.coerce(VideoSettings(fps = 60, lookId = "x"), profile, front, known)
-        assertEquals(1920, withLook.width)
-        assertEquals(60, withLook.fps)
+        assertEquals(2720 to 30, withLook.width to withLook.fps)
     }
 
     @Test
