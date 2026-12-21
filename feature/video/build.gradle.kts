@@ -19,6 +19,7 @@ dependencies {
     implementation(project(":core:audio"))
     api(project(":core:color"))
     implementation(project(":core:storage"))
+    implementation(project(":core:ml"))
     implementation(project(":core:thermal"))
 
     implementation(libs.androidx.core.ktx)
@@ -26,6 +27,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.kotlinx.serialization.json)
 
     testImplementation(libs.junit)
 

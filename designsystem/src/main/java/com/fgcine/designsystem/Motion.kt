@@ -38,7 +38,7 @@ object FgMotion {
 
     fun <T> fade(millis: Int = 220): FiniteAnimationSpec<T> = tween(millis, easing = FastOutSlowInEasing)
 
-    const val PRESSED_SCALE = 0.92f
+    const val PRESSED_SCALE = 0.94f
 }
 
 /**

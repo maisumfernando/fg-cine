@@ -512,7 +512,7 @@ class CameraEngine(private val context: Context, val audioHub: AudioHub = AudioH
     }
 
     /** Fotos seguidas enquanto [keepGoing]. @return quantas saíram. */
-    suspend fun burst(deviceOrientation: Int, limit: Int, keepGoing: () -> Boolean, onShot: (RawPhoto) -> Unit): Int {
+    suspend fun burst(deviceOrientation: Int, limit: Int, keepGoing: () -> Boolean, onShot: suspend (RawPhoto) -> Unit): Int {
         val reader = jpegReader ?: return 0
         val turn = turnFor(deviceOrientation)
         while (jpegs.tryReceive().isSuccess) Unit

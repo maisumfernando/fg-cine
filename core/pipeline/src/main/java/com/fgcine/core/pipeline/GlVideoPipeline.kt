@@ -310,9 +310,13 @@ class GlVideoPipeline {
         handler.post { gains = rgb?.takeIf { values -> values.any { kotlin.math.abs(it - 1f) > 0.004f } } }
     }
 
-    /** Onde está a pessoa: [side]×[side] valores de 0 a 255, de cima para baixo, na orientação da tela. */
+    /**
+     * Onde está a pessoa: [side]×[side] valores de 0 a 255, de cima para baixo, na orientação da tela. Só depois desta
+     * resposta sai o próximo pedido: a imagem entregue é sempre a mesma memória.
+     */
     fun setMask(side: Int, values: ByteBuffer) {
         handler.post {
+            maskPending = false
             if (onMaskFrame == null) return@post
             egl.makeIdle()
             maskTexture = GlTextures.mask(side, side, values, maskTexture)
@@ -631,15 +635,18 @@ class GlVideoPipeline {
     // ---------- retrato ----------
 
     private var maskFrame: ByteBuffer? = null
+    private var maskPending = false
 
     private fun askForMask(input: Input, timestamp: Long) {
         val listener = onMaskFrame
         if (listener == null) {
             maskReady = false
+            maskPending = false
             return
         }
-        if (timestamp - lastMaskNs in 0 until MASK_INTERVAL_NS) return
+        if (maskPending || timestamp - lastMaskNs in 0 until MASK_INTERVAL_NS) return
         lastMaskNs = timestamp
+        maskPending = true
         val target = pool.get("mascara", MASK_SIDE, MASK_SIDE)
         target.bind()
         // De cabeça para baixo no alvo: assim a leitura, que vem de baixo para cima, sai com a primeira linha no topo.

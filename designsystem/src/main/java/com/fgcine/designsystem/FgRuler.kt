@@ -1,0 +1,177 @@
+package com.fgcine.designsystem
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.exponentialDecay
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.horizontalDrag
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/**
+ * A régua das câmeras de cinema: o valor escolhido fica parado no meio, sob a agulha, e a escala corre com o dedo. Cada
+ * traço é um clique que se sente.
+ * @param count quantos valores.
+ * @param index o valor de agora; negativo quando nenhum está escolhido (automático): a régua mostra [resting].
+ * @param mark o nome escrito sob os traços maiores; nulo é um traço pequeno.
+ * @param onChange chamado a cada traço que passa pela agulha, ainda com o dedo na tela.
+ */
+@Composable
+fun FgRuler(
+    count: Int,
+    index: Int,
+    mark: (Int) -> String?,
+    onChange: (Int) -> Unit,
+    description: String,
+    valueText: String,
+    helpId: String,
+    modifier: Modifier = Modifier,
+    resting: Int = 0,
+    spacing: Dp = 11.dp,
+    enabled: Boolean = true,
+) {
+    val scope = rememberCoroutineScope()
+    val haptics = rememberFgHaptics()
+    val quiet by rememberUpdatedState(LocalQuiet.current)
+    val change by rememberUpdatedState(onChange)
+    val requestHelp by rememberUpdatedState(LocalHelpRequest.current)
+    val helpMode = LocalHelpMode.current
+    val last = (count - 1).coerceAtLeast(0)
+    val position = remember { Animatable((if (index >= 0) index else resting).coerceIn(0, last).toFloat()) }
+    var dragging by remember { mutableStateOf(false) }
+    val measurer = rememberTextMeasurer(cacheSize = 32)
+
+    fun passed(from: Float, to: Float) {
+        val before = from.roundToInt()
+        val after = to.roundToInt().coerceIn(0, last)
+        if (before == after) return
+        if (!quiet) haptics.tick()
+        change(after)
+    }
+
+    // O valor mudou por fora (automático, outro botão): a régua acompanha, menos com o dedo nela.
+    LaunchedEffect(index, resting, count) {
+        val target = (if (index >= 0) index else resting).coerceIn(0, last).toFloat()
+        if (!dragging && abs(position.value - target) > 0.01f) position.animateTo(target, FgMotion.slide())
+    }
+
+    val gestures = if (!enabled) Modifier else Modifier.pointerInput(count, helpMode) {
+        if (helpMode) {
+            awaitEachGesture {
+                awaitFirstDown()
+                requestHelp(helpId)
+            }
+            return@pointerInput
+        }
+        val step = spacing.toPx()
+        var settling: Job? = null
+        awaitEachGesture {
+            val down = awaitFirstDown()
+            settling?.cancel()
+            val tracker = VelocityTracker()
+            var over = 0f
+            val start = awaitHorizontalTouchSlopOrCancellation(down.id) { pointer, slop ->
+                pointer.consume()
+                over = slop
+            } ?: return@awaitEachGesture
+            dragging = true
+            var at = position.value
+            fun move(delta: Float) {
+                val next = (at - delta / step).coerceIn(-0.4f, last + 0.4f)
+                passed(at, next)
+                at = next
+                scope.launch { position.snapTo(next) }
+            }
+            move(over)
+            horizontalDrag(start.id) { pointer ->
+                tracker.addPosition(pointer.uptimeMillis, pointer.position)
+                move(pointer.positionChange().x)
+                pointer.consume()
+            }
+            val velocity = -tracker.calculateVelocity().x / step
+            settling = scope.launch {
+                position.snapTo(at.coerceIn(0f, last.toFloat()))
+                position.updateBounds(0f, last.toFloat())
+                // Solta com embalo e para sempre em cima de um traço.
+                var before = position.value
+                position.animateDecay(velocity.coerceIn(-90f, 90f), exponentialDecay(frictionMultiplier = 2.2f)) {
+                    passed(before, value)
+                    before = value
+                }
+                position.animateTo(position.value.roundToInt().toFloat(), FgMotion.slide())
+                position.updateBounds(null, null)
+                dragging = false
+            }
+        }
+    }
+
+    Canvas(
+        modifier
+            .fillMaxWidth()
+            .height(54.dp)
+            .semantics {
+                contentDescription = description
+                stateDescription = valueText
+                progressBarRangeInfo = ProgressBarRangeInfo((if (index >= 0) index else resting).toFloat(), 0f..last.toFloat().coerceAtLeast(1f), (count - 2).coerceAtLeast(0))
+                setProgress { wanted ->
+                    change(wanted.roundToInt().coerceIn(0, last))
+                    true
+                }
+            }
+            .fadingEdges(start = 36.dp, end = 36.dp)
+            .then(gestures),
+    ) {
+        val step = spacing.toPx()
+        val now = position.value
+        val middle = size.width / 2
+        val reach = (middle / step).toInt() + 2
+        val automatic = index < 0
+        val top = 6.dp.toPx()
+        val stroke = 1.5.dp.toPx()
+        for (i in (now.toInt() - reach).coerceAtLeast(0)..(now.toInt() + reach).coerceAtMost(last)) {
+            val x = middle + (i - now) * step
+            val text = mark(i)
+            val height = (if (text != null) 16.dp else 9.dp).toPx()
+            val near = 1f - (abs(x - middle) / middle).coerceIn(0f, 1f) * 0.55f
+            val color = (if (text != null) FgColors.TextPrimary else FgColors.TextTertiary).copy(alpha = near * if (automatic) 0.45f else 1f)
+            drawRoundRect(color, Offset(x - stroke / 2, top), Size(stroke, height), CornerRadius(stroke / 2))
+            if (text != null) {
+                val layout = measurer.measure(text, FgType.Tiny.copy(color = color))
+                drawText(layout, color, Offset(x - layout.size.width / 2f, top + 20.dp.toPx()))
+            }
+        }
+        val needle = 2.5.dp.toPx()
+        drawRoundRect(if (automatic) FgColors.TextTertiary else FgColors.Amber, Offset(middle - needle / 2, 0f), Size(needle, 26.dp.toPx()), CornerRadius(needle / 2))
+    }
+}

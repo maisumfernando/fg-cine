@@ -56,3 +56,6 @@ fun RotatedFrame(orientation: Int, modifier: Modifier = Modifier, content: @Comp
         Box(modifier.quarterTurn(turn, degrees), content = content)
     }
 }
+
+/** Gira no lugar, sem mudar o espaço que ocupa: para ícones e textos curtos dentro de um quadrado. */
+fun Modifier.turned(degrees: Float): Modifier = if (degrees == 0f) this else graphicsLayer { rotationZ = degrees }

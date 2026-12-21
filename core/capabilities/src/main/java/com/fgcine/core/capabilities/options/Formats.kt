@@ -106,9 +106,12 @@ object FormatRules {
     fun needsGpu(settings: VideoSettings): Boolean =
         Aspects.video(settings.videoAspect).id != Aspects.video.first().id || settings.logVideo || settings.lookId != null
 
-    /** Ajusta o pedido ao que a câmera faz agora: a resolução e a taxa só descem, nunca sobem sozinhas. */
-    fun coerce(settings: VideoSettings, profile: DeviceProfile, camera: CameraFacts, known: FormatKnowledge): VideoSettings {
-        val gpu = needsGpu(settings)
+    /**
+     * Ajusta o pedido ao que a câmera faz agora: a resolução e a taxa só descem, nunca sobem sozinhas.
+     * @param gpuOnly o modo só funciona pela GPU (time-lapse).
+     */
+    fun coerce(settings: VideoSettings, profile: DeviceProfile, camera: CameraFacts, known: FormatKnowledge, gpuOnly: Boolean = false): VideoSettings {
+        val gpu = gpuOnly || needsGpu(settings)
         fun ready(size: ResolutionOption) = rates(profile, camera, size.width, size.height, known, gpu).filter { it.state == RateState.PRONTA }
         val usable = sizes.filter { encoderHandles(profile, it.width, it.height) && ready(it).isNotEmpty() }
         val size = usable.firstOrNull { it.width == settings.width && it.height == settings.height }

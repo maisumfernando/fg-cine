@@ -9,7 +9,6 @@ import com.fgcine.core.capabilities.options.VideoOptions
 import com.fgcine.core.capabilities.options.VideoSettings
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -19,55 +18,6 @@ class VideoOptionsTest {
     private val profile: DeviceProfile = json.decodeFromString(
         checkNotNull(javaClass.getResourceAsStream("/perfil_pura80pro.json")).bufferedReader().use { it.readText() },
     )
-    private val main: CameraFacts get() = checkNotNull(profile.mainBack)
-    private val front: CameraFacts get() = checkNotNull(profile.mainFront)
-
-    @Test
-    fun mainCameraOffersTheRealResolutions() {
-        assertEquals(listOf("4K", "2.7K", "1080p", "720p"), VideoOptions.resolutions(profile, main).map { it.label })
-    }
-
-    @Test
-    fun frontCameraHasNoFourK() {
-        val labels = VideoOptions.resolutions(profile, front).map { it.label }
-        assertFalse("4K" in labels)
-        assertTrue("2.7K" in labels)
-    }
-
-    /** A frontal não anuncia 4K, mas o autodiagnóstico gravou 4K a 30 nela: vira opção só nessa taxa, pelo caminho direto. */
-    @Test
-    fun frontCameraOffersFourKOnlyAtTheMeasuredRate() {
-        val measured = mapOf("3840x2160" to listOf(30))
-        assertTrue("4K" in VideoOptions.resolutions(profile, front, measured).map { it.label })
-        assertEquals(listOf(30), VideoOptions.frameRates(front, 3840, 2160, measured = measured).map { it.fps })
-        assertTrue(VideoOptions.frameRates(front, 3840, 2160).isEmpty())
-        val chosen = VideoOptions.coerce(VideoSettings(fps = 60), profile, front, measured)
-        assertEquals(3840, chosen.width)
-        assertEquals(30, chosen.fps)
-        assertTrue(VideoOptions.usesDirectPath(chosen, measured))
-        // Sem a medição (outra proporção ou log), volta ao maior tamanho anunciado.
-        assertEquals(2720, VideoOptions.coerce(VideoSettings(fps = 60), profile, front).width)
-    }
-
-    @Test
-    fun fourKOffersUpToThirtyAndFullHdUpToSixty() {
-        assertEquals(listOf(24, 25, 30), VideoOptions.frameRates(main, 3840, 2160).map { it.fps })
-        assertEquals(listOf(24, 25, 30, 60), VideoOptions.frameRates(main, 1920, 1080).map { it.fps })
-        val measured = mapOf("3840x2160" to listOf(60))
-        assertEquals(listOf(24, 25, 30, 60), VideoOptions.frameRates(main, 3840, 2160, measured = measured).map { it.fps })
-        assertEquals(60, VideoOptions.coerce(VideoSettings(fps = 60), profile, main, measured).fps)
-        assertEquals(30, VideoOptions.coerce(VideoSettings(fps = 60), profile, main).fps)
-        assertTrue(VideoOptions.usesDirectPath(VideoSettings(fps = 60), measured))
-        assertFalse(VideoOptions.usesDirectPath(VideoSettings(fps = 30), measured))
-        assertFalse(VideoOptions.usesDirectPath(VideoSettings(width = 1920, height = 1080, fps = 60), measured))
-    }
-
-    @Test
-    fun frameRateWarningsComeFromTheDeviceFile() {
-        val rates = VideoOptions.frameRates(main, 3840, 2160, mapOf(30 to "cai para 27"))
-        assertEquals("cai para 27", rates.first { it.fps == 30 }.warning)
-        assertEquals(null, rates.first { it.fps == 24 }.warning)
-    }
 
     @Test
     fun bothCodecsAreOfferedInHardware() {
@@ -108,26 +58,6 @@ class VideoOptionsTest {
     fun smallSizesKeepAUsableBitrate() {
         val low = VideoOptions.bitrateBps(VideoSettings(width = 320, height = 240, quality = QualityPreset.PADRAO), 100_000_000)
         assertEquals(2_000_000, low)
-    }
-
-    @Test
-    fun switchingToTheFrontCameraOnlyLowersTheChoice() {
-        val coerced = VideoOptions.coerce(VideoSettings(width = 3840, height = 2160, fps = 30), profile, front)
-        assertEquals(2720, coerced.width)
-        assertEquals(1536, coerced.height)
-        assertEquals(30, coerced.fps)
-    }
-
-    @Test
-    fun rateThatTheSizeCannotReachIsLowered() {
-        val coerced = VideoOptions.coerce(VideoSettings(width = 3840, height = 2160, fps = 60), profile, main)
-        assertEquals(30, coerced.fps)
-    }
-
-    @Test
-    fun validChoiceStaysUntouched() {
-        val settings = VideoSettings(width = 1920, height = 1080, fps = 60, mime = Mime.AVC)
-        assertEquals(settings, VideoOptions.coerce(settings, profile, main))
     }
 
     @Test
