@@ -2,11 +2,14 @@ package com.fgcine.core.camera
 
 import android.annotation.SuppressLint
 import android.graphics.Rect
+import android.hardware.camera2.CameraAccessException
 import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraConstrainedHighSpeedCaptureSession
 import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.CameraManager
 import android.hardware.camera2.CameraMetadata
+import android.hardware.camera2.CaptureFailure
 import android.hardware.camera2.CaptureRequest
 import android.hardware.camera2.CaptureResult
 import android.hardware.camera2.TotalCaptureResult
@@ -16,140 +19,121 @@ import android.hardware.camera2.params.SessionConfiguration
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.SystemClock
 import android.util.Range
 import android.view.Surface
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.android.asCoroutineDispatcher
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.Executor
+import kotlin.math.abs
 
 /**
- * Controles manuais do modo Pro. Nulo deixa o automático cuidar daquilo.
- * @param awbMode um dos CONTROL_AWB_MODE_* da Camera2.
- * @param focusDiopters 0 é infinito; quanto maior, mais perto.
- */
-data class ManualControls(
-    val iso: Int? = null,
-    val exposureNs: Long? = null,
-    val evSteps: Int = 0,
-    val awbMode: Int? = null,
-    val focusDiopters: Float? = null,
-) {
-    val manualExposure: Boolean get() = iso != null || exposureNs != null
-}
-
-/** O que se pede à câmera durante a transmissão para a GPU. */
-data class StreamRequest(
-    val fps: Int,
-    val stabilization: Boolean,
-    val zoomRatio: Float = 1f,
-    val vendorFpsTag: String? = null,
-    val sessionTags: Map<String, Int> = emptyMap(),
-    val manual: ManualControls? = null,
-    /** Foto: a sessão usa o modelo de prévia, que responde mais rápido ao enquadrar. */
-    val photo: Boolean = false,
-    /** Lente macro: o foco automático procura de perto primeiro. */
-    val macro: Boolean = false,
-    /** Foto natural: sem nitidez extra, redução de ruído mínima, JPEG na qualidade máxima. */
-    val natural: Boolean = false,
-    /** Luz contínua (lanterna), se a câmera tiver flash. */
-    val torch: Boolean = false,
-    /** Compensação de exposição do toque no visor, em passos da câmera. Não vale com exposição manual. */
-    val exposureBias: Int = 0,
-)
-
-/**
- * Medidas do último quadro, para o arquivo de metadados do clipe e para o macro automático.
- * @param focusDiopters distância do foco em dioptrias (1 / metros): quanto maior, mais perto.
- * @param afState um dos CONTROL_AF_STATE_*.
- */
-data class CaptureInfo(
-    val iso: Int?,
-    val exposureNs: Long?,
-    val focalLengthMm: Float?,
-    val activeLens: String?,
-    val focusDiopters: Float? = null,
-    val afState: Int? = null,
-    /** O que a câmera diz ter aplicado de nitidez e de redução de ruído (para conferir a foto natural). */
-    val edgeMode: Int? = null,
-    val noiseMode: Int? = null,
-    /** Um dos CONTROL_AE_STATE_*: diz, entre outras coisas, se a cena pede flash. */
-    val aeState: Int? = null,
-)
-
-/**
- * Sessão Camera2. No caminho normal há uma única saída, a textura da GPU: a gravação não muda
- * a sessão, então começar a gravar não interrompe nem atrasa a imagem. No caminho direto, o
- * codificador entra como segunda saída ao começar a gravar.
+ * A câmera pela Camera2. Tudo que mexe nela acontece numa thread só, a [thread]: quem chama de fora espera a vez,
+ * e um pedido nunca pega a sessão no meio de uma troca. Quem usa garante uma operação de abrir, configurar ou
+ * fechar por vez.
  *
- * Os retornos da câmera usam CompletableDeferred porque podem chegar mais de um: a sonda
- * mostrou no emulador que retomar uma corrotina duas vezes derruba o app.
+ * Os retornos da câmera usam CompletableDeferred porque podem chegar mais de um: retomar uma corrotina duas vezes
+ * derruba o app.
  */
-private const val SENSOR_STAMPS = 256
-
 class CameraController(private val manager: CameraManager) {
     private val thread = HandlerThread("fg-camera").apply { start() }
     private val handler = Handler(thread.looper)
     private val executor = Executor { handler.post(it) }
+    private val dispatcher = handler.asCoroutineDispatcher("fg-camera")
 
     private var device: CameraDevice? = null
     private var closed: CompletableDeferred<Unit>? = null
     private var session: CameraCaptureSession? = null
-    private var targets: List<Surface> = emptyList()
-    private var extraOutputs: List<Surface> = emptyList()
+    private var highSpeed = false
+    private var live: List<Surface> = emptyList()
+    private var standby: List<Surface> = emptyList()
     private var stream: StreamRequest? = null
     private var characteristics: CameraCharacteristics? = null
-    private var focusRegion: FloatArray? = null
-    private var locked = false
 
-    /** Chamado na thread da câmera quando ela cai ou fica indisponível. */
+    /** O toque para focar em andamento ou segurado. */
+    private class Focus(val x: Float, val y: Float, val lock: Boolean, val generation: Int) {
+        val startedAt = SystemClock.elapsedRealtime()
+        var frames = 0
+        var settled = false
+    }
+
+    private var focus: Focus? = null
+    private var focusGeneration = 0
+    private var locked = false
+    private var stillFlash = StillFlash.OFF
+
+    /** Chamado na thread da câmera quando ela cai ou fica indisponível, com o motivo para a tela. */
     @Volatile var onFailure: ((String) -> Unit)? = null
 
-    @Volatile var lastCapture = CaptureInfo(null, null, null, null, null, null)
+    /** O foco pedido por um toque acertou (ou desistiu), e a trava, se pedida, entrou. */
+    @Volatile var onFocus: ((FocusEvent) -> Unit)? = null
+
+    @Volatile var lastCapture = CaptureInfo()
         private set
 
-    private val resetFocus = Runnable {
-        focusRegion = null
-        applyRequest()
-    }
-
     private val sensorStamps = LongArray(SENSOR_STAMPS)
-    @Volatile private var sensorStampCount = 0
+    @Volatile private var sensorStampCount = 0L
 
     /**
-     * Os carimbos dos últimos quadros, no relógio do sensor, sem ordem. Servem para conferir em que relógio
-     * a imagem chega ao codificador no caminho direto.
+     * Os carimbos dos últimos quadros, no relógio do sensor, do mais antigo ao mais novo. Servem para conferir em
+     * que relógio a imagem chega ao codificador no caminho direto, e a taxa que o sensor entrega.
      */
-    fun recentSensorTimestampsNs(): LongArray = sensorStamps.copyOf(minOf(sensorStampCount, SENSOR_STAMPS))
-
-    private val resultCallback = object : CameraCaptureSession.CaptureCallback() {
-        override fun onCaptureStarted(s: CameraCaptureSession, r: CaptureRequest, timestamp: Long, frameNumber: Long) {
-            val count = sensorStampCount
-            sensorStamps[count % SENSOR_STAMPS] = timestamp
-            sensorStampCount = if (count >= SENSOR_STAMPS * 2) SENSOR_STAMPS + (count + 1) % SENSOR_STAMPS else count + 1
-        }
-
-        override fun onCaptureCompleted(s: CameraCaptureSession, r: CaptureRequest, result: TotalCaptureResult) {
-            lastCapture = CaptureInfo(
-                result.get(CaptureResult.SENSOR_SENSITIVITY),
-                result.get(CaptureResult.SENSOR_EXPOSURE_TIME),
-                result.get(CaptureResult.LENS_FOCAL_LENGTH),
-                activeLens(result),
-                result.get(CaptureResult.LENS_FOCUS_DISTANCE),
-                result.get(CaptureResult.CONTROL_AF_STATE),
-                result.get(CaptureResult.EDGE_MODE),
-                result.get(CaptureResult.NOISE_REDUCTION_MODE),
-                result.get(CaptureResult.CONTROL_AE_STATE),
-            )
-        }
+    fun recentSensorTimestampsNs(): LongArray {
+        val count = sensorStampCount
+        val size = minOf(count, SENSOR_STAMPS.toLong()).toInt()
+        return LongArray(size) { sensorStamps[((count - size + it) % SENSOR_STAMPS).toInt()] }
     }
 
-    private fun activeLens(result: TotalCaptureResult): String? = runCatching {
-        result.get(CaptureResult.LOGICAL_MULTI_CAMERA_ACTIVE_PHYSICAL_ID)
-    }.getOrNull()
+    /** A taxa do sensor agora, pelo intervalo do meio entre os últimos quadros. Zero sem quadros. */
+    fun sensorFps(): Double {
+        val stamps = recentSensorTimestampsNs().takeLast(FPS_WINDOW)
+        if (stamps.size < 8) return 0.0
+        val gaps = stamps.zipWithNext { a, b -> b - a }.filter { it > 0 }.sorted()
+        return if (gaps.isEmpty()) 0.0 else 1e9 / gaps[gaps.size / 2]
+    }
+
+    fun characteristics(id: String): CameraCharacteristics = manager.getCameraCharacteristics(id)
+
+    val openId: String? get() = device?.id
+
+    /** A câmera aberta tem flash (as frontais e algumas lentes não têm). */
+    val hasFlash: Boolean get() = characteristics?.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+
+    // ---------- abrir e fechar ----------
+
+    /** Abre a câmera, se já não for a que está aberta: trocar de modo na mesma câmera não a fecha. */
+    suspend fun open(id: String) = withContext(dispatcher) {
+        if (device?.id == id) return@withContext
+        closeDevice()
+        characteristics = manager.getCameraCharacteristics(id)
+        var failure: Throwable? = null
+        // Outro app pode ainda estar largando a câmera: insiste um pouco antes de desistir.
+        for (attempt in 0 until OPEN_ATTEMPTS) {
+            if (attempt > 0) delay(OPEN_RETRY_MS * attempt)
+            try {
+                openOnce(id)
+                return@withContext
+            } catch (t: CancellationException) {
+                throw t
+            } catch (t: Throwable) {
+                failure = t
+            }
+        }
+        throw IllegalStateException(describe(failure), failure)
+    }
+
+    private fun describe(t: Throwable?): String = when ((t as? CameraAccessException)?.reason) {
+        CameraAccessException.CAMERA_IN_USE, CameraAccessException.MAX_CAMERAS_IN_USE -> "Outro app está usando a câmera."
+        CameraAccessException.CAMERA_DISABLED -> "A câmera está bloqueada pelo sistema."
+        else -> t?.message ?: "A câmera não respondeu."
+    }
 
     @SuppressLint("MissingPermission")
-    suspend fun open(id: String) {
-        close()
+    private suspend fun openOnce(id: String) {
         val done = CompletableDeferred<Unit>()
         val opened = CompletableDeferred<CameraDevice>()
         val callback = object : CameraDevice.StateCallback() {
@@ -157,25 +141,24 @@ class CameraController(private val manager: CameraManager) {
                 if (!opened.complete(camera)) camera.close()
             }
 
-            override fun onDisconnected(camera: CameraDevice) {
-                camera.close()
-                if (!opened.completeExceptionally(IllegalStateException("A câmera foi desconectada."))) {
-                    onFailure?.invoke("A câmera foi desconectada.")
-                }
-            }
+            override fun onDisconnected(camera: CameraDevice) = lost(camera, "Outro app pegou a câmera.")
 
-            override fun onError(camera: CameraDevice, error: Int) {
+            override fun onError(camera: CameraDevice, error: Int) = lost(camera, errorText(error))
+
+            private fun lost(camera: CameraDevice, reason: String) {
                 camera.close()
-                if (!opened.completeExceptionally(IllegalStateException("Erro $error ao abrir a câmera."))) {
-                    onFailure?.invoke("A câmera parou de responder (erro $error).")
-                }
+                if (opened.completeExceptionally(IllegalStateException(reason))) return
+                // Só a câmera em uso conta: o aviso de uma que já foi trocada não interessa a ninguém.
+                if (device !== camera) return
+                dropSession()
+                device = null
+                onFailure?.invoke(reason)
             }
 
             override fun onClosed(camera: CameraDevice) {
                 done.complete(Unit)
             }
         }
-        characteristics = manager.getCameraCharacteristics(id)
         manager.openCamera(id, callback, handler)
         val camera = withTimeoutOrNull(OPEN_TIMEOUT_MS) { opened.await() }
         if (camera == null) {
@@ -186,42 +169,59 @@ class CameraController(private val manager: CameraManager) {
         closed = done
     }
 
-    /**
-     * @param stillOutputs saídas que entram na sessão mas não na repetição, como o JPEG das fotos ou o
-     * fluxo grande da gravação, que só passa a receber quadros com [retarget].
-     */
-    suspend fun startStream(surfaces: List<Surface>, request: StreamRequest, stillOutputs: List<Surface> = emptyList()) {
-        stream = request
-        extraOutputs = stillOutputs
-        openSession(surfaces)
-        focusRegion = null
-        locked = false
-        handler.post { applyRequest() }
+    private fun errorText(error: Int): String = when (error) {
+        CameraDevice.StateCallback.ERROR_CAMERA_IN_USE, CameraDevice.StateCallback.ERROR_MAX_CAMERAS_IN_USE -> "Outro app está usando a câmera."
+        CameraDevice.StateCallback.ERROR_CAMERA_DISABLED -> "A câmera está bloqueada pelo sistema."
+        else -> "A câmera parou de responder."
     }
 
-    /**
-     * Passa a mandar quadros para outras saídas já configuradas na sessão, sem reabri-la: a imagem não
-     * pisca. Usado para ligar o fluxo grande só durante a gravação.
-     */
-    suspend fun retarget(surfaces: List<Surface>) {
-        val done = CompletableDeferred<Unit>()
-        handler.post {
-            targets = surfaces
-            applyRequest()
-            done.complete(Unit)
+    /** Espera o fechamento de verdade: abrir a mesma câmera antes disso falha. */
+    suspend fun close() = withContext(dispatcher) { closeDevice() }
+
+    private suspend fun closeDevice() {
+        dropSession()
+        device?.let { runCatching { it.close() } }
+        device = null
+        closed?.let { withTimeoutOrNull(CLOSE_TIMEOUT_MS) { it.await() } }
+        closed = null
+    }
+
+    private fun dropSession() {
+        session?.let { active ->
+            runCatching { active.stopRepeating() }
+            runCatching { active.close() }
         }
-        done.await()
+        session = null
+        live = emptyList()
+        standby = emptyList()
+        focus = null
+        locked = false
+        stillFlash = StillFlash.OFF
     }
 
-    /** Troca as saídas mantendo o que foi pedido, inclusive foco e exposição travados. */
-    suspend fun changeOutputs(surfaces: List<Surface>) {
-        openSession(surfaces)
-        handler.post { applyRequest() }
+    fun release() {
+        thread.quitSafely()
     }
 
-    private suspend fun openSession(surfaces: List<Surface>) {
+    // ---------- sessão ----------
+
+    /** Monta a sessão com as saídas pedidas e começa a mandar imagem para as de [SessionSpec.live]. */
+    suspend fun configure(spec: SessionSpec) = withContext(dispatcher) {
         val camera = checkNotNull(device) { "Câmera fechada." }
-        stopStream()
+        dropSession()
+        stream = spec.request
+        highSpeed = spec.highSpeed
+        openSession(camera, spec.live + spec.standby, spec.request)
+        live = spec.live
+        standby = spec.standby
+        sensorStampCount = 0
+        applyRequest(strict = true)
+    }
+
+    /** Para de mandar imagem sem fechar a câmera: é o começo de uma troca de modo. */
+    suspend fun stop() = withContext(dispatcher) { dropSession() }
+
+    private suspend fun openSession(camera: CameraDevice, outputs: List<Surface>, params: StreamRequest) {
         val configured = CompletableDeferred<CameraCaptureSession>()
         val callback = object : CameraCaptureSession.StateCallback() {
             override fun onConfigured(s: CameraCaptureSession) {
@@ -229,197 +229,391 @@ class CameraController(private val manager: CameraManager) {
             }
 
             override fun onConfigureFailed(s: CameraCaptureSession) {
-                configured.completeExceptionally(IllegalStateException("O aparelho recusou essa configuração de vídeo."))
+                configured.completeExceptionally(IllegalStateException("O aparelho recusou esta combinação de formatos."))
             }
         }
-        val config = SessionConfiguration(SessionConfiguration.SESSION_REGULAR, (surfaces + extraOutputs).map { OutputConfiguration(it) }, executor, callback)
-        stream?.takeIf { it.sessionTags.isNotEmpty() }?.let { params ->
-            config.sessionParameters = camera.createCaptureRequest(CameraDevice.TEMPLATE_RECORD).apply {
-                set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, Range(params.fps, params.fps))
-                applySessionTags(params)
+        val type = if (highSpeed) SessionConfiguration.SESSION_HIGH_SPEED else params.recipe.sessionType
+        val config = SessionConfiguration(type, outputs.map { OutputConfiguration(it) }, executor, callback)
+        // A taxa e as chaves do fabricante vão junto com a abertura da sessão: é nesse momento que a câmera escolhe
+        // o modo do sensor. Pedir 60 quadros só depois, com ela já aberta a 30, não muda nada.
+        if (!highSpeed) {
+            config.sessionParameters = camera.createCaptureRequest(if (params.photo) CameraDevice.TEMPLATE_PREVIEW else CameraDevice.TEMPLATE_RECORD).apply {
+                set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, fpsRange(params))
+                applyStabilization(params.stabilization)
+                applyRecipe(params)
             }.build()
         }
         camera.createCaptureSession(config)
         val created = withTimeoutOrNull(SESSION_TIMEOUT_MS) { configured.await() }
         if (created == null) {
             configured.cancel()
-            error("A sessão da câmera não abriu a tempo.")
+            error("A câmera demorou demais para responder.")
         }
         session = created
-        targets = surfaces
-    }
-
-    /** Troca os controles manuais sem reabrir a sessão. */
-    fun setManual(manual: ManualControls?) {
-        handler.post {
-            stream = stream?.copy(manual = manual)
-            applyRequest()
-        }
-    }
-
-    /** A câmera aberta tem flash (as frontais e algumas lentes não têm). */
-    val hasFlash: Boolean get() = characteristics?.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
-
-    /** Liga ou desliga a luz contínua sem reabrir a sessão. */
-    fun setTorch(on: Boolean) {
-        handler.post {
-            stream = stream?.copy(torch = on)
-            applyRequest()
-        }
-    }
-
-    /** Clareia ou escurece a imagem automática, em passos da câmera (ver [exposureCompensation]). */
-    fun setExposureBias(steps: Int) {
-        handler.post {
-            stream = stream?.copy(exposureBias = steps)
-            applyRequest()
-        }
     }
 
     /**
-     * Tira uma foto na saída indicada, com os mesmos ajustes do visor.
-     * @param jpegOrientation graus para a foto abrir em pé.
+     * Liga ou desliga uma saída que já está na sessão, sem reabri-la: a imagem não pisca. É como a gravação e a
+     * pausa funcionam.
      */
-    suspend fun captureStill(target: Surface, jpegOrientation: Int): Boolean {
-        val camera = device ?: return false
-        val active = session ?: return false
-        val done = CompletableDeferred<Boolean>()
-        handler.post {
-            runCatching {
-                // Lido na thread da câmera: é o pedido em vigor, já com a luz do flash se ela foi ligada para a foto.
-                val params = checkNotNull(stream)
-                val request = build(camera, listOf(target), params, trigger = false, template = CameraDevice.TEMPLATE_STILL_CAPTURE).apply {
-                    set(CaptureRequest.JPEG_ORIENTATION, jpegOrientation)
-                    set(CaptureRequest.JPEG_QUALITY, if (params.natural) NATURAL_JPEG_QUALITY else JPEG_QUALITY)
-                }.build()
-                active.capture(
-                    request,
-                    object : CameraCaptureSession.CaptureCallback() {
-                        override fun onCaptureCompleted(s: CameraCaptureSession, r: CaptureRequest, result: TotalCaptureResult) {
-                            done.complete(true)
-                        }
-
-                        override fun onCaptureFailed(s: CameraCaptureSession, r: CaptureRequest, failure: android.hardware.camera2.CaptureFailure) {
-                            done.complete(false)
-                        }
-                    },
-                    handler,
-                )
-            }.onFailure { done.complete(false) }
-        }
-        return withTimeoutOrNull(STILL_TIMEOUT_MS) { done.await() } ?: false
+    suspend fun setLive(surfaces: List<Surface>) = withContext(dispatcher) {
+        live = surfaces
+        applyRequest(strict = true)
     }
 
-    /** Faixa da compensação de exposição em passos, e o tamanho de cada passo em EV. */
-    fun exposureCompensation(): Pair<IntRange, Float> {
-        val chars = characteristics ?: return 0..0 to 0f
-        val range = chars.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE) ?: return 0..0 to 0f
-        val step = chars.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_STEP)?.toFloat() ?: 0f
-        return range.lower..range.upper to step
-    }
-
-    /** Zoom contínuo: dentro da câmera lógica, o próprio aparelho troca de lente. */
-    fun setZoom(ratio: Float) {
+    /** Muda o que se pede sem reabrir a sessão: zoom, luz, controles manuais. */
+    fun update(change: (StreamRequest) -> StreamRequest) {
         handler.post {
-            stream = stream?.copy(zoomRatio = ratio)
+            val before = stream ?: return@post
+            val after = change(before)
+            if (after == before) return@post
+            stream = after
             applyRequest()
         }
     }
 
-    /** Foca e mede no ponto, em coordenadas do quadro do sensor (0 a 1). Volta ao contínuo depois de alguns segundos. */
-    fun focusAt(x: Float, y: Float) {
+    // ---------- foco ----------
+
+    /**
+     * Foca e mede a luz no ponto, em frações do quadro que a câmera entrega.
+     * @param lock depois de acertar o foco e a luz ali, trava os dois.
+     */
+    fun focusAt(x: Float, y: Float, lock: Boolean) {
         handler.post {
-            focusRegion = floatArrayOf(x.coerceIn(0f, 1f), y.coerceIn(0f, 1f))
-            handler.removeCallbacks(resetFocus)
+            // Destrava antes: com a exposição travada, a câmera não mediria o ponto novo.
+            locked = false
+            val next = Focus(x.coerceIn(0f, 1f), y.coerceIn(0f, 1f), lock, ++focusGeneration)
+            focus = next
             applyRequest()
-            triggerFocus()
-            if (!locked) handler.postDelayed(resetFocus, FOCUS_HOLD_MS)
+            triggerFocus(CameraMetadata.CONTROL_AF_TRIGGER_START)
+            handler.postDelayed({ if (focus === next && !next.settled) settle(next, focused = false) }, FOCUS_TIMEOUT_MS)
         }
     }
 
-    /** Trava foco e exposição (AE/AF Lock), ou solta. */
-    fun setLock(lock: Boolean) {
+    /** Solta o foco e a exposição: volta a acompanhar a cena. */
+    fun releaseFocus() {
         handler.post {
-            locked = lock
-            handler.removeCallbacks(resetFocus)
-            if (!lock) focusRegion = null
+            if (focus == null && !locked) return@post
+            focus = null
+            locked = false
+            triggerFocus(CameraMetadata.CONTROL_AF_TRIGGER_CANCEL)
             applyRequest()
         }
     }
 
-    private fun applyRequest() {
+    private fun watchFocus(result: TotalCaptureResult) {
+        val current = focus ?: return
+        if (current.settled || result.request.tag != current.generation) return
+        current.frames++
+        // Os primeiros quadros ainda trazem o estado de antes do toque.
+        if (current.frames < FOCUS_MIN_FRAMES) return
+        val af = result.get(CaptureResult.CONTROL_AF_STATE)
+        val fixedFocus = (characteristics?.get(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE) ?: 0f) <= 0f
+        val afDone = fixedFocus || af == CameraMetadata.CONTROL_AF_STATE_FOCUSED_LOCKED || af == CameraMetadata.CONTROL_AF_STATE_NOT_FOCUSED_LOCKED
+        val ae = result.get(CaptureResult.CONTROL_AE_STATE)
+        val aeDone = ae == null || ae == CameraMetadata.CONTROL_AE_STATE_CONVERGED || ae == CameraMetadata.CONTROL_AE_STATE_FLASH_REQUIRED || stream?.manual?.manualExposure == true
+        if (afDone && aeDone) settle(current, focused = fixedFocus || af == CameraMetadata.CONTROL_AF_STATE_FOCUSED_LOCKED)
+    }
+
+    private fun settle(current: Focus, focused: Boolean) {
+        current.settled = true
+        if (current.lock) {
+            locked = true
+            applyRequest()
+        }
+        onFocus?.invoke(FocusEvent(focused, current.lock))
+    }
+
+    private fun triggerFocus(trigger: Int) {
+        val camera = device ?: return
+        val active = session ?: return
+        val params = stream ?: return
+        if (highSpeed) return
+        runCatching {
+            val request = build(camera, live, params).apply { set(CaptureRequest.CONTROL_AF_TRIGGER, trigger) }.build()
+            active.capture(request, resultCallback, handler)
+        }
+    }
+
+    // ---------- foto ----------
+
+    /**
+     * Tira uma foto nas saídas indicadas, com os mesmos ajustes do visor. Mais de uma pode estar a caminho.
+     * @param jpegOrientation graus para a foto abrir em pé.
+     * @param onExposure o instante em que a luz da foto começa a entrar: é a hora do som e da piscada.
+     * @return as medidas da foto, ou nulo se a câmera falhou.
+     */
+    suspend fun captureStill(targets: List<Surface>, jpegOrientation: Int, onExposure: () -> Unit = {}): TotalCaptureResult? = withContext(dispatcher) {
+        val camera = device ?: return@withContext null
+        val active = session ?: return@withContext null
+        val params = stream ?: return@withContext null
+        val done = CompletableDeferred<TotalCaptureResult?>()
+        runCatching {
+            val request = build(camera, targets, params, CameraDevice.TEMPLATE_STILL_CAPTURE).apply {
+                set(CaptureRequest.JPEG_ORIENTATION, jpegOrientation)
+                set(CaptureRequest.JPEG_QUALITY, if (params.natural) NATURAL_JPEG_QUALITY else JPEG_QUALITY)
+            }.build()
+            active.capture(
+                request,
+                object : CameraCaptureSession.CaptureCallback() {
+                    override fun onCaptureStarted(s: CameraCaptureSession, r: CaptureRequest, timestamp: Long, frameNumber: Long) = onExposure()
+
+                    override fun onCaptureCompleted(s: CameraCaptureSession, r: CaptureRequest, result: TotalCaptureResult) {
+                        done.complete(result)
+                    }
+
+                    override fun onCaptureFailed(s: CameraCaptureSession, r: CaptureRequest, failure: CaptureFailure) {
+                        done.complete(null)
+                    }
+
+                    override fun onCaptureSequenceAborted(s: CameraCaptureSession, sequenceId: Int) {
+                        done.complete(null)
+                    }
+                },
+                handler,
+            )
+        }.onFailure { return@withContext null }
+        val slack = (params.manual?.exposureNs ?: 0L) / 1_000_000 * 2
+        withTimeoutOrNull(STILL_TIMEOUT_MS + slack) { done.await() }
+    }
+
+    /**
+     * Prepara o flash: a câmera dá um clarão fraco, mede a cena com ele e decide a exposição. Sem esse preparo, a
+     * foto com flash sai estourada ou escura.
+     */
+    suspend fun prepareFlash(mode: StillFlash) = withContext(dispatcher) {
+        if (mode == StillFlash.OFF || !hasFlash || stream?.manual?.manualExposure == true) return@withContext
+        val camera = device ?: return@withContext
+        val active = session ?: return@withContext
+        val params = stream ?: return@withContext
+        stillFlash = mode
+        applyRequest()
+        val ready = CompletableDeferred<Unit>()
+        var seenPrecapture = false
+        val since = SystemClock.elapsedRealtime()
+        aeWatcher = { state ->
+            val waited = SystemClock.elapsedRealtime() - since
+            when (state) {
+                CameraMetadata.CONTROL_AE_STATE_PRECAPTURE -> seenPrecapture = true
+                CameraMetadata.CONTROL_AE_STATE_CONVERGED, CameraMetadata.CONTROL_AE_STATE_FLASH_REQUIRED ->
+                    if (seenPrecapture || waited > PRECAPTURE_QUIET_MS) ready.complete(Unit)
+                else -> Unit
+            }
+        }
+        runCatching {
+            val request = build(camera, live, params).apply { set(CaptureRequest.CONTROL_AE_PRECAPTURE_TRIGGER, CameraMetadata.CONTROL_AE_PRECAPTURE_TRIGGER_START) }.build()
+            active.capture(request, resultCallback, handler)
+        }
+        withTimeoutOrNull(PRECAPTURE_TIMEOUT_MS) { ready.await() }
+        aeWatcher = null
+    }
+
+    /** Volta ao visor sem flash. */
+    suspend fun finishFlash() = withContext(dispatcher) {
+        if (stillFlash == StillFlash.OFF) return@withContext
+        stillFlash = StillFlash.OFF
+        val camera = device ?: return@withContext
+        val active = session ?: return@withContext
+        val params = stream ?: return@withContext
+        runCatching {
+            val request = build(camera, live, params).apply { set(CaptureRequest.CONTROL_AE_PRECAPTURE_TRIGGER, CameraMetadata.CONTROL_AE_PRECAPTURE_TRIGGER_CANCEL) }.build()
+            active.capture(request, resultCallback, handler)
+        }
+        applyRequest()
+    }
+
+    private var aeWatcher: ((Int?) -> Unit)? = null
+
+    // ---------- resultados ----------
+
+    private val resultCallback = object : CameraCaptureSession.CaptureCallback() {
+        override fun onCaptureStarted(s: CameraCaptureSession, r: CaptureRequest, timestamp: Long, frameNumber: Long) {
+            val count = sensorStampCount
+            sensorStamps[(count % SENSOR_STAMPS).toInt()] = timestamp
+            sensorStampCount = count + 1
+        }
+
+        override fun onCaptureCompleted(s: CameraCaptureSession, r: CaptureRequest, result: TotalCaptureResult) {
+            lastCapture = CaptureInfo(
+                iso = result.get(CaptureResult.SENSOR_SENSITIVITY),
+                exposureNs = result.get(CaptureResult.SENSOR_EXPOSURE_TIME),
+                focalLengthMm = result.get(CaptureResult.LENS_FOCAL_LENGTH),
+                activeLens = runCatching { result.get(CaptureResult.LOGICAL_MULTI_CAMERA_ACTIVE_PHYSICAL_ID) }.getOrNull(),
+                focusDiopters = result.get(CaptureResult.LENS_FOCUS_DISTANCE),
+                afState = result.get(CaptureResult.CONTROL_AF_STATE),
+                edgeMode = result.get(CaptureResult.EDGE_MODE),
+                noiseMode = result.get(CaptureResult.NOISE_REDUCTION_MODE),
+                aeState = result.get(CaptureResult.CONTROL_AE_STATE),
+                awbMode = result.get(CaptureResult.CONTROL_AWB_MODE),
+                apertureF = result.get(CaptureResult.LENS_APERTURE),
+                faces = if (stream?.faces == true) faces(result) else emptyList(),
+            )
+            watchFocus(result)
+            aeWatcher?.invoke(result.get(CaptureResult.CONTROL_AE_STATE))
+        }
+    }
+
+    private fun faces(result: TotalCaptureResult): List<FaceBox> {
+        val active = characteristics?.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE) ?: return emptyList()
+        val params = stream ?: return emptyList()
+        val (fw, fh) = SensorGeometry.visible(active.width().toFloat() / active.height(), params.streamAspect)
+        return result.get(CaptureResult.STATISTICS_FACES).orEmpty().map { face ->
+            fun fraction(value: Int, size: Int, visible: Float) = ((value.toFloat() / size - 0.5f) / visible + 0.5f).coerceIn(0f, 1f)
+            FaceBox(
+                fraction(face.bounds.left, active.width(), fw), fraction(face.bounds.top, active.height(), fh),
+                fraction(face.bounds.right, active.width(), fw), fraction(face.bounds.bottom, active.height(), fh),
+                face.score,
+            )
+        }.filter { it.area > 0f }
+    }
+
+    // ---------- pedidos ----------
+
+    /** @param strict quem chamou está esperando e trata a falha; sem isso, ela só é avisada se a câmera ainda é a mesma. */
+    private fun applyRequest(strict: Boolean = false) {
         val camera = device ?: return
         val active = session ?: return
         val params = stream ?: return
         try {
-            active.setRepeatingRequest(build(camera, targets, params, trigger = false).build(), resultCallback, handler)
+            val request = build(camera, live, params).build()
+            if (active is CameraConstrainedHighSpeedCaptureSession) {
+                active.setRepeatingBurst(active.createHighSpeedRequestList(request), resultCallback, handler)
+            } else {
+                active.setRepeatingRequest(request, resultCallback, handler)
+            }
         } catch (t: Throwable) {
-            onFailure?.invoke("Não foi possível atualizar a câmera: ${t.message}")
+            if (strict) throw t
+            // A sessão pode ter acabado de fechar numa troca: isso não é falha.
+            if (session === active && device === camera && t !is IllegalStateException) onFailure?.invoke("A câmera não aceitou o ajuste.")
         }
-    }
-
-    private fun triggerFocus() {
-        val camera = device ?: return
-        val active = session ?: return
-        val params = stream ?: return
-        runCatching { active.capture(build(camera, targets, params, trigger = true).build(), resultCallback, handler) }
     }
 
     private fun build(
         camera: CameraDevice,
         surfaces: List<Surface>,
         params: StreamRequest,
-        trigger: Boolean,
         template: Int = if (params.photo) CameraDevice.TEMPLATE_PREVIEW else CameraDevice.TEMPLATE_RECORD,
     ): CaptureRequest.Builder {
         val chars = checkNotNull(characteristics)
         return camera.createCaptureRequest(template).apply {
             surfaces.forEach { addTarget(it) }
+            focus?.let { setTag(it.generation) }
             set(CaptureRequest.CONTROL_MODE, CameraMetadata.CONTROL_MODE_AUTO)
-            set(CaptureRequest.CONTROL_AE_MODE, CameraMetadata.CONTROL_AE_MODE_ON)
-            set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, Range(params.fps, params.fps))
+            set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, fpsRange(params))
             set(CaptureRequest.CONTROL_AE_ANTIBANDING_MODE, CameraMetadata.CONTROL_AE_ANTIBANDING_MODE_AUTO)
             set(CaptureRequest.CONTROL_AWB_MODE, CameraMetadata.CONTROL_AWB_MODE_AUTO)
-            applyStabilization(chars, params.stabilization)
+            applyStabilization(params.stabilization)
             applyZoom(chars, params.zoomRatio)
-            applyVendorFps(params)
-            applySessionTags(params)
-            if (chars.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true) {
-                set(CaptureRequest.FLASH_MODE, if (params.torch) CameraMetadata.FLASH_MODE_TORCH else CameraMetadata.FLASH_MODE_OFF)
-            }
-            if (params.exposureBias != 0) {
-                val range = chars.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE)
-                set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, range?.clamp(params.exposureBias) ?: params.exposureBias)
-            }
-            val region = focusRegion
-            if (region != null) {
-                applyRegions(chars, region[0], region[1])
-                set(CaptureRequest.CONTROL_AF_MODE, CameraMetadata.CONTROL_AF_MODE_AUTO)
-                if (trigger) set(CaptureRequest.CONTROL_AF_TRIGGER, CameraMetadata.CONTROL_AF_TRIGGER_START)
-            } else if (!locked) {
-                val macroAf = params.macro && chars.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES)?.contains(CameraMetadata.CONTROL_AF_MODE_MACRO) == true
-                set(
-                    CaptureRequest.CONTROL_AF_MODE,
-                    when {
-                        macroAf -> CameraMetadata.CONTROL_AF_MODE_MACRO
-                        params.photo -> CameraMetadata.CONTROL_AF_MODE_CONTINUOUS_PICTURE
-                        else -> CameraMetadata.CONTROL_AF_MODE_CONTINUOUS_VIDEO
-                    },
-                )
-            }
+            applyRecipe(params)
+            applyLight(params)
+            applyFocusMode(chars, params)
             if (locked) {
                 set(CaptureRequest.CONTROL_AE_LOCK, true)
                 set(CaptureRequest.CONTROL_AWB_LOCK, true)
-                if (region == null) set(CaptureRequest.CONTROL_AF_MODE, CameraMetadata.CONTROL_AF_MODE_AUTO)
             }
-            params.manual?.let { applyManual(chars, it, params.fps, params.photo) }
+            val bias = params.manual?.evSteps?.takeIf { it != 0 } ?: params.exposureBias
+            if (bias != 0) set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, chars.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE)?.clamp(bias) ?: bias)
+            if (params.recipe.manualTiming && params.manual?.manualExposure != true) applyExposure(chars, ManualControls(), params)
+            params.manual?.let { applyManual(chars, it, params) }
             if (params.natural) applyNatural(chars)
+            if (params.faces) {
+                val modes = chars.get(CameraCharacteristics.STATISTICS_INFO_AVAILABLE_FACE_DETECT_MODES)
+                if (modes?.contains(CameraMetadata.STATISTICS_FACE_DETECT_MODE_SIMPLE) == true) {
+                    set(CaptureRequest.STATISTICS_FACE_DETECT_MODE, CameraMetadata.STATISTICS_FACE_DETECT_MODE_SIMPLE)
+                }
+            }
         }
     }
 
     /**
-     * O mínimo de processamento que a Camera2 deixa pedir: sem realce de bordas e redução de ruído
-     * mínima (ou desligada). Aparelhos que não respeitam simplesmente ignoram; o autodiagnóstico mede.
+     * No vídeo a taxa é fixa. Na foto é uma faixa: com taxa fixa, a câmera não deixa a luz entrar por mais de 1/30 s
+     * e tudo sai escuro e com ruído à noite.
+     */
+    private fun fpsRange(params: StreamRequest): Range<Int> {
+        if (highSpeed) {
+            // Só o visor: a câmera manda 30 por segundo. Com o codificador junto, a taxa cheia.
+            return if (live.size > 1 || params.fullRate) Range(params.fps, params.fps) else Range(HIGH_SPEED_PREVIEW_FPS, params.fps)
+        }
+        if (!params.photo) return Range(params.fps, params.fps)
+        val ranges = characteristics?.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES).orEmpty()
+        return ranges.filter { it.upper == params.fps }.minByOrNull { it.lower } ?: Range(params.fps, params.fps)
+    }
+
+    private fun CaptureRequest.Builder.applyLight(params: StreamRequest) {
+        val flash = stillFlash
+        set(
+            CaptureRequest.CONTROL_AE_MODE,
+            when (flash) {
+                StillFlash.AUTO -> CameraMetadata.CONTROL_AE_MODE_ON_AUTO_FLASH
+                StillFlash.ON -> CameraMetadata.CONTROL_AE_MODE_ON_ALWAYS_FLASH
+                StillFlash.OFF -> CameraMetadata.CONTROL_AE_MODE_ON
+            },
+        )
+        if (hasFlash && flash == StillFlash.OFF) {
+            set(CaptureRequest.FLASH_MODE, if (params.torch) CameraMetadata.FLASH_MODE_TORCH else CameraMetadata.FLASH_MODE_OFF)
+        }
+    }
+
+    private fun CaptureRequest.Builder.applyFocusMode(chars: CameraCharacteristics, params: StreamRequest) {
+        val modes = chars.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES)
+        fun prefer(vararg wanted: Int): Int? = wanted.firstOrNull { modes?.contains(it) == true }
+        val point = focus
+        val mode = when {
+            point != null -> prefer(CameraMetadata.CONTROL_AF_MODE_AUTO, CameraMetadata.CONTROL_AF_MODE_CONTINUOUS_VIDEO)
+            params.macro -> prefer(CameraMetadata.CONTROL_AF_MODE_MACRO, CameraMetadata.CONTROL_AF_MODE_CONTINUOUS_PICTURE, CameraMetadata.CONTROL_AF_MODE_AUTO)
+            params.photo -> prefer(CameraMetadata.CONTROL_AF_MODE_CONTINUOUS_PICTURE, CameraMetadata.CONTROL_AF_MODE_AUTO)
+            else -> prefer(CameraMetadata.CONTROL_AF_MODE_CONTINUOUS_VIDEO, CameraMetadata.CONTROL_AF_MODE_CONTINUOUS_PICTURE, CameraMetadata.CONTROL_AF_MODE_AUTO)
+        }
+        if (mode != null) set(CaptureRequest.CONTROL_AF_MODE, mode)
+        if (point != null) applyRegions(chars, point.x, point.y, params.streamAspect)
+    }
+
+    private fun CaptureRequest.Builder.applyRegions(chars: CameraCharacteristics, x: Float, y: Float, streamAspect: Float) {
+        val active = chars.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE) ?: return
+        // O ponto vem em frações da imagem; o sensor é mais alto que uma imagem 16:9, e a conta precisa saber disso.
+        val (fw, fh) = SensorGeometry.visible(active.width().toFloat() / active.height(), streamAspect)
+        val size = minOf(active.width(), active.height()) / FOCUS_REGION_DIVISOR
+        val centerX = (active.width() * (0.5f + (x - 0.5f) * fw)).toInt()
+        val centerY = (active.height() * (0.5f + (y - 0.5f) * fh)).toInt()
+        val left = (centerX - size / 2).coerceIn(0, active.width() - size)
+        val top = (centerY - size / 2).coerceIn(0, active.height() - size)
+        val region = arrayOf(MeteringRectangle(left, top, size, size, MeteringRectangle.METERING_WEIGHT_MAX - 1))
+        if ((chars.get(CameraCharacteristics.CONTROL_MAX_REGIONS_AF) ?: 0) > 0) set(CaptureRequest.CONTROL_AF_REGIONS, region)
+        if ((chars.get(CameraCharacteristics.CONTROL_MAX_REGIONS_AE) ?: 0) > 0) set(CaptureRequest.CONTROL_AE_REGIONS, region)
+    }
+
+    /** O modo Pro por cima do automático: só o que foi escolhido sai do automático. */
+    private fun CaptureRequest.Builder.applyManual(chars: CameraCharacteristics, manual: ManualControls, params: StreamRequest) {
+        if (manual.manualExposure) applyExposure(chars, manual, params)
+        manual.kelvin?.let { kelvin ->
+            WhiteBalance.nearest(kelvin, chars.get(CameraCharacteristics.CONTROL_AWB_AVAILABLE_MODES))?.let { set(CaptureRequest.CONTROL_AWB_MODE, it.first) }
+        }
+        manual.focusDiopters?.let { distance ->
+            val near = chars.get(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE) ?: 0f
+            if (near > 0f) {
+                set(CaptureRequest.CONTROL_AF_MODE, CameraMetadata.CONTROL_AF_MODE_OFF)
+                set(CaptureRequest.LENS_FOCUS_DISTANCE, distance.coerceIn(0f, near))
+            }
+        }
+    }
+
+    private fun CaptureRequest.Builder.applyExposure(chars: CameraCharacteristics, manual: ManualControls, params: StreamRequest) {
+        val isoRange = chars.get(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE)
+        val exposureRange = chars.get(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE)
+        val iso = manual.iso ?: params.meteredIso ?: lastCapture.iso ?: DEFAULT_ISO
+        val wanted = (manual.exposureNs ?: params.meteredExposureNs ?: lastCapture.exposureNs ?: DEFAULT_EXPOSURE_NS).let { exposureRange?.clamp(it) ?: it }
+        val nominal = 1_000_000_000L / params.fps.coerceAtLeast(1)
+        // No vídeo o obturador não passa da duração do quadro, senão a taxa cai. Na foto pode: o visor fica mais lento.
+        val frame = if (params.photo) maxOf(nominal, wanted) else nominal
+        set(CaptureRequest.CONTROL_AE_MODE, CameraMetadata.CONTROL_AE_MODE_OFF)
+        set(CaptureRequest.SENSOR_SENSITIVITY, isoRange?.clamp(iso) ?: iso)
+        set(CaptureRequest.SENSOR_EXPOSURE_TIME, wanted.coerceAtMost(frame))
+        set(CaptureRequest.SENSOR_FRAME_DURATION, frame)
+    }
+
+    /**
+     * O mínimo de processamento que a Camera2 deixa pedir: sem realce de bordas e redução de ruído mínima. Aparelhos
+     * que não respeitam simplesmente ignoram; o autodiagnóstico mede.
      */
     private fun CaptureRequest.Builder.applyNatural(chars: CameraCharacteristics) {
         val edges = chars.get(CameraCharacteristics.EDGE_AVAILABLE_EDGE_MODES)
@@ -431,68 +625,21 @@ class CameraController(private val manager: CameraManager) {
         }
     }
 
-    /** O modo Pro por cima do automático: só o que foi escolhido sai do automático. */
-    private fun CaptureRequest.Builder.applyManual(chars: CameraCharacteristics, manual: ManualControls, fps: Int, photo: Boolean) {
-        if (manual.manualExposure) {
-            val exposureRange = chars.get(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE)
-            val wanted = manual.exposureNs ?: lastCapture.exposureNs ?: DEFAULT_EXPOSURE_NS
-            // Na foto o obturador pode passar da duração do quadro (fotos noturnas no tripé): o visor fica mais lento.
-            val frameNs = if (photo) maxOf(1_000_000_000L / fps.coerceAtLeast(1), exposureRange?.clamp(wanted) ?: wanted) else 1_000_000_000L / fps.coerceAtLeast(1)
-            val isoRange = chars.get(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE)
-            val iso = manual.iso ?: lastCapture.iso ?: DEFAULT_ISO
-            val exposure = manual.exposureNs ?: lastCapture.exposureNs ?: DEFAULT_EXPOSURE_NS
-            set(CaptureRequest.CONTROL_AE_MODE, CameraMetadata.CONTROL_AE_MODE_OFF)
-            set(CaptureRequest.SENSOR_SENSITIVITY, isoRange?.clamp(iso) ?: iso)
-            // O obturador não pode passar da duração do quadro, senão a taxa cai.
-            set(CaptureRequest.SENSOR_EXPOSURE_TIME, (exposureRange?.clamp(exposure) ?: exposure).coerceAtMost(frameNs))
-            set(CaptureRequest.SENSOR_FRAME_DURATION, frameNs)
-        } else if (manual.evSteps != 0) {
-            val range = chars.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE)
-            set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, range?.clamp(manual.evSteps) ?: manual.evSteps)
-        }
-        manual.awbMode?.let { mode ->
-            if (chars.get(CameraCharacteristics.CONTROL_AWB_AVAILABLE_MODES)?.contains(mode) == true) set(CaptureRequest.CONTROL_AWB_MODE, mode)
-        }
-        manual.focusDiopters?.let { distance ->
-            val min = chars.get(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE) ?: 0f
-            if (min > 0f) {
-                set(CaptureRequest.CONTROL_AF_MODE, CameraMetadata.CONTROL_AF_MODE_OFF)
-                set(CaptureRequest.LENS_FOCUS_DISTANCE, distance.coerceIn(0f, min))
-            }
-        }
+    private fun CaptureRequest.Builder.applyRecipe(params: StreamRequest) {
+        params.recipe.tags.forEach { (name, value) -> VendorTags.set(this, name, value) }
     }
 
-    private fun CaptureRequest.Builder.applyVendorFps(params: StreamRequest) {
-        params.vendorFpsTag?.let { setVendorInt(it, params.fps) }
-    }
-
-    private fun CaptureRequest.Builder.applySessionTags(params: StreamRequest) {
-        params.sessionTags.forEach { (tag, value) -> setVendorInt(tag, value) }
-    }
-
-    /** As chaves do fabricante não vêm na lista pública: são criadas pelo nome. Se o aparelho não a conhecer, o pedido segue sem ela. */
-    private fun CaptureRequest.Builder.setVendorInt(tag: String, value: Int) {
-        runCatching {
-            val constructor = CaptureRequest.Key::class.java.getConstructor(String::class.java, Class::class.java)
-            @Suppress("UNCHECKED_CAST")
-            set(constructor.newInstance(tag, Int::class.javaObjectType) as CaptureRequest.Key<Int>, value)
+    private fun CaptureRequest.Builder.applyStabilization(enabled: Boolean) {
+        val chars = characteristics ?: return
+        val video = chars.get(CameraCharacteristics.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES)
+        val on = CameraMetadata.CONTROL_VIDEO_STABILIZATION_MODE_ON
+        if (video?.contains(on) == true) {
+            set(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE, if (enabled) on else CameraMetadata.CONTROL_VIDEO_STABILIZATION_MODE_OFF)
         }
-    }
-
-    private fun CaptureRequest.Builder.applyStabilization(chars: CameraCharacteristics, enabled: Boolean) {
-        val videoModes = chars.get(CameraCharacteristics.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES)
-        if (videoModes?.contains(CameraMetadata.CONTROL_VIDEO_STABILIZATION_MODE_ON) == true) {
-            set(
-                CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE,
-                if (enabled) CameraMetadata.CONTROL_VIDEO_STABILIZATION_MODE_ON else CameraMetadata.CONTROL_VIDEO_STABILIZATION_MODE_OFF,
-            )
-        }
-        val ois = chars.get(CameraCharacteristics.LENS_INFO_AVAILABLE_OPTICAL_STABILIZATION)
-        if (ois?.contains(CameraMetadata.LENS_OPTICAL_STABILIZATION_MODE_ON) == true && ois.contains(CameraMetadata.LENS_OPTICAL_STABILIZATION_MODE_OFF)) {
-            set(
-                CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE,
-                if (enabled) CameraMetadata.LENS_OPTICAL_STABILIZATION_MODE_ON else CameraMetadata.LENS_OPTICAL_STABILIZATION_MODE_OFF,
-            )
+        // A estabilização ótica não corta a imagem nem atrasa: fica sempre ligada.
+        val optical = chars.get(CameraCharacteristics.LENS_INFO_AVAILABLE_OPTICAL_STABILIZATION)
+        if (optical?.contains(CameraMetadata.LENS_OPTICAL_STABILIZATION_MODE_ON) == true) {
+            set(CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE, CameraMetadata.LENS_OPTICAL_STABILIZATION_MODE_ON)
         }
     }
 
@@ -505,8 +652,7 @@ class CameraController(private val manager: CameraManager) {
             }
         }
         val active = chars.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE) ?: return
-        val maxZoom = chars.get(CameraCharacteristics.SCALER_AVAILABLE_MAX_DIGITAL_ZOOM) ?: 1f
-        val zoom = ratio.coerceIn(1f, maxZoom)
+        val zoom = ratio.coerceIn(1f, chars.get(CameraCharacteristics.SCALER_AVAILABLE_MAX_DIGITAL_ZOOM) ?: 1f)
         val width = (active.width() / zoom).toInt()
         val height = (active.height() / zoom).toInt()
         val left = active.left + (active.width() - width) / 2
@@ -514,52 +660,52 @@ class CameraController(private val manager: CameraManager) {
         set(CaptureRequest.SCALER_CROP_REGION, Rect(left, top, left + width, top + height))
     }
 
-    private fun CaptureRequest.Builder.applyRegions(chars: CameraCharacteristics, x: Float, y: Float) {
-        val active = chars.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE) ?: return
-        val size = minOf(active.width(), active.height()) / FOCUS_REGION_DIVISOR
-        val centerX = (active.width() * x).toInt()
-        val centerY = (active.height() * y).toInt()
-        val left = (centerX - size / 2).coerceIn(0, active.width() - size)
-        val top = (centerY - size / 2).coerceIn(0, active.height() - size)
-        val region = arrayOf(MeteringRectangle(left, top, size, size, MeteringRectangle.METERING_WEIGHT_MAX - 1))
-        if ((chars.get(CameraCharacteristics.CONTROL_MAX_REGIONS_AF) ?: 0) > 0) set(CaptureRequest.CONTROL_AF_REGIONS, region)
-        if ((chars.get(CameraCharacteristics.CONTROL_MAX_REGIONS_AE) ?: 0) > 0) set(CaptureRequest.CONTROL_AE_REGIONS, region)
-    }
+    // ---------- investigação ----------
 
-    /** A última foto pode chegar depois do fim da sessão: quem chama cuida de esperar. */
-    private fun stopStream() {
-        handler.removeCallbacks(resetFocus)
-        session?.let { active ->
-            runCatching { active.stopRepeating() }
-            runCatching { active.close() }
+    /** Quais chaves de fabricante a câmera aberta aceita. Nada é enviado a ela: só se monta um pedido. */
+    suspend fun knownVendorKeys(names: List<String>): List<String> = withContext(dispatcher) {
+        val camera = device ?: return@withContext emptyList()
+        val builder = camera.createCaptureRequest(CameraDevice.TEMPLATE_RECORD)
+        names.filter { name ->
+            VendorTags.set(builder, name, VendorValue.Number(0)) || VendorTags.set(builder, name, VendorValue.Small(0)) || VendorTags.set(builder, name, VendorValue.Numbers(listOf(0, 0)))
         }
-        session = null
-        targets = emptyList()
     }
 
-    /** Espera o fechamento de verdade: abrir a mesma câmera antes disso falha. */
-    suspend fun close() {
-        stopStream()
-        device?.let { runCatching { it.close() } }
-        device = null
-        closed?.let { withTimeoutOrNull(CLOSE_TIMEOUT_MS) { it.await() } }
-        closed = null
-    }
-
-    fun release() {
-        thread.quitSafely()
+    /** O que a câmera declara nas chaves próprias da Huawei. */
+    fun vendorCapabilities(id: String): Map<String, List<Int>> {
+        val chars = manager.getCameraCharacteristics(id)
+        return HuaweiKeys.capabilityInts.mapNotNull { name -> VendorTags.readInts(chars, name)?.let { name to it } }.toMap() +
+            HuaweiKeys.capabilityBytes.mapNotNull { name -> VendorTags.readBytes(chars, name)?.let { name to it } }
     }
 
     private companion object {
+        const val SENSOR_STAMPS = 256
+        const val FPS_WINDOW = 60
+        const val OPEN_ATTEMPTS = 4
+        const val OPEN_RETRY_MS = 250L
         const val OPEN_TIMEOUT_MS = 4_000L
         const val SESSION_TIMEOUT_MS = 5_000L
         const val CLOSE_TIMEOUT_MS = 3_000L
-        const val FOCUS_HOLD_MS = 5_000L
+        const val FOCUS_TIMEOUT_MS = 1_600L
+        const val FOCUS_MIN_FRAMES = 5
         const val FOCUS_REGION_DIVISOR = 6
-        const val JPEG_QUALITY: Byte = 95
+        const val HIGH_SPEED_PREVIEW_FPS = 30
+        const val JPEG_QUALITY: Byte = 97
         const val NATURAL_JPEG_QUALITY: Byte = 100
         const val STILL_TIMEOUT_MS = 6_000L
+        const val PRECAPTURE_TIMEOUT_MS = 1_800L
+        const val PRECAPTURE_QUIET_MS = 500L
         const val DEFAULT_ISO = 100
         const val DEFAULT_EXPOSURE_NS = 10_000_000L
+    }
+}
+
+/** Que parte do sensor uma imagem de outra proporção mostra. */
+object SensorGeometry {
+    /** @return a fração da largura e da altura do sensor que aparece, sempre pelo centro. */
+    fun visible(sensorAspect: Float, streamAspect: Float): Pair<Float, Float> = when {
+        abs(sensorAspect - streamAspect) < 0.01f -> 1f to 1f
+        streamAspect > sensorAspect -> 1f to sensorAspect / streamAspect
+        else -> streamAspect / sensorAspect to 1f
     }
 }

@@ -47,6 +47,11 @@ class PrivateStore(private val context: Context) {
     /** O temporário oculto de um destino: invisível na galeria e na lista até ser conferido. */
     fun pendingOf(target: File): File = File(target.parentFile, ".${target.name}.pending")
 
+    /** Os vídeos que ficaram pela metade, cada um com o nome que teria. */
+    fun pendingVideos(): List<Pair<File, File>> = roots.filter { it.isDirectory }.flatMap { base ->
+        base.walkTopDown().filter { it.isFile && it.name.startsWith(".") && it.name.endsWith(".mp4.pending") }.toList()
+    }.map { it to File(it.parentFile, it.name.removePrefix(".").removeSuffix(".pending")) }
+
     /** Foto nova direto no privado. */
     fun savePhoto(album: String, name: String, jpeg: ByteArray): File {
         val target = destination(album, name, video = false)

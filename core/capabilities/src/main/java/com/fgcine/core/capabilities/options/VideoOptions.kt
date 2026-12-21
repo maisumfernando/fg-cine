@@ -71,6 +71,33 @@ data class VideoSettings(
     val voiceCommands: Boolean = false,
     /** Flash das fotos: "OFF", "AUTO", "ON" ou "TORCH" (luz contínua). A luz do vídeo não é guardada. */
     val photoFlash: String = "OFF",
+    /** Câmera lenta: quantos quadros por segundo a câmera grava (o vídeo toca a 30). */
+    val slowFps: Int = 120,
+    /** Time-lapse: quantas vezes mais rápido o tempo passa. */
+    val lapseSpeed: Int = 10,
+    /** Foto com todos os pontos do sensor (dezenas de megapixels) em vez da mistura de 4 em 1. */
+    val photoHighRes: Boolean = false,
+    /** A selfie sai espelhada, como aparece no visor. */
+    val mirrorSelfie: Boolean = true,
+    /** Fotografa sozinho quando alguém sorri. */
+    val smileShutter: Boolean = false,
+    /** O nível do horizonte no visor. */
+    val level: Boolean = false,
+    /** Taxa real, temperatura, bateria e espaço sobre o visor. */
+    val technicalData: Boolean = false,
+    val shutterSound: Boolean = true,
+    /** Quanto o fundo do retrato desfoca, de 0 a 1. */
+    val portraitBlur: Float = 0.6f,
+    /** A cena da luz longa (ver LightScene). */
+    val lightScene: String = "CARROS",
+    /** O carimbo das fotos: vazio (nenhum), "DATA" ou "TEXTO". */
+    val stamp: String = "",
+    val stampText: String = "",
+    /** Ganho do microfone, em decibéis. */
+    val micGainDb: Int = 0,
+    val windCut: Boolean = false,
+    /** Mostra o nível do som antes de gravar, com o microfone já ligado. */
+    val soundMeter: Boolean = true,
 )
 
 /** Uma proporção, sempre na forma deitada: largura sobre altura. */
@@ -112,13 +139,6 @@ object Aspects {
 
 data class ResolutionOption(val width: Int, val height: Int, val label: String)
 
-/** @param warning o que se sabe de ruim sobre essa taxa neste aparelho. */
-/**
- * @param blocked a taxa existe neste aparelho, mas outra escolha a impede agora (o texto diz qual). Ela
- * continua na lista: escolher desfaz o impedimento.
- */
-data class FrameRateOption(val fps: Int, val warning: String? = null, val blocked: String? = null)
-
 data class CodecOption(val mime: String, val label: String)
 
 /**
@@ -132,13 +152,6 @@ data class LensOption(val label: String, val cameraId: String, val zoomRatio: Fl
  * O que não está na lista não aparece na tela (seção 3.1).
  */
 object VideoOptions {
-    private val candidateResolutions = listOf(
-        ResolutionOption(3840, 2160, "4K"),
-        ResolutionOption(2720, 1536, "2.7K"),
-        ResolutionOption(1920, 1080, "1080p"),
-        ResolutionOption(1280, 720, "720p"),
-    )
-    private val candidateRates = listOf(24, 25, 30, 60)
     private val candidateCodecs = listOf(CodecOption(Mime.HEVC, "HEVC"), CodecOption(Mime.AVC, "H.264"))
 
     val gopOptions = listOf(0.5, 1.0, 2.0)
@@ -147,63 +160,6 @@ object VideoOptions {
     fun codecs(profile: DeviceProfile): List<CodecOption> =
         candidateCodecs.filter { profile.hardwareEncodersFor(it.mime).isNotEmpty() }
             .ifEmpty { candidateCodecs.filter { profile.encodersFor(it.mime).isNotEmpty() } }
-
-    private fun encoderHandles(profile: DeviceProfile, width: Int, height: Int): Boolean {
-        val all = profile.encoders.filter { it.mime == Mime.HEVC || it.mime == Mime.AVC }
-        return all.isEmpty() || all.any { it.maxWidth >= width && it.maxHeight >= height }
-    }
-
-    /** @param measured tamanhos que a câmera não anuncia, mas que já gravaram certo neste aparelho. */
-    fun resolutions(profile: DeviceProfile, camera: CameraFacts, measured: Map<String, List<Int>> = emptyMap()): List<ResolutionOption> =
-        candidateResolutions.filter {
-            (camera.hasVideoSize(it.width, it.height) || measured["${it.width}x${it.height}"].orEmpty().isNotEmpty()) && encoderHandles(profile, it.width, it.height)
-        }
-
-    /**
-     * Taxas fixas que aquele tamanho alcança: as que a câmera anuncia e as medidas além do anúncio.
-     * O Pura 80 Pro anuncia 4K até 30, mas entrega 60 (ver DECISOES.md).
-     * @param measured "LxA" e fps, de `taxas_medidas` no ajuste do aparelho.
-     */
-    fun frameRates(
-        camera: CameraFacts,
-        width: Int,
-        height: Int,
-        warnings: Map<Int, String> = emptyMap(),
-        measured: Map<String, List<Int>> = emptyMap(),
-    ): List<FrameRateOption> {
-        val beyondAnnounced = measured["${width}x$height"].orEmpty()
-        // Um tamanho que a câmera não anuncia (o 4K da frontal do Pura 80 Pro) só vale nas taxas em que foi
-        // medido: as outras nunca foram gravadas nele.
-        val announcedSize = camera.hasVideoSize(width, height)
-        return candidateRates
-            .filter { fps ->
-                val maxFps = camera.maxFpsAt(width, height)
-                fps in beyondAnnounced || (announcedSize && camera.hasFixedRange(fps) && (maxFps == null || maxFps >= fps * 0.98))
-            }
-            .map { FrameRateOption(it, warnings[it]) }
-    }
-
-    /**
-     * As taxas além do anúncio vão direto da câmera ao codificador: pela GPU, 4K a 60 caiu para 38 fps
-     * no Pura 80 Pro, enquanto o caminho direto entregou 59,95 sem saltos (ver DECISOES.md).
-     */
-    fun usesDirectPath(settings: VideoSettings, measured: Map<String, List<Int>>): Boolean =
-        settings.fps in measured["${settings.width}x${settings.height}"].orEmpty()
-
-    /** Ajusta a escolha ao que a câmera atual faz, sem surpresa: a resolução e a taxa só descem. */
-    fun coerce(settings: VideoSettings, profile: DeviceProfile, camera: CameraFacts, measured: Map<String, List<Int>> = emptyMap()): VideoSettings {
-        val resolutions = resolutions(profile, camera, measured)
-        val resolution = resolutions.firstOrNull { it.width == settings.width && it.height == settings.height }
-            ?: resolutions.firstOrNull { it.width * it.height < settings.width * settings.height }
-            ?: resolutions.firstOrNull()
-        val width = resolution?.width ?: settings.width
-        val height = resolution?.height ?: settings.height
-        val rates = frameRates(camera, width, height, measured = measured).map { it.fps }
-        val fps = settings.fps.takeIf { it in rates } ?: rates.lastOrNull { it < settings.fps } ?: rates.firstOrNull() ?: settings.fps
-        val codecs = codecs(profile)
-        val mime = settings.mime.takeIf { wanted -> codecs.any { it.mime == wanted } } ?: codecs.firstOrNull()?.mime ?: settings.mime
-        return settings.copy(width = width, height = height, fps = fps, mime = mime)
-    }
 
     /** Limite real do codificador em uso: no Pura 80 Pro são 100 Mbps, não os 150 da especificação. */
     fun maxBitrateBps(profile: DeviceProfile, mime: String): Int =

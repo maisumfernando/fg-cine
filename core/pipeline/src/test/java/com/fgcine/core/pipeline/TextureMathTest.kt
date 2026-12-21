@@ -65,4 +65,14 @@ class TextureMathTest {
         assertEquals(270, TextureMath.recordingRotation(270, 0, isFront = true))
         assertEquals(180, TextureMath.recordingRotation(270, 90, isFront = true))
     }
+
+    @Test
+    fun aPointOfTheSensorComesBackToTheSamePlaceInTheView() {
+        for (rotation in listOf(0, 90, 180, 270)) for (mirror in listOf(false, true)) for ((x, y) in listOf(0.2f to 0.7f, 0.5f to 0.5f, 0.9f to 0.1f)) {
+            val (sx, sy) = TextureMath.viewToSensor(rotation, mirror, x, y, 0.8f, 0.5f)
+            val (vx, vy) = TextureMath.sensorToView(rotation, mirror, sx, sy, 0.8f, 0.5f)
+            assertEquals("$rotation $mirror x", x, vx, 1e-4f)
+            assertEquals("$rotation $mirror y", y, vy, 1e-4f)
+        }
+    }
 }

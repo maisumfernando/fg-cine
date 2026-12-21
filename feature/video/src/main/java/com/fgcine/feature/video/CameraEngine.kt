@@ -1,0 +1,721 @@
+package com.fgcine.feature.video
+
+import android.content.Context
+import android.graphics.ImageFormat
+import android.graphics.SurfaceTexture
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
+import android.hardware.camera2.CameraMetadata
+import android.media.ImageReader
+import android.net.Uri
+import android.os.Handler
+import android.os.HandlerThread
+import android.util.Size
+import android.view.Surface
+import com.fgcine.core.audio.AudioHub
+import com.fgcine.core.audio.MicRoute
+import com.fgcine.core.camera.CameraController
+import com.fgcine.core.camera.CaptureInfo
+import com.fgcine.core.camera.FocusEvent
+import com.fgcine.core.camera.ManualControls
+import com.fgcine.core.camera.SessionSpec
+import com.fgcine.core.camera.StillFlash
+import com.fgcine.core.camera.StreamRequest
+import com.fgcine.core.camera.VendorRecipe
+import com.fgcine.core.camera.WhiteBalance
+import com.fgcine.core.capabilities.options.Aspects
+import com.fgcine.core.capabilities.options.FormatRoute
+import com.fgcine.core.capabilities.options.FormatRules
+import com.fgcine.core.capabilities.options.RouteKind
+import com.fgcine.core.encoder.VideoEncoder
+import com.fgcine.core.encoder.VideoEncoderConfig
+import com.fgcine.core.pipeline.ColorTemperature
+import com.fgcine.core.pipeline.GlVideoPipeline
+import com.fgcine.core.pipeline.LightMode
+import com.fgcine.core.pipeline.StillFrame
+import com.fgcine.core.pipeline.TextureMath
+import com.fgcine.core.storage.ClipStore
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.math.abs
+
+/** O que a câmera deve estar pronta para fazer. Mudar isto remonta a sessão. */
+sealed interface CameraJob {
+    /** Largura sobre altura do que sai no arquivo, com o celular deitado. */
+    val aspect: Float
+
+    data class Video(
+        val width: Int,
+        val height: Int,
+        val fps: Int,
+        val mime: String,
+        val bitrateBps: Int,
+        val route: FormatRoute,
+        val recipe: VendorRecipe,
+        val stabilization: Boolean,
+        override val aspect: Float,
+    ) : CameraJob
+
+    data class Slow(val width: Int, val height: Int, val fps: Int, val mime: String, val bitrateBps: Int) : CameraJob {
+        override val aspect: Float get() = width.toFloat() / height
+    }
+
+    data class Photo(val highRes: Boolean, val natural: Boolean, val portrait: Boolean, override val aspect: Float) : CameraJob
+
+    /** Noite e luz longa: a foto é feita na GPU, somando quadros grandes. */
+    data class Stacked(override val aspect: Float) : CameraJob
+}
+
+/** O enquadramento e a luz: mudam sem remontar nada. */
+data class CameraFraming(
+    val ratio: Float = 1f,
+    /** Recorte além do zoom da câmera. */
+    val crop: Float = 1f,
+    val manual: ManualControls? = null,
+    val macro: Boolean = false,
+    val torch: Boolean = false,
+    val exposureBias: Int = 0,
+)
+
+/**
+ * Uma foto recém-tirada, antes do acabamento.
+ * @param turnDegrees quanto girar o [frame] para a direita até ficar em pé. O [jpeg] traz isso dentro dele.
+ */
+class RawPhoto(
+    val jpeg: ByteArray?,
+    val frame: StillFrame?,
+    val turnDegrees: Int,
+    val front: Boolean,
+    val crop: Float,
+    val gains: FloatArray?,
+    val info: CaptureInfo,
+    val takenAtMs: Long = System.currentTimeMillis(),
+)
+
+/** Câmera, GPU e gravação juntas. Quem chama garante uma operação por vez. */
+class CameraEngine(private val context: Context, val audioHub: AudioHub = AudioHub()) {
+    private val manager = context.getSystemService(CameraManager::class.java)
+    private val camera = CameraController(manager)
+    private val pipeline = GlVideoPipeline()
+    private val store = ClipStore(context)
+
+    /** Câmeras e tamanhos que recusaram abrir com dois fluxos (chave "id|LxA"). */
+    private val refusedStreams = context.getSharedPreferences("fluxos_recusados", Context.MODE_PRIVATE)
+    private var pipelineStarted = false
+    private var recorder: ClipRecorder? = null
+
+    private var cameraId: String? = null
+    private var job: CameraJob? = null
+    private var framing = CameraFraming()
+
+    /** O fluxo do visor, sempre ligado. */
+    private var viewSurface: Surface? = null
+
+    /** O fluxo grande, em espera na sessão enquanto o visor usa o pequeno. Nulo se há um fluxo só. */
+    private var bigSurface: Surface? = null
+
+    /** A entrada do codificador que já está na sessão (caminho direto). Nulo se o aparelho não aceitou. */
+    private var encoderInput: Surface? = null
+    private var jpegReader: ImageReader? = null
+    private var jpegs = Channel<ByteArray>(Channel.UNLIMITED)
+    private val photoThread = HandlerThread("fg-foto").apply { start() }
+    private val photoHandler = Handler(photoThread.looper)
+
+    private var sensorOrientation = 90
+    private var isFront = false
+    private var sensorClockIsBootTime = true
+
+    /** Recorte atual (fração da largura e da altura do quadro da câmera), para o toque focar no lugar certo. */
+    private var cropS = 1f
+    private var cropT = 1f
+
+    @Volatile private var halfAuto: HalfAutoExposure? = null
+    @Volatile private var brightness = 0f
+
+    val previewRotation: Int get() = sensorOrientation
+    val previewMirrored: Boolean get() = isFront
+    val isRecording: Boolean get() = recorder != null
+    val isPaused: Boolean get() = recorder?.paused == true
+    val clockIsBootTime: Boolean get() = sensorClockIsBootTime
+
+    /** Os quadros por segundo que a câmera está entregando ao visor. */
+    val inputFps: Double get() = pipeline.inputMeter.recentFps()
+    val sensorFps: Double get() = camera.sensorFps()
+    val recordingFps: Double get() = recorder?.recentFps ?: 0.0
+    val recordingElapsedNs: Long get() = recorder?.elapsedNs ?: 0
+    val recordingFileNs: Long get() = recorder?.fileDurationNs ?: 0
+    val recordingGaps: Int get() = recorder?.gaps ?: 0
+    val recordingProblem: String? get() = recorder?.runtimeProblem
+    val pipelineProblem: String? get() = pipeline.lastError
+    val lastCapture: CaptureInfo get() = camera.lastCapture
+    val hasFlash: Boolean get() = camera.hasFlash
+    val controller: CameraController get() = camera
+
+    /** A GPU do visor e do arquivo: looks, realce de foco, zebra, histograma e retrato. */
+    val pipelineControls: GlVideoPipeline get() = pipeline
+
+    var onCameraFailure: ((String) -> Unit)?
+        get() = camera.onFailure
+        set(value) {
+            camera.onFailure = value
+        }
+
+    var onFocus: ((FocusEvent) -> Unit)?
+        get() = camera.onFocus
+        set(value) {
+            camera.onFocus = value
+        }
+
+    fun freeBytes(): Long = store.freeBytes()
+
+    /** A captura mais nova do app (pública ou privada), para a miniatura que leva à galeria. */
+    fun latestCapture(): Uri? = store.latestCapture()
+
+    @Synchronized
+    private fun ensurePipeline() {
+        if (!pipelineStarted) {
+            pipeline.start()
+            pipelineStarted = true
+        }
+    }
+
+    fun attachPreview(surface: Surface?) {
+        ensurePipeline()
+        pipeline.setPreview(surface)
+    }
+
+    // ---------- sessão ----------
+
+    /**
+     * Deixa a câmera pronta para o trabalho. Na mesma câmera, só a sessão é remontada; o visor segura a última imagem,
+     * desfocada, até a nova chegar.
+     */
+    suspend fun open(id: String, wanted: CameraJob, look: CameraFraming) {
+        ensurePipeline()
+        check(recorder == null) { "Pare a gravação antes." }
+        val chars = camera.characteristics(id)
+        pipeline.veil()
+        camera.stop()
+        val oldReader = jpegReader
+        val oldInput = encoderInput
+        jpegReader = null
+        encoderInput = null
+        bigSurface = null
+        try {
+            sensorOrientation = chars.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 90
+            isFront = chars.get(CameraCharacteristics.LENS_FACING) == CameraMetadata.LENS_FACING_FRONT
+            sensorClockIsBootTime = chars.get(CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE) == CameraMetadata.SENSOR_INFO_TIMESTAMP_SOURCE_REALTIME
+            pipeline.setPreviewTransform(previewRotation, previewMirrored)
+            cameraId = id
+            job = wanted
+            framing = look
+            camera.open(id)
+            when (wanted) {
+                is CameraJob.Video -> if (wanted.route.kind == RouteKind.DIRETO) openDirect(chars, wanted) else openThroughGpu(id, chars, wanted)
+                is CameraJob.Slow -> openSlow(wanted)
+                is CameraJob.Photo -> openPhoto(chars, wanted)
+                is CameraJob.Stacked -> openStacked(id, chars, wanted)
+            }
+            applyWhiteBalance()
+        } finally {
+            // Só depois que a sessão nova existe (ou falhou) as saídas da antiga deixam de ser usadas.
+            oldReader?.close()
+            oldInput?.release()
+        }
+    }
+
+    private fun request(fps: Int, aspect: Float): StreamRequest = StreamRequest(
+        fps = fps,
+        streamAspect = aspect,
+        zoomRatio = framing.ratio,
+        manual = framing.manual,
+        macro = framing.macro,
+        torch = framing.torch,
+        exposureBias = framing.exposureBias,
+    )
+
+    private fun applyCrop(streamAspect: Float, wantedAspect: Float) {
+        val (s, t) = Aspects.crop(streamAspect, wantedAspect)
+        cropS = s / framing.crop
+        cropT = t / framing.crop
+        pipeline.setCrop(cropS, cropT)
+    }
+
+    /**
+     * O caminho comum. Parada, a câmera só precisa encher o visor: produzir 4K sem gravar é o que mais esquenta. Por
+     * isso as traseiras abrem com dois fluxos (visor pequeno e gravação grande). A frontal abre com um só: no Pura 80
+     * Pro ela travava com os dois. Uma câmera que recusou os dois fluxos uma vez não é tentada de novo.
+     */
+    private suspend fun openThroughGpu(id: String, chars: CameraCharacteristics, wanted: CameraJob.Video) {
+        val fast = wanted.route.kind == RouteKind.ALTA_VELOCIDADE
+        val aspect = wanted.width.toFloat() / wanted.height
+        val cameraFps = if (fast) wanted.route.cameraFps else wanted.fps
+        applyCrop(aspect, wanted.aspect)
+        val big = pipeline.configureInput(wanted.width, wanted.height, if (fast) HIGH_SPEED_VIEW_FPS else wanted.fps)
+        val params = request(cameraFps, aspect).copy(stabilization = wanted.stabilization && !fast, recipe = if (fast) VendorRecipe.PLAIN else wanted.recipe)
+        val small = if (fast || isFront) null else viewSize(chars, wanted.width, wanted.height)
+        openWithView(id, small, big, params, "${wanted.width}x${wanted.height}", fast)
+    }
+
+    private suspend fun openWithView(id: String, small: Size?, big: Surface, params: StreamRequest, sizeKey: String, highSpeed: Boolean = false) {
+        val key = "$id|$sizeKey"
+        if (small != null && !refusedStreams.getBoolean(key, false)) {
+            val view = pipeline.configureViewInput(small.width, small.height)
+            try {
+                camera.configure(SessionSpec(listOf(view), listOf(big), params))
+                viewSurface = view
+                bigSurface = big
+                return
+            } catch (t: IllegalStateException) {
+                // O aparelho recusou os dois fluxos juntos: fica anotado e volta ao fluxo único.
+                refusedStreams.edit().putBoolean(key, true).apply()
+                reopen(id)
+            }
+        }
+        viewSurface = big
+        bigSurface = null
+        camera.configure(SessionSpec(listOf(big), emptyList(), params, highSpeed))
+    }
+
+    /** Depois de uma sessão recusada, algumas câmeras só voltam a responder se forem fechadas. */
+    private suspend fun reopen(id: String) {
+        camera.close()
+        camera.open(id)
+    }
+
+    /** Da câmera direto ao codificador, com um fluxo pequeno para o visor. Não há como recortar nem pôr look. */
+    private suspend fun openDirect(chars: CameraCharacteristics, wanted: CameraJob.Video) {
+        val aspect = wanted.width.toFloat() / wanted.height
+        applyCrop(aspect, aspect)
+        val view = viewSize(chars, wanted.width, wanted.height) ?: Size(wanted.width / 2, wanted.height / 2)
+        val surface = pipeline.configureInput(view.width, view.height, wanted.fps)
+        val params = request(wanted.fps, aspect).copy(stabilization = wanted.stabilization, recipe = wanted.recipe)
+        openWithEncoder(surface, params, VideoEncoderConfig(wanted.mime, wanted.width, wanted.height, wanted.fps, wanted.bitrateBps, 1.0), highSpeed = false)
+    }
+
+    private suspend fun openSlow(wanted: CameraJob.Slow) {
+        applyCrop(wanted.aspect, wanted.aspect)
+        // Em alta velocidade o visor precisa do mesmo tamanho da gravação.
+        val surface = pipeline.configureInput(wanted.width, wanted.height, HIGH_SPEED_VIEW_FPS)
+        openWithEncoder(surface, request(wanted.fps, wanted.aspect), VideoEncoderConfig(wanted.mime, wanted.width, wanted.height, wanted.fps, wanted.bitrateBps, 1.0), highSpeed = true)
+    }
+
+    /** Com a entrada do codificador já na sessão, começar a gravar não reabre nada e o visor não pisca. */
+    private suspend fun openWithEncoder(view: Surface, params: StreamRequest, config: VideoEncoderConfig, highSpeed: Boolean) {
+        viewSurface = view
+        bigSurface = null
+        val input = VideoEncoder.createPersistentInput(config)
+        if (input != null) {
+            try {
+                camera.configure(SessionSpec(listOf(view), listOf(input), params, highSpeed))
+                encoderInput = input
+                return
+            } catch (t: IllegalStateException) {
+                input.release()
+                reopen(checkNotNull(cameraId))
+            }
+        }
+        encoderInput = null
+        camera.configure(SessionSpec(listOf(view), emptyList(), params, highSpeed))
+    }
+
+    private suspend fun openPhoto(chars: CameraCharacteristics, wanted: CameraJob.Photo) {
+        val map = chars.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
+        val sizes = map?.getOutputSizes(ImageFormat.JPEG).orEmpty().toList()
+        val large = PhotoSizes.largest(sizes.map { it.width to it.height } + map?.getHighResolutionOutputSizes(ImageFormat.JPEG).orEmpty().map { it.width to it.height })
+        val normal = PhotoSizes.standard(sizes.map { it.width to it.height })
+        val (width, height) = (if (wanted.highRes) large else normal) ?: (1920 to 1440)
+        val aspect = width.toFloat() / height
+        applyCrop(aspect, wanted.aspect)
+        val view = map?.getOutputSizes(SurfaceTexture::class.java).orEmpty()
+            .filter { abs(it.width.toFloat() / it.height - aspect) < 0.02f && it.width <= MAX_VIEW_WIDTH }
+            .maxByOrNull { it.width * it.height } ?: Size(1440, 1080)
+        val reader = ImageReader.newInstance(width, height, ImageFormat.JPEG, if (wanted.highRes) 2 else 4)
+        val queue = Channel<ByteArray>(Channel.UNLIMITED)
+        jpegs = queue
+        reader.setOnImageAvailableListener({ r ->
+            runCatching {
+                r.acquireNextImage()?.use { image ->
+                    val buffer = image.planes[0].buffer
+                    queue.trySend(ByteArray(buffer.remaining()).also { buffer.get(it) })
+                }
+            }
+        }, photoHandler)
+        jpegReader = reader
+        val surface = pipeline.configureInput(view.width, view.height, PHOTO_FPS)
+        viewSurface = surface
+        bigSurface = null
+        camera.configure(SessionSpec(listOf(surface), listOf(reader.surface), request(PHOTO_FPS, aspect).copy(photo = true, natural = wanted.natural, faces = true)))
+    }
+
+    private suspend fun openStacked(id: String, chars: CameraCharacteristics, wanted: CameraJob.Stacked) {
+        val sizes = chars.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)?.getOutputSizes(SurfaceTexture::class.java).orEmpty().map { it.width to it.height }
+        val (width, height) = PhotoSizes.standard(sizes) ?: (1920 to 1440)
+        val aspect = width.toFloat() / height
+        applyCrop(aspect, wanted.aspect)
+        val big = pipeline.configureInput(width, height, PHOTO_FPS)
+        openWithView(id, viewSize(chars, width, height), big, request(PHOTO_FPS, aspect).copy(photo = true), "pilha_${width}x$height")
+    }
+
+    /** O maior tamanho de mesma proporção que caiba no visor e seja menor que o do arquivo. */
+    private fun viewSize(chars: CameraCharacteristics, width: Int, height: Int): Size? {
+        if (width <= MAX_VIEW_WIDTH) return null
+        val aspect = width.toFloat() / height
+        return chars.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)?.getOutputSizes(SurfaceTexture::class.java).orEmpty()
+            .filter { it.width <= MAX_VIEW_WIDTH && it.width < width && abs(it.width.toFloat() / it.height - aspect) < 0.01f }
+            .maxByOrNull { it.width * it.height }
+    }
+
+    suspend fun close() {
+        camera.close()
+        cameraId = null
+        job = null
+        bigSurface = null
+        viewSurface = null
+        jpegReader?.close()
+        jpegReader = null
+        encoderInput?.release()
+        encoderInput = null
+    }
+
+    // ---------- enquadramento e luz ----------
+
+    fun setZoom(ratio: Float, crop: Float) {
+        val before = framing
+        framing = framing.copy(ratio = ratio, crop = crop)
+        if (before.ratio != ratio) camera.update { it.copy(zoomRatio = ratio) }
+        if (before.crop != crop) {
+            cropS = cropS * before.crop / crop
+            cropT = cropT * before.crop / crop
+            pipeline.setCrop(cropS, cropT)
+        }
+    }
+
+    fun setTorch(on: Boolean) {
+        framing = framing.copy(torch = on)
+        camera.update { it.copy(torch = on) }
+    }
+
+    /** Clareia ou escurece a imagem automática (toque no visor e arraste). */
+    fun setExposureBias(steps: Int) {
+        framing = framing.copy(exposureBias = steps)
+        camera.update { it.copy(exposureBias = steps) }
+    }
+
+    fun setManual(manual: ManualControls?) {
+        framing = framing.copy(manual = manual)
+        camera.update { it.copy(manual = manual) }
+        applyWhiteBalance()
+    }
+
+    /** O branco em Kelvin: a câmera usa o modo pronto mais próximo e a GPU completa a diferença. */
+    private fun applyWhiteBalance() = pipeline.setWhiteBalance(currentGains())
+
+    private fun currentGains(): FloatArray? {
+        val kelvin = framing.manual?.kelvin ?: return null
+        val id = cameraId ?: return null
+        val modes = camera.characteristics(id).get(CameraCharacteristics.CONTROL_AWB_AVAILABLE_MODES)
+        val preset = WhiteBalance.nearest(kelvin, modes) ?: return null
+        return ColorTemperature.gains(preset.second, kelvin)
+    }
+
+    /**
+     * Com só o ISO ou só o obturador na mão, o app cuida do outro pela luz da imagem.
+     * @param active a medição custa pouco, mas só roda quando um modo manual está na tela.
+     */
+    fun setLightMeter(active: Boolean, isoRange: IntRange?, exposureRangeNs: LongRange?) {
+        if (!active || isoRange == null || exposureRangeNs == null) {
+            pipeline.onBrightness = null
+            halfAuto = null
+            return
+        }
+        halfAuto = HalfAutoExposure(isoRange, exposureRangeNs)
+        pipeline.onBrightness = ::meter
+    }
+
+    private fun meter(value: Float) {
+        brightness = value
+        val loop = halfAuto ?: return
+        val manual = framing.manual
+        val info = camera.lastCapture
+        if (manual == null || !manual.halfAutomatic) {
+            if (manual?.manualExposure != true) loop.startFrom(value)
+            return
+        }
+        val iso = info.iso ?: return
+        val exposure = info.exposureNs ?: return
+        val ev = manual.evSteps * exposureCompensation().second
+        if (manual.iso == null) {
+            loop.nextIso(value, iso, ev)?.let { next -> camera.update { it.copy(meteredIso = next) } }
+        } else {
+            val longest = if (job is CameraJob.Video) 1_000_000_000L / (job as CameraJob.Video).fps.coerceAtLeast(1) else MAX_PHOTO_METERED_NS
+            loop.nextExposure(value, exposure, ev, longest)?.let { next -> camera.update { it.copy(meteredExposureNs = next) } }
+        }
+    }
+
+    /** Faixa da compensação de exposição em passos, e o tamanho de cada passo em pontos. */
+    fun exposureCompensation(): Pair<IntRange, Float> {
+        val chars = cameraId?.let { runCatching { camera.characteristics(it) }.getOrNull() } ?: return 0..0 to 0f
+        val range = chars.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE) ?: return 0..0 to 0f
+        return range.lower..range.upper to (chars.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_STEP)?.toFloat() ?: 0f)
+    }
+
+    /** Foca no ponto tocado do visor (0 a 1). @param lock trava foco e luz depois de acertar. */
+    fun focusAtView(x: Float, y: Float, lock: Boolean) {
+        val (sx, sy) = TextureMath.viewToSensor(previewRotation, previewMirrored, x, y, cropS, cropT)
+        camera.focusAt(sx, sy, lock)
+    }
+
+    fun releaseFocus() = camera.releaseFocus()
+
+    /** Os rostos na imagem, em frações do visor em pé: esquerda, alto, direita, base. */
+    fun facesInView(): List<FloatArray> = camera.lastCapture.faces.map { face ->
+        val a = TextureMath.sensorToView(previewRotation, previewMirrored, face.left, face.top, cropS, cropT)
+        val b = TextureMath.sensorToView(previewRotation, previewMirrored, face.right, face.bottom, cropS, cropT)
+        floatArrayOf(minOf(a.first, b.first), minOf(a.second, b.second), maxOf(a.first, b.first), maxOf(a.second, b.second))
+    }
+
+    /** A cena está escura a ponto de pedir flash: o aviso da própria câmera, ou ISO alto com obturador longo. */
+    val sceneIsDark: Boolean
+        get() {
+            val info = camera.lastCapture
+            if (info.aeState == CameraMetadata.CONTROL_AE_STATE_FLASH_REQUIRED) return true
+            return lightProduct(info) >= DARK_SCENE_ISO_MS
+        }
+
+    private fun lightProduct(info: CaptureInfo): Double = (info.iso ?: 0) * (info.exposureNs ?: 0L) / 1e6
+
+    // ---------- fotos ----------
+
+    private fun turnFor(deviceOrientation: Int) = TextureMath.recordingRotation(sensorOrientation, deviceOrientation, isFront)
+
+    private fun raw(jpeg: ByteArray?, frame: StillFrame?, turn: Int) = RawPhoto(jpeg, frame, turn, isFront, framing.crop, currentGains(), camera.lastCapture)
+
+    /**
+     * Uma foto da câmera. O acabamento (look, recorte, retrato) vem depois, fora daqui: o disparador fica livre assim
+     * que a câmera entrega.
+     */
+    suspend fun shoot(deviceOrientation: Int, flash: StillFlash, onExposure: () -> Unit): RawPhoto? {
+        val reader = jpegReader ?: return null
+        val turn = turnFor(deviceOrientation)
+        while (jpegs.tryReceive().isSuccess) Unit
+        if (flash != StillFlash.OFF) camera.prepareFlash(flash)
+        try {
+            camera.captureStill(listOf(reader.surface), turn, onExposure) ?: return null
+            val jpeg = withTimeoutOrNull(PHOTO_TIMEOUT_MS) { jpegs.receive() } ?: return null
+            return raw(jpeg, null, turn)
+        } finally {
+            if (flash != StillFlash.OFF) camera.finishFlash()
+        }
+    }
+
+    /** Fotos seguidas enquanto [keepGoing]. @return quantas saíram. */
+    suspend fun burst(deviceOrientation: Int, limit: Int, keepGoing: () -> Boolean, onShot: (RawPhoto) -> Unit): Int {
+        val reader = jpegReader ?: return 0
+        val turn = turnFor(deviceOrientation)
+        while (jpegs.tryReceive().isSuccess) Unit
+        var taken = 0
+        while (keepGoing() && taken < limit) {
+            camera.captureStill(listOf(reader.surface), turn) ?: break
+            val jpeg = withTimeoutOrNull(PHOTO_TIMEOUT_MS) { jpegs.receive() } ?: break
+            taken++
+            onShot(raw(jpeg, null, turn))
+        }
+        return taken
+    }
+
+    /** Uma foto do que está sendo gravado, sem parar a gravação. */
+    suspend fun snapshot(deviceOrientation: Int): RawPhoto? {
+        val done = CompletableDeferred<StillFrame?>()
+        pipeline.requestStill { done.complete(it) }
+        val frame = withTimeoutOrNull(PHOTO_TIMEOUT_MS) { done.await() } ?: return null
+        return RawPhoto(null, frame, turnFor(deviceOrientation), isFront, 1f, null, camera.lastCapture)
+    }
+
+    /**
+     * Foto noturna: vários quadros longos somados e alinhados.
+     * @param steady o celular está apoiado: cada quadro pode durar mais.
+     */
+    suspend fun shootNight(deviceOrientation: Int, steady: Boolean, onProgress: (taken: Int, total: Int) -> Unit): RawPhoto? {
+        val light = lightProduct(camera.lastCapture)
+        val plan = NightPlan.of(light, steady, isoTop = isoRange()?.last ?: 3_200, isoBottom = isoRange()?.first ?: 50)
+        val turn = turnFor(deviceOrientation)
+        val done = CompletableDeferred<StillFrame?>()
+        val before = framing.manual
+        camera.update { it.copy(manual = ManualControls(iso = plan.iso, exposureNs = plan.exposureNs, kelvin = before?.kelvin, focusDiopters = before?.focusDiopters)) }
+        bigSurface?.let { big -> camera.setLive(listOf(big, checkNotNull(viewSurface))) }
+        try {
+            pipeline.stack(
+                plan.frames,
+                plan.lift,
+                accepts = { abs((camera.lastCapture.exposureNs ?: 0L) - plan.exposureNs) < plan.exposureNs / 10 },
+                onProgress = { onProgress(it, plan.frames) },
+                onDone = { done.complete(it) },
+            )
+            val limit = NIGHT_PATIENCE_MS + plan.frames * plan.exposureNs / 1_000_000 * 3
+            val frame = withTimeoutOrNull(limit) { done.await() }
+            if (frame == null) pipeline.cancelStack()
+            return frame?.let { raw(null, it, turn) }
+        } finally {
+            camera.update { it.copy(manual = before) }
+            bigSurface?.let { runCatching { camera.setLive(listOf(checkNotNull(viewSurface))) } }
+        }
+    }
+
+    private fun isoRange(): IntRange? = cameraId?.let { camera.characteristics(it).get(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE) }?.let { it.lower..it.upper }
+
+    /** Começa a somar luz; o visor mostra a foto se formando. */
+    suspend fun startLight(scene: LightScene) {
+        val light = lightProduct(camera.lastCapture)
+        val manual = LightPlan.exposure(scene, light, isoRange() ?: 50..3_200)
+        camera.update { it.copy(manual = manual ?: framing.manual) }
+        bigSurface?.let { big -> camera.setLive(listOf(big)) }
+        // Os primeiros quadros ainda são da exposição de antes.
+        delay(LIGHT_SETTLE_MS + (manual?.exposureNs ?: 0L) / 1_000_000 * 2)
+        pipeline.startLight(if (scene == LightScene.AGUA) LightMode.SILK else LightMode.TRAILS)
+    }
+
+    suspend fun finishLight(deviceOrientation: Int): RawPhoto? {
+        val done = CompletableDeferred<StillFrame?>()
+        pipeline.finishLight { done.complete(it) }
+        val frame = withTimeoutOrNull(PHOTO_TIMEOUT_MS) { done.await() }
+        camera.update { it.copy(manual = framing.manual) }
+        bigSurface?.let { runCatching { camera.setLive(listOf(checkNotNull(viewSurface))) } }
+        return frame?.let { raw(null, it, turnFor(deviceOrientation)) }
+    }
+
+    // ---------- gravação ----------
+
+    /** O que falta para montar o plano de um clipe além do que a sessão já sabe. */
+    class ClipRequest(
+        val baseName: String,
+        val project: String,
+        val private: Boolean,
+        val withAudio: Boolean,
+        val audioKbps: Int,
+        val gopSeconds: Double,
+        val flat: Boolean,
+        /** Time-lapse: quantas vezes mais rápido; zero é vídeo comum. */
+        val lapseSpeed: Int = 0,
+        val mic: MicRoute? = null,
+    )
+
+    /**
+     * Começa a gravar. A sessão da câmera já tem tudo de que precisa: a imagem não para nem pisca. Só no aparelho que
+     * não aceita a entrada do codificador na sessão ela é remontada aqui.
+     */
+    suspend fun startRecording(request: ClipRequest, deviceOrientation: Int) {
+        check(recorder == null) { "Já está gravando." }
+        val id = checkNotNull(cameraId) { "A câmera está fechada." }
+        val plan = planFor(id, checkNotNull(job), request, turnFor(deviceOrientation))
+        val created = ClipRecorder(context, store, pipeline, plan, sensorClockIsBootTime, request.mic, audioHub, encoderInput.takeIf { plan.direct }, { camera.recentSensorTimestampsNs() }) { camera.lastCapture }
+        created.start()
+        val view = checkNotNull(viewSurface)
+        try {
+            when {
+                plan.direct && encoderInput != null -> camera.setLive(listOf(view, created.encoderSurface))
+                plan.direct -> camera.configure(SessionSpec(listOf(view, created.encoderSurface), emptyList(), directRequest(), job is CameraJob.Slow))
+                plan.route == RouteKind.ALTA_VELOCIDADE -> camera.update { it.copy(fullRate = true) }
+                bigSurface != null -> {
+                    camera.setLive(listOf(checkNotNull(bigSurface)))
+                    pipeline.onStreamSwitched()
+                }
+            }
+        } catch (t: Throwable) {
+            created.stop()
+            runCatching { camera.setLive(listOf(view)) }
+            throw t
+        }
+        recorder = created
+    }
+
+    private fun directRequest(): StreamRequest = when (val wanted = checkNotNull(job)) {
+        is CameraJob.Video -> request(wanted.fps, wanted.width.toFloat() / wanted.height).copy(stabilization = wanted.stabilization, recipe = wanted.recipe)
+        is CameraJob.Slow -> request(wanted.fps, wanted.aspect)
+        else -> error("Este modo não grava vídeo.")
+    }
+
+    private fun planFor(id: String, wanted: CameraJob, request: ClipRequest, rotation: Int): ClipPlan = when (wanted) {
+        is CameraJob.Video -> {
+            val direct = wanted.route.kind == RouteKind.DIRETO
+            // Pela GPU, o arquivo tem o tamanho do recorte da proporção escolhida; no caminho direto, o quadro inteiro.
+            val (width, height) = if (direct) wanted.width to wanted.height else Aspects.croppedSize(wanted.width, wanted.height, wanted.aspect)
+            ClipPlan(
+                id, width, height,
+                fps = if (request.lapseSpeed > 0) FormatRules.PLAYBACK_RATE else wanted.fps,
+                cameraFps = if (wanted.route.kind == RouteKind.ALTA_VELOCIDADE) wanted.route.cameraFps else wanted.fps,
+                wanted.mime, wanted.bitrateBps, request.gopSeconds, rotation, wanted.route.kind, wanted.recipe.id,
+                withAudio = request.withAudio && request.lapseSpeed == 0, request.audioKbps, request.baseName, request.project, request.private, request.flat && !direct,
+                lapseIntervalNs = if (request.lapseSpeed > 0) FormatRules.lapseIntervalNs(request.lapseSpeed) else 0L,
+            )
+        }
+        is CameraJob.Slow -> ClipPlan(
+            id, wanted.width, wanted.height, wanted.fps, wanted.fps, wanted.mime, wanted.bitrateBps, request.gopSeconds, rotation, RouteKind.DIRETO, "",
+            withAudio = false, request.audioKbps, request.baseName, request.project, request.private,
+            playbackFactor = wanted.fps.toDouble() / FormatRules.PLAYBACK_RATE,
+        )
+        else -> error("Este modo não grava vídeo.")
+    }
+
+    suspend fun pauseRecording() {
+        val active = recorder ?: return
+        active.pause()
+        if (active.plan.direct) camera.setLive(listOf(checkNotNull(viewSurface)))
+    }
+
+    suspend fun resumeRecording() {
+        val active = recorder ?: return
+        active.resume()
+        if (active.plan.direct) camera.setLive(listOf(checkNotNull(viewSurface), active.encoderSurface))
+    }
+
+    /** Marca um momento no clipe que está sendo gravado. */
+    fun addMarker(label: String) {
+        recorder?.addMarker(label)
+    }
+
+    /** Troca de microfone no meio da gravação. */
+    fun switchMic(next: MicRoute) {
+        recorder?.switchMic(next)
+    }
+
+    suspend fun stopRecording(): ClipResult? {
+        val active = recorder ?: return null
+        recorder = null
+        val view = viewSurface
+        // A câmera para de alimentar o codificador antes de ele fechar.
+        if (active.plan.direct && view != null) {
+            if (encoderInput != null) runCatching { camera.setLive(listOf(view)) } else runCatching { camera.configure(SessionSpec(listOf(view), emptyList(), directRequest(), job is CameraJob.Slow)) }
+        }
+        val result = active.stop()
+        if (active.plan.route == RouteKind.ALTA_VELOCIDADE) camera.update { it.copy(fullRate = false) }
+        // De volta ao fluxo pequeno: a referência final do arquivo já foi tirada do fluxo grande.
+        if (!active.plan.direct && bigSurface != null && view != null) {
+            runCatching { camera.setLive(listOf(view)) }
+            pipeline.onStreamSwitched()
+        }
+        return result
+    }
+
+    fun release() {
+        camera.release()
+        if (pipelineStarted) pipeline.release()
+        jpegReader?.close()
+        photoThread.quitSafely()
+    }
+
+    private companion object {
+        const val PHOTO_FPS = 30
+        const val HIGH_SPEED_VIEW_FPS = 30
+        const val MAX_VIEW_WIDTH = 1_920
+        const val PHOTO_TIMEOUT_MS = 8_000L
+        const val NIGHT_PATIENCE_MS = 4_000L
+        const val LIGHT_SETTLE_MS = 250L
+
+        /** ISO vezes obturador (em ms) a partir do qual a cena é considerada escura: ISO 800 a 1/30 s. */
+        const val DARK_SCENE_ISO_MS = 26_000.0
+        const val MAX_PHOTO_METERED_NS = 125_000_000L
+    }
+}

@@ -1,9 +1,12 @@
 package com.fgcine.core.storage
 
+import android.content.ContentResolver
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
+import android.os.Build
+import android.os.Bundle
 import android.os.Environment
 import android.os.ParcelFileDescriptor
 import android.os.StatFs
@@ -27,7 +30,7 @@ class ClipStore(private val context: Context) {
             val target = privates.destination(project, "$baseName.mp4", video = true)
             val temp = privates.pendingOf(target)
             val file = ParcelFileDescriptor.open(temp, ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_CREATE or ParcelFileDescriptor.MODE_TRUNCATE)
-            return ClipHandle(Uri.fromFile(temp), target.name, file, target)
+            return ClipHandle(Uri.fromFile(temp), target.name, file, target).also { recording += it.uri }
         }
         val values = ContentValues().apply {
             put(MediaStore.Video.Media.DISPLAY_NAME, "$baseName.mp4")
@@ -44,10 +47,71 @@ class ClipStore(private val context: Context) {
             runCatching { resolver.delete(uri, null, null) }
             throw t
         }
-        return ClipHandle(uri, "$baseName.mp4", file)
+        return ClipHandle(uri, "$baseName.mp4", file).also { recording += uri }
+    }
+
+    /** Um clipe que começou e não terminou: o celular desligou, a bateria acabou ou o app caiu no meio. */
+    class Unfinished(val uri: Uri, val displayName: String, val startedAtMs: Long, internal val privateTarget: File?)
+
+    /** Os clipes pela metade, menos os que este app está gravando agora. */
+    fun unfinished(): List<Unfinished> {
+        val found = ArrayList<Unfinished>()
+        runCatching {
+            val collection = MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+            val columns = arrayOf(MediaStore.Video.Media._ID, MediaStore.Video.Media.DISPLAY_NAME, MediaStore.Video.Media.DATE_ADDED)
+            val selection = "${MediaStore.Video.Media.IS_PENDING} = 1 AND ${MediaStore.Video.Media.RELATIVE_PATH} LIKE ?"
+            val args = arrayOf("DCIM/FGCine/%")
+            val cursor = if (Build.VERSION.SDK_INT >= 30) {
+                val query = Bundle().apply {
+                    putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE)
+                    putString(ContentResolver.QUERY_ARG_SQL_SELECTION, selection)
+                    putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, args)
+                }
+                resolver.query(collection, columns, query, null)
+            } else {
+                @Suppress("DEPRECATION") resolver.query(MediaStore.setIncludePending(collection), columns, selection, args, null)
+            }
+            cursor?.use { c ->
+                while (c.moveToNext()) {
+                    val uri = ContentUris.withAppendedId(collection, c.getLong(0))
+                    if (uri !in recording) found += Unfinished(uri, plainName(c.getString(1).orEmpty()), c.getLong(2) * 1_000, null)
+                }
+            }
+        }
+        runCatching {
+            privates.pendingVideos().forEach { (file, target) ->
+                val uri = Uri.fromFile(file)
+                if (uri !in recording) found += Unfinished(uri, target.name, file.lastModified(), target)
+            }
+        }
+        return found
+    }
+
+    /** Enquanto grava, alguns sistemas mostram o nome como ".pending-1790000000-A001.mp4". */
+    private fun plainName(name: String): String = if (name.startsWith(".pending-")) name.removePrefix(".pending-").substringAfter('-') else name
+
+    fun openToRepair(clip: Unfinished): ParcelFileDescriptor? =
+        if (clip.privateTarget != null) {
+            ParcelFileDescriptor.open(File(checkNotNull(clip.uri.path)), ParcelFileDescriptor.MODE_READ_WRITE)
+        } else {
+            resolver.openFileDescriptor(clip.uri, "rw")
+        }
+
+    fun publish(clip: Unfinished): Uri? = runCatching {
+        clip.privateTarget?.let { target ->
+            check(File(checkNotNull(clip.uri.path)).renameTo(target))
+            return@runCatching Uri.fromFile(target)
+        }
+        resolver.update(clip.uri, ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }, null, null)
+        clip.uri
+    }.getOrNull()
+
+    fun discard(clip: Unfinished) {
+        if (clip.privateTarget != null) File(clip.uri.path.orEmpty()).delete() else runCatching { resolver.delete(clip.uri, null, null) }
     }
 
     fun publish(clip: ClipHandle): Uri {
+        recording -= clip.uri
         runCatching { clip.file.close() }
         clip.privateTarget?.let { target ->
             val temp = privates.pendingOf(target)
@@ -60,6 +124,7 @@ class ClipStore(private val context: Context) {
     }
 
     fun discard(clip: ClipHandle) {
+        recording -= clip.uri
         runCatching { clip.file.close() }
         clip.privateTarget?.let { target ->
             privates.pendingOf(target).delete()
@@ -138,4 +203,9 @@ class ClipStore(private val context: Context) {
         val stat = StatFs(Environment.getExternalStorageDirectory().path)
         stat.availableBlocksLong * stat.blockSizeLong
     }.getOrDefault(0L)
+
+    private companion object {
+        /** Os clipes que este processo está gravando agora: não são restos de uma queda. */
+        val recording: MutableSet<Uri> = java.util.Collections.synchronizedSet(HashSet())
+    }
 }
