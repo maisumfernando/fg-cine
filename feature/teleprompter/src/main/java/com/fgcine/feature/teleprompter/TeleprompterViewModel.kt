@@ -121,7 +121,11 @@ class TeleprompterViewModel(app: Application) : AndroidViewModel(app) {
     private var countdownJob: Job? = null
 
     init {
-        store.seedIfEmpty()
+        // O exemplo aparece uma vez na vida: quem o apagou não quer vê-lo de volta.
+        if (!prefsFile.getBoolean(SEEDED_KEY, false)) {
+            store.seedIfEmpty()
+            prefsFile.edit { putBoolean(SEEDED_KEY, true) }
+        }
         val prefs = runCatching { json.decodeFromString(PrompterPrefs.serializer(), prefsFile.getString(PREFS_KEY, null) ?: "{}") }.getOrDefault(PrompterPrefs())
         _state.update { it.copy(prefs = prefs) }
         refreshScripts()
@@ -227,8 +231,11 @@ class TeleprompterViewModel(app: Application) : AndroidViewModel(app) {
         runCatching { prefsFile.edit { putString(PREFS_KEY, json.encodeToString(PrompterPrefs.serializer(), next)) } }
         viewModelScope.launch(engineThread) {
             engine?.let { applyPrefs(it, next) }
-            if (before.mode != next.mode || before.restrictVocabulary != next.restrictVocabulary) syncListening()
+            if (before.mode != next.mode) syncListening()
+            if (before.restrictVocabulary != next.restrictVocabulary && listening) restartRecognizer()
         }
+        // O reconhecimento só é carregado quando um modo de voz é usado, e isso pode acontecer com o texto já na tela.
+        if (overlayActive && next.mode.listens && !before.mode.listens) prepareVoice()
     }
 
     private fun applyPrefs(engine: PrompterEngine, prefs: PrompterPrefs) {
@@ -388,7 +395,8 @@ class TeleprompterViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun finishReading(e: PrompterEngine) {
         e.pause()
-        val stats = e.stats(System.currentTimeMillis())
+        val stats = e.stats()
+        e.forgetStats()
         if (stats.wordsRead >= LEARN_MIN_WORDS && stats.wordsPerMinute in 60..260) {
             val old = _state.value.prefs.learnedWpm
             val learned = if (old <= 0) stats.wordsPerMinute else (old * 0.7 + stats.wordsPerMinute * 0.3).roundToInt()
@@ -443,6 +451,7 @@ class TeleprompterViewModel(app: Application) : AndroidViewModel(app) {
 
     private companion object {
         const val PREFS_KEY = "prefs"
+        const val SEEDED_KEY = "exemplo_criado"
         const val HUB_KEY = "teleprompter"
         const val TICK_MS = 33L
         const val DEFAULT_WPM = 130

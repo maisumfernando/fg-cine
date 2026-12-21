@@ -37,12 +37,13 @@
         <uses-library android:name="com.huawei.camerakit.impl" android:required="false" />
         <uses-library android:name="com.huawei.hwpostcamera" android:required="false" />
 
+        <!-- Nenhuma mudança do sistema recria a tela: ligar um controle Bluetooth no meio de um vídeo pararia a gravação. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|density|uiMode">
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|touchscreen|density|fontScale|fontWeightAdjustment|locale|layoutDirection|uiMode|colorMode">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

@@ -23,9 +23,14 @@ enum class RouteKind {
  * @param recipe o pedido de fabricante que faz a câmera entregar a taxa; vazio é o pedido comum.
  * @param cameraFps a taxa pedida à câmera, quando é maior que a do arquivo.
  * @param onlyMime o único codificador que gravou esse formato com a imagem certa, se for o caso.
+ * @param bridged pela GPU, mas pedido à câmera como se fosse para o codificador: é como a GPU alcança um tamanho não anunciado.
+ * @param viewCrop que parte do visor o arquivo mostra, quando a câmera fecha o quadro só na gravação. O visor fecha igual.
  */
 @Serializable
-data class FormatRoute(val kind: RouteKind, val recipe: String = "", val cameraFps: Int = 0, val onlyMime: String? = null)
+data class FormatRoute(val kind: RouteKind, val recipe: String = "", val cameraFps: Int = 0, val onlyMime: String? = null, val bridged: Boolean = false, val viewCrop: Float = 1f) {
+    /** Um formato que a câmera não anuncia, liberado por um teste feito aqui: se falhar, sai da lista. */
+    val beyondAnnounced: Boolean get() = kind == RouteKind.DIRETO || bridged
+}
 
 /** O que já se mediu nesta câmera além do que ela anuncia. As chaves são as de [FormatRules.key]. */
 data class FormatKnowledge(val proven: Map<String, FormatRoute> = emptyMap(), val refused: Set<String> = emptySet())

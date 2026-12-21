@@ -117,10 +117,10 @@ private const val JUMP_MS = 180f
 
 /** Quanto da imagem o texto ocupa: da altura, com o celular em pé; da largura, deitado. */
 private const val TALL_SHARE = 0.54f
-private const val WIDE_SHARE = 0.62f
+private const val WIDE_SHARE = 0.7f
 
 /** À esquerda ou à direita, com o celular em pé, o texto fica mais estreito: senão os lados seriam iguais. */
-private const val SIDE_WIDTH = 0.66f
+private const val SIDE_WIDTH = 0.75f
 
 /** Com o celular deitado e o texto na lente, a altura da linha de leitura: um pouco acima do meio, onde está a câmera. */
 private const val SIDEWAYS_LINE = 0.46f
@@ -157,20 +157,16 @@ fun BoxScope.PrompterOverlay(viewModel: TeleprompterViewModel, lens: Dp, control
         Modifier.align(if (prefs.place == PrompterPlace.CENTRO) Alignment.Center else Alignment.TopCenter).padding(top = lens + 4.dp, bottom = controls + 4.dp, start = 8.dp, end = 8.dp).fillMaxWidth().fillMaxHeight(TALL_SHARE)
     }
     // O texto e os botões encostam no mesmo lado.
-    val lean = when {
-        sideways -> Alignment.CenterHorizontally
-        prefs.place == PrompterPlace.ESQUERDA -> Alignment.Start
-        prefs.place == PrompterPlace.DIREITA -> Alignment.End
-        else -> Alignment.CenterHorizontally
+    val lean = when (prefs.place) {
+        PrompterPlace.ESQUERDA -> Alignment.Start
+        PrompterPlace.DIREITA -> Alignment.End
+        PrompterPlace.CENTRO -> Alignment.CenterHorizontally
+        PrompterPlace.LENTE -> if (!sideways) Alignment.CenterHorizontally else if (lensAtStart) Alignment.Start else Alignment.End
     }
     // Deitado, a câmera frontal fica no meio da altura: a linha que se lê desce até perto dela.
     val lineAt = if (sideways && prefs.place == PrompterPlace.LENTE) SIDEWAYS_LINE + prefs.lineAt * 0.3f else prefs.lineAt
     Column(region, verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = lean) {
-        val across = when {
-            sideways -> 1f
-            prefs.place == PrompterPlace.ESQUERDA || prefs.place == PrompterPlace.DIREITA -> minOf(prefs.widthFraction, SIDE_WIDTH)
-            else -> prefs.widthFraction
-        }
+        val across = if (!sideways && lean != Alignment.CenterHorizontally) prefs.widthFraction * SIDE_WIDTH else prefs.widthFraction
         Box(
             Modifier
                 .weight(1f)
@@ -222,7 +218,9 @@ private fun buildScript(script: Script, prefs: PrompterPrefs): BuiltScript {
     val starts = IntArray(script.tokens.size)
     val ends = IntArray(script.tokens.size)
     script.tokens.forEachIndexed { i, token ->
-        if (i > 0) builder.append(if (token.startsParagraph || token.kind == TokenKind.HEADING) "\n\n" else " ")
+        // Um comentário não é para ler em voz alta: em linha própria, o olho passa por ele sem tropeçar.
+        val apart = token.kind == TokenKind.COMMENT || i > 0 && script.tokens[i - 1].kind == TokenKind.COMMENT
+        if (i > 0) builder.append(if (token.startsParagraph || token.kind == TokenKind.HEADING) "\n\n" else if (apart) "\n" else " ")
         starts[i] = builder.length
         when (token.kind) {
             TokenKind.WORD -> builder.withStyle(

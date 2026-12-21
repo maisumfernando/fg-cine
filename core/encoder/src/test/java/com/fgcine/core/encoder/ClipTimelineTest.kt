@@ -60,4 +60,20 @@ class ClipTimelineTest {
         }
         assertEquals(30_000_000L - 3 * 16_666L, timeline.pausedUs)
     }
+
+    @Test
+    fun aSlowCameraDoesNotHideThePause() {
+        // A câmera devia fazer 30 e está fazendo 5: cada quadro já chega longe do anterior.
+        val slow = 200_000L
+        val timeline = ClipTimeline(30)
+        for (i in 0..19L) timeline.video(i * slow)
+        timeline.pause()
+        // Um quadro atrasado, de antes da pausa, não pode ser tomado pela volta.
+        assertEquals(20 * slow, timeline.video(20 * slow))
+        assertTrue(timeline.waiting)
+        timeline.resume()
+        timeline.video(20 * slow + 5_000_000)
+        assertFalse(timeline.waiting)
+        assertEquals(20 * slow + frame, timeline.durationUs)
+    }
 }

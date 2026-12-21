@@ -141,7 +141,11 @@ internal fun VideoFile(state: CameraState, viewModel: CameraViewModel) {
         FgChoiceRow("Quadro inteiro a cada", HelpIds.VIDEO_GOP, listOf(0.5, 1.0, 2.0), { if (it == 0.5) "½ s" else "${it.toInt()} s" }, { it == s.gopSeconds }) { choice -> viewModel.updatePrefs { it.copy(gopSeconds = choice) } }
     }
     FgGroup("Imagem") {
-        FgToggleRow("Estabilização", HelpIds.VIDEO_STABILIZATION, s.stabilization, "Tira o tremor da mão. Fecha um pouco o quadro.") { on -> viewModel.updateSettings { it.copy(stabilization = on) } }
+        FgToggleRow(
+            "Estabilização", HelpIds.VIDEO_STABILIZATION, s.stabilization && offer.canSteady,
+            if (offer.canSteady) "Tira o tremor da mão. Fecha um pouco o quadro." else "Nesta resolução e nesta taxa, a câmera só grava sem ela.",
+            enabled = offer.canSteady,
+        ) { on -> viewModel.updateSettings { it.copy(stabilization = on) } }
         FgDivider()
         FgToggleRow("Log (FG Flat)", HelpIds.VIDEO_LOG, s.logVideo, "Imagem de baixo contraste, para tratar a cor na edição. Grava sem look.") { on -> viewModel.updateSettings { it.copy(logVideo = on) } }
         if (s.logVideo) {

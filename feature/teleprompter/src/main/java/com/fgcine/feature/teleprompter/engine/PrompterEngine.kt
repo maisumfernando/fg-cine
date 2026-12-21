@@ -61,10 +61,12 @@ class PrompterEngine(val script: Script) {
 
     val pointer: Int get() = position.toInt().coerceIn(0, script.size)
 
-    private var startMs = -1L
     private var lastTickMs = -1L
+
+    /** Quanto o texto já correu nesta leitura: o tempo parado não conta. */
+    private var runningMs = 0L
     private var speakingMs = 0L
-    private var startPointer = 0
+    private var wordsRead = 0f
     private var pauseStartMs = -1L
     private var longPauses = 0
     private val dwellMs = HashMap<Int, Long>()
@@ -79,10 +81,6 @@ class PrompterEngine(val script: Script) {
 
     fun start(nowMs: Long) {
         running = true
-        if (startMs < 0) {
-            startMs = nowMs
-            startPointer = pointer
-        }
         lastTickMs = nowMs
         status = when {
             mode.listens -> PrompterStatus.OUVINDO
@@ -101,12 +99,15 @@ class PrompterEngine(val script: Script) {
         if (!running || !mode.listens) return null
         val state = aligner.hear(words, final)
         val target = state.pointer.toFloat()
+        val before = position
         position = when {
             state.event == AlignEvent.RETAKE || state.event == AlignEvent.RELOCATED || state.event == AlignEvent.SKIP -> target
             // No modo com ritmo, a rolagem pode ter andado um pouco à frente na pausa: a voz não puxa para trás.
             mode == ScrollMode.VOZ_RITMO -> maxOf(position, target)
             else -> target
         }
+        // Um salto no texto não é leitura.
+        if (state.event != AlignEvent.SKIP && state.event != AlignEvent.RELOCATED) wordsRead += (position - before).coerceAtLeast(0f)
         state.event?.let { events += PrompterEvent(nowMs, it, state.pointer) }
         status = when (state.status) {
             AlignStatus.TRACKING -> if (pointer >= script.size) PrompterStatus.FIM else PrompterStatus.SEGUINDO
@@ -125,7 +126,9 @@ class PrompterEngine(val script: Script) {
         val dt = if (lastTickMs < 0) 0L else (nowMs - lastTickMs).coerceIn(0, MAX_TICK_MS)
         lastTickMs = nowMs
         if (!running) return
+        runningMs += dt
         if (speaking) speakingMs += dt
+        val before = position
         when (mode) {
             ScrollMode.VELOCIDADE -> position += wordsPerMinute / 60_000f * dt
             ScrollMode.VOZ_RITMO -> {
@@ -138,6 +141,7 @@ class PrompterEngine(val script: Script) {
             else -> Unit
         }
         position = position.coerceIn(0f, script.size.toFloat())
+        wordsRead += (position - before).coerceAtLeast(0f)
         if (mode.listens) {
             if (!speaking && silenceMs >= LONG_PAUSE_MS) {
                 if (pauseStartMs < 0) {
@@ -158,6 +162,8 @@ class PrompterEngine(val script: Script) {
 
     fun jumpTo(word: Int) {
         val target = word.coerceIn(0, script.size)
+        // No Manual é assim que se lê; nos outros modos, é só uma mudança de lugar.
+        if (running && mode == ScrollMode.MANUAL) wordsRead += (target - position).coerceAtLeast(0f)
         position = target.toFloat()
         aligner.moveTo(target)
     }
@@ -172,9 +178,20 @@ class PrompterEngine(val script: Script) {
     /** Manual: anda uma frase (positivo) ou volta (negativo). */
     fun step(sentences: Int) = if (sentences >= 0) repeat(sentences) { nextSentence() } else repeat(-sentences) { previousSentence() }
 
-    fun stats(nowMs: Long): ReadingStats {
-        val duration = if (startMs < 0) 0L else nowMs - startMs
-        val read = (pointer - startPointer).coerceAtLeast(0)
+    /** A próxima leitura começa a contar do zero. */
+    fun forgetStats() {
+        runningMs = 0
+        speakingMs = 0
+        wordsRead = 0f
+        longPauses = 0
+        pauseStartMs = -1
+        dwellMs.clear()
+        events.clear()
+    }
+
+    fun stats(): ReadingStats {
+        val duration = runningMs
+        val read = wordsRead.toInt()
         val minutes = (if (speakingMs > 0) speakingMs else duration) / 60_000.0
         val wpm = if (minutes > 0.05) (read / minutes).toInt() else 0
         // Frase "travada": ficou na tela bem mais do que o ritmo médio pediria.

@@ -86,8 +86,34 @@ class TelasTest {
         runCatching { instrumentation.uiAutomation.let { it.serviceInfo = it.serviceInfo } }
     }
 
-    private fun shot(name: String, waitMs: Long = 700) {
+    /** O emulador desenha devagar: uma captura no meio de uma animação mostraria um defeito que não existe. */
+    private fun settle(limitMs: Long = 4_000) {
+        fun sample(): IntArray? {
+            val full = instrumentation.uiAutomation.takeScreenshot() ?: return null
+            val soft = full.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+            val small = android.graphics.Bitmap.createScaledBitmap(soft, SAMPLE_WIDTH, SAMPLE_WIDTH * soft.height / soft.width, true)
+            return IntArray(small.width * small.height).also { small.getPixels(it, 0, small.width, 0, 0, small.width, small.height) }
+        }
+        val until = System.currentTimeMillis() + limitMs
+        var before = sample() ?: return
+        while (System.currentTimeMillis() < until) {
+            Thread.sleep(180)
+            val now = sample() ?: return
+            val moved = now.indices.count { i -> kotlin.math.abs(android.graphics.Color.green(now[i]) - android.graphics.Color.green(before[i])) > 20 }
+            if (moved < now.size / 400) return
+            before = now
+        }
+    }
+
+    /** Espera uma gravação fechar ou uma foto sair: ocupada, a câmera não troca de modo. */
+    private fun waitFree(limitMs: Long = 40_000) {
+        val until = System.currentTimeMillis() + limitMs
+        while (System.currentTimeMillis() < until && camera.state.value.let { it.busy || it.capturing || it.developing > 0 }) Thread.sleep(150)
+    }
+
+    private fun shot(name: String, waitMs: Long = 700, still: Boolean = true) {
         Thread.sleep(waitMs)
+        if (still) settle()
         val file = File(folder, "$name.png")
         // A captura vem primeiro: procurar janelas do sistema leva segundos, e um aviso passageiro já teria sumido.
         device.takeScreenshot(file, 0.5f, 90)
@@ -120,6 +146,7 @@ class TelasTest {
     private fun go(text: String, next: String): Boolean {
         repeat(4) {
             tap(text)
+            readAgain()
             if (device.wait(Until.hasObject(By.text(next)), 2_500) == true) return true
         }
         return false
@@ -128,13 +155,15 @@ class TelasTest {
     /** Volta até [text] aparecer: com o teclado aberto, o primeiro Voltar só o fecha. */
     private fun backTo(text: String) {
         repeat(4) {
-            if (device.hasObject(By.text(text))) return
+            readAgain()
+            if (device.wait(Until.hasObject(By.text(text)), 1_500) == true) return
             device.pressBack()
             Thread.sleep(900)
         }
     }
 
     private fun mode(mode: CameraMode) {
+        waitFree()
         ui { camera.setMode(mode) }
         Thread.sleep(200)
         waitCamera()
@@ -250,14 +279,21 @@ class TelasTest {
                 tap("Voltar aos ajustes originais")
                 shot("c4_pergunta", 1_000)
                 tap("Cancelar")
-                Thread.sleep(500)
+                Thread.sleep(700)
             }
-            backTo("Ajustes")
+            ui { camera.openSettingsPage(SettingsPage.ROOT) }
+            Thread.sleep(500)
         }
         turn(90)
-        shot("c3_ajustes_deitado")
+        shot("c3_ajustes_deitado_esq")
+        ui { camera.openSettingsPage(SettingsPage.VIDEO) }
+        shot("c3_ajustes_video_deitado_esq")
         turn(0)
+        // O Voltar sai da página, depois dos ajustes, e a câmera continua aberta.
+        backTo("Uso")
         device.pressBack()
+        Thread.sleep(900)
+        assertTrue("o Voltar não fechou os ajustes", camera.state.value.panel == CameraPanel.NONE)
     }
 
     @Test
@@ -273,32 +309,36 @@ class TelasTest {
         ui { camera.snapshotWhileRecording() }
         Thread.sleep(1_200)
         ui { camera.togglePause() }
-        shot("d2_pausado", 1_200)
+        shot("d2_pausado", 1_200, still = false)
         ui { camera.togglePause() }
         Thread.sleep(1_200)
         ui { camera.setScreenDark(true) }
         shot("d2_tela_apagada", 900)
         ui { camera.setScreenDark(false) }
         ui { camera.toggleRecording() }
-        shot("d3_salvo", 2_000)
+        Thread.sleep(1_000)
+        waitFree()
+        shot("d3_salvo", 300)
         mode(CameraMode.FOTO)
         ui { camera.takePhoto() }
-        shot("d4_foto_tirada", 3_500)
+        Thread.sleep(500)
+        waitFree()
+        shot("d4_foto_tirada", 300)
         ui { camera.updatePrefs { it.copy(photoTimer = 10) } }
         ui { camera.takePhoto() }
-        shot("d5_temporizador", 1_500)
+        shot("d5_temporizador", 1_500, still = false)
         ui { camera.cancelTimer() }
         Thread.sleep(800)
         ui { camera.updatePrefs { it.copy(photoTimer = 0) } }
         mode(CameraMode.NOITE)
         ui { camera.takePhoto() }
-        shot("d6_noite", 500)
-        Thread.sleep(5_000)
+        shot("d6_noite", 1_200, still = false)
+        waitFree()
         mode(CameraMode.LUZ)
         ui { camera.shutter() }
-        shot("d7_luz_longa", 2_500)
+        shot("d7_luz_longa", 2_500, still = false)
         ui { camera.shutter() }
-        Thread.sleep(3_000)
+        Thread.sleep(1_000)
         mode(CameraMode.FOTO)
         tap("Galeria")
         shot("d8_visualizador", 2_500)
@@ -410,5 +450,10 @@ class TelasTest {
             device.executeShellCommand("settings put system font_scale 1.0")
             Thread.sleep(1_500)
         }
+    }
+
+    private companion object {
+        /** A largura da amostra que diz se a tela parou. */
+        const val SAMPLE_WIDTH = 120
     }
 }

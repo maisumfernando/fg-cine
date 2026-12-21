@@ -92,7 +92,7 @@ private fun tiles(state: CameraState, viewModel: CameraViewModel, nav: CameraNav
                 val next = Aspects.video[(Aspects.video.indexOfFirst { it.id == s.videoAspect } + 1) % Aspects.video.size].id
                 viewModel.updateSettings { it.copy(videoAspect = next) }
             })
-            add(Tile(FgIcons.Stabilization, "Estabilização", HelpIds.VIDEO_STABILIZATION, s.stabilization, enabled = free) { viewModel.updateSettings { it.copy(stabilization = !it.stabilization) } })
+            add(Tile(FgIcons.Stabilization, "Estabilização", HelpIds.VIDEO_STABILIZATION, s.stabilization && state.offer.canSteady, enabled = free && state.offer.canSteady) { viewModel.updateSettings { it.copy(stabilization = !it.stabilization) } })
         }
         if (state.recording) add(Tile(FgIcons.Moon, "Apagar a tela", HelpIds.VIDEO_SCREEN_OFF, false) {
             viewModel.closePanel()

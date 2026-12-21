@@ -70,11 +70,11 @@ import com.fgcine.designsystem.FgShapes
 import com.fgcine.designsystem.FgSlider
 import com.fgcine.designsystem.FgType
 import com.fgcine.designsystem.LocalHelpMode
+import com.fgcine.designsystem.LocalTurn
 import com.fgcine.designsystem.RotatedFrame
 import com.fgcine.designsystem.fadingEdges
 import com.fgcine.designsystem.fgControl
 import com.fgcine.designsystem.quarterTurn
-import com.fgcine.designsystem.turnFor
 import com.fgcine.feature.video.CameraState
 import com.fgcine.feature.video.CameraViewModel
 import kotlin.math.roundToInt
@@ -98,8 +98,6 @@ internal fun LooksDeck(state: CameraState, viewModel: CameraViewModel, orientati
         // Abrir os arquivos do celular tira a câmera da tela, e isso encerraria a gravação.
         if (state.busy) viewModel.showNotice(state.busyText("importar um look")) else importer.launch(arrayOf("*/*"))
     }
-    val turn = turnFor(orientation)
-    val sideways = turn == 90 || turn == -90
     val selected = state.looks.firstOrNull { it.id == state.settings.lookId }
     val all: List<Look?> = remember(state.looks) { listOf<Look?>(null) + state.looks }
     // Sair do painel nunca deixa a comparação presa no original.
@@ -108,6 +106,8 @@ internal fun LooksDeck(state: CameraState, viewModel: CameraViewModel, orientati
     // Um toque nos cantos do painel não pode focar a câmera que está atrás dele.
     Box(Modifier.fillMaxSize().background(FgColors.Black).pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }) {
         RotatedFrame(orientation, Modifier.fillMaxSize()) {
+            val turn = LocalTurn.current
+            val sideways = turn == 90 || turn == -90
             Column(Modifier.fillMaxSize().padding(freePadding(turn, 0f, bottomInset))) {
                 Row(Modifier.fillMaxWidth().height(48.dp).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(selected?.name ?: "Natural", style = FgType.Section, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))

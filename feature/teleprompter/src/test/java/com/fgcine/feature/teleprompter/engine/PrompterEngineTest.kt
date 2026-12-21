@@ -88,9 +88,48 @@ class PrompterEngineTest {
             t += 50
             engine.tick(t, speaking = true, silenceMs = 0)
         }
-        val stats = engine.stats(t)
+        val stats = engine.stats()
         assertTrue(stats.wordsRead >= 19)
         assertEquals(120, stats.wordsPerMinute, 10)
+    }
+
+    @Test
+    fun aPauseInTheMiddleIsNotPartOfTheReading() {
+        val engine = PrompterEngine(script).apply { mode = ScrollMode.VELOCIDADE; wordsPerMinute = 120f }
+        engine.start(0)
+        var t = 0L
+        repeat(60) {
+            t += 50
+            engine.tick(t, speaking = false, silenceMs = 0)
+        }
+        engine.pause()
+        // Dez minutos até a próxima tomada.
+        t += 600_000
+        engine.tick(t, speaking = false, silenceMs = 0)
+        engine.start(t)
+        repeat(60) {
+            t += 50
+            engine.tick(t, speaking = false, silenceMs = 0)
+        }
+        val stats = engine.stats()
+        assertEquals(6_000L.toInt(), stats.durationMs.toInt(), 100)
+        assertEquals(12, stats.wordsRead, 1)
+        assertEquals(120, stats.wordsPerMinute, 10)
+        // Depois do resumo, a leitura seguinte começa do zero.
+        engine.forgetStats()
+        assertEquals(0, engine.stats().wordsRead)
+        assertEquals(0L, engine.stats().durationMs)
+    }
+
+    @Test
+    fun jumpingAheadIsNotReading() {
+        val engine = PrompterEngine(script)
+        engine.start(0)
+        engine.jumpTo(10)
+        assertEquals(0, engine.stats().wordsRead)
+        engine.mode = ScrollMode.MANUAL
+        engine.jumpTo(14)
+        assertEquals(4, engine.stats().wordsRead)
     }
 
     private fun assertEquals(expected: Int, actual: Int, delta: Int) = assertTrue("$actual longe de $expected", kotlin.math.abs(expected - actual) <= delta)

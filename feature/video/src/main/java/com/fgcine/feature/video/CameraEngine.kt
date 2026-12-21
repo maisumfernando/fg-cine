@@ -42,6 +42,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.abs
 
 /** O que a câmera deve estar pronta para fazer. Mudar isto remonta a sessão. */
@@ -59,7 +60,10 @@ sealed interface CameraJob {
         val recipe: VendorRecipe,
         val stabilization: Boolean,
         override val aspect: Float,
-    ) : CameraJob
+    ) : CameraJob {
+        /** A estabilização foi pedida e este formato existe com ela. */
+        val steady: Boolean get() = stabilization && recipe.steady
+    }
 
     data class Slow(val width: Int, val height: Int, val fps: Int, val mime: String, val bitrateBps: Int) : CameraJob {
         override val aspect: Float get() = width.toFloat() / height
@@ -133,6 +137,9 @@ class CameraEngine(private val context: Context, val audioHub: AudioHub = AudioH
     /** Recorte atual (fração da largura e da altura do quadro da câmera), para o toque focar no lugar certo. */
     private var cropS = 1f
     private var cropT = 1f
+
+    /** No caminho direto, a parte do visor que o arquivo mostra (ver [FormatRoute.viewCrop]). */
+    private var viewCrop = 1f
 
     @Volatile private var halfAuto: HalfAutoExposure? = null
     @Volatile private var brightness = 0f
@@ -210,6 +217,7 @@ class CameraEngine(private val context: Context, val audioHub: AudioHub = AudioH
         jpegReader = null
         encoderInput = null
         bigSurface = null
+        viewCrop = 1f
         try {
             sensorOrientation = chars.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 90
             isFront = chars.get(CameraCharacteristics.LENS_FACING) == CameraMetadata.LENS_FACING_FRONT
@@ -230,6 +238,7 @@ class CameraEngine(private val context: Context, val audioHub: AudioHub = AudioH
             // Só depois que a sessão nova existe (ou falhou) as saídas da antiga deixam de ser usadas.
             oldReader?.close()
             oldInput?.release()
+            pipeline.closeOldBridge()
         }
     }
 
@@ -245,8 +254,8 @@ class CameraEngine(private val context: Context, val audioHub: AudioHub = AudioH
 
     private fun applyCrop(streamAspect: Float, wantedAspect: Float) {
         val (s, t) = Aspects.crop(streamAspect, wantedAspect)
-        cropS = s / framing.crop
-        cropT = t / framing.crop
+        cropS = s / framing.crop * viewCrop
+        cropT = t / framing.crop * viewCrop
         pipeline.setCrop(cropS, cropT)
     }
 
@@ -254,16 +263,22 @@ class CameraEngine(private val context: Context, val audioHub: AudioHub = AudioH
      * O caminho comum. Parada, a câmera só precisa encher o visor: produzir 4K sem gravar é o que mais esquenta. Por
      * isso as traseiras abrem com dois fluxos (visor pequeno e gravação grande). A frontal abre com um só: no Pura 80
      * Pro ela travava com os dois. Uma câmera que recusou os dois fluxos uma vez não é tentada de novo.
+     *
+     * Pela ponte, o fluxo grande chega à câmera como o de um codificador, e com ele a frontal sempre aceitou o do visor.
      */
     private suspend fun openThroughGpu(id: String, chars: CameraCharacteristics, wanted: CameraJob.Video) {
         val fast = wanted.route.kind == RouteKind.ALTA_VELOCIDADE
+        val bridged = wanted.route.bridged
         val aspect = wanted.width.toFloat() / wanted.height
         val cameraFps = if (fast) wanted.route.cameraFps else wanted.fps
         applyCrop(aspect, wanted.aspect)
-        val big = pipeline.configureInput(wanted.width, wanted.height, if (fast) HIGH_SPEED_VIEW_FPS else wanted.fps)
-        val params = request(cameraFps, aspect).copy(stabilization = wanted.stabilization && !fast, recipe = if (fast) VendorRecipe.PLAIN else wanted.recipe)
-        val small = if (fast || isFront) null else viewSize(chars, wanted.width, wanted.height)
-        openWithView(id, small, big, params, "${wanted.width}x${wanted.height}", fast)
+        val big = pipeline.configureInput(
+            wanted.width, wanted.height, if (fast) HIGH_SPEED_VIEW_FPS else wanted.fps,
+            sensorClock = if (bridged) ({ camera.recentSensorTimestampsNs().lastOrNull() ?: 0L }) else null,
+        )
+        val params = request(cameraFps, aspect).copy(stabilization = wanted.steady && !fast, recipe = if (fast) VendorRecipe.PLAIN else wanted.recipe)
+        val small = if (fast || isFront && !bridged) null else viewSize(chars, wanted.width, wanted.height)
+        openWithView(id, small, big, params, "${wanted.width}x${wanted.height}" + if (bridged) "_ponte" else "", fast)
     }
 
     private suspend fun openWithView(id: String, small: Size?, big: Surface, params: StreamRequest, sizeKey: String, highSpeed: Boolean = false) {
@@ -295,10 +310,11 @@ class CameraEngine(private val context: Context, val audioHub: AudioHub = AudioH
     /** Da câmera direto ao codificador, com um fluxo pequeno para o visor. Não há como recortar nem pôr look. */
     private suspend fun openDirect(chars: CameraCharacteristics, wanted: CameraJob.Video) {
         val aspect = wanted.width.toFloat() / wanted.height
+        viewCrop = wanted.route.viewCrop.coerceIn(0.4f, 1f)
         applyCrop(aspect, aspect)
         val view = viewSize(chars, wanted.width, wanted.height) ?: Size(wanted.width / 2, wanted.height / 2)
         val surface = pipeline.configureInput(view.width, view.height, wanted.fps)
-        val params = request(wanted.fps, aspect).copy(stabilization = wanted.stabilization, recipe = wanted.recipe)
+        val params = request(wanted.fps, aspect).copy(stabilization = wanted.steady, recipe = wanted.recipe)
         openWithEncoder(surface, params, VideoEncoderConfig(wanted.mime, wanted.width, wanted.height, wanted.fps, wanted.bitrateBps, 1.0), highSpeed = false)
     }
 
@@ -565,17 +581,23 @@ class CameraEngine(private val context: Context, val audioHub: AudioHub = AudioH
         val byHand = obeysManual()
         if (byHand) camera.update { it.copy(manual = ManualControls(iso = plan.iso, exposureNs = plan.exposureNs, kelvin = before?.kelvin, focusDiopters = before?.focusDiopters)) }
         bigSurface?.let { big -> camera.setLive(listOf(big, checkNotNull(viewSurface))) }
+        val movedAt = AtomicLong(SystemClock.elapsedRealtime())
         try {
             pipeline.stack(
                 plan.frames,
                 plan.lift,
                 accepts = { !byHand || abs((camera.lastCapture.exposureNs ?: 0L) - plan.exposureNs) < plan.exposureNs / 10 },
-                onProgress = { onProgress(it, plan.frames) },
+                onProgress = {
+                    movedAt.set(SystemClock.elapsedRealtime())
+                    onProgress(it, plan.frames)
+                },
                 onDone = { done.complete(it) },
             )
-            val limit = NIGHT_PATIENCE_MS + plan.frames * plan.exposureNs / 1_000_000 * 3
-            val frame = withTimeoutOrNull(limit) { done.await() }
-            if (frame == null) pipeline.cancelStack()
+            // Enquanto os quadros se somam, vale esperar, por mais devagar que seja; só a falta deles encerra.
+            val patience = NIGHT_PATIENCE_MS + plan.exposureNs / 1_000_000 * 4
+            while (!done.isCompleted && SystemClock.elapsedRealtime() - movedAt.get() < patience) delay(40)
+            if (!done.isCompleted) pipeline.cancelStack()
+            val frame = withTimeoutOrNull(PHOTO_TIMEOUT_MS) { done.await() }
             return frame?.let { raw(null, it, turn) }
         } finally {
             camera.update { it.copy(manual = before) }
@@ -654,7 +676,7 @@ class CameraEngine(private val context: Context, val audioHub: AudioHub = AudioH
     }
 
     private fun directRequest(): StreamRequest = when (val wanted = checkNotNull(job)) {
-        is CameraJob.Video -> request(wanted.fps, wanted.width.toFloat() / wanted.height).copy(stabilization = wanted.stabilization, recipe = wanted.recipe)
+        is CameraJob.Video -> request(wanted.fps, wanted.width.toFloat() / wanted.height).copy(stabilization = wanted.steady, recipe = wanted.recipe)
         is CameraJob.Slow -> request(wanted.fps, wanted.aspect)
         else -> error("Este modo não grava vídeo.")
     }
@@ -671,6 +693,7 @@ class CameraEngine(private val context: Context, val audioHub: AudioHub = AudioH
                 wanted.mime, wanted.bitrateBps, request.gopSeconds, rotation, wanted.route.kind, wanted.recipe.id,
                 withAudio = request.withAudio && request.lapseSpeed == 0, request.audioKbps, request.baseName, request.project, request.private, request.flat && !direct,
                 lapseIntervalNs = if (request.lapseSpeed > 0) FormatRules.lapseIntervalNs(request.lapseSpeed) else 0L,
+                beyondAnnounced = wanted.route.beyondAnnounced,
             )
         }
         is CameraJob.Slow -> ClipPlan(

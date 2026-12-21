@@ -50,6 +50,8 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fgcine.core.help.HelpIds
 import com.fgcine.designsystem.FgAsk
@@ -252,7 +254,6 @@ private val MARKUP = listOf(
 fun ScriptEditorScreen(viewModel: TeleprompterViewModel, doc: ScriptDoc?, onDone: () -> Unit, onUse: () -> Unit) {
     var title by rememberSaveable { mutableStateOf(doc?.title.orEmpty()) }
     var folder by rememberSaveable { mutableStateOf(doc?.folder.orEmpty()) }
-    // O texto inteiro volta depois de o sistema fechar o app em segundo plano: perder um roteiro digitado não é aceitável.
     var body by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(doc?.text.orEmpty())) }
     var history by remember { mutableStateOf(false) }
     var saved by remember { mutableStateOf(doc) }
@@ -275,6 +276,8 @@ fun ScriptEditorScreen(viewModel: TeleprompterViewModel, doc: ScriptDoc?, onDone
         onDone()
     }
     BackHandler { if (history) history = false else leave() }
+    // Quem sai para outro app pode não voltar, e o sistema pode fechar este: perder um roteiro digitado não é aceitável.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { if (changed) save() }
 
     fun insert(snippet: String) {
         val selection = body.selection

@@ -50,12 +50,14 @@ object HuaweiKeys {
  * Um jeito de pedir uma taxa que a câmera não anuncia. Cada aparelho responde a um pedido diferente, e só medindo
  * se sabe qual: o app tenta um por um e guarda o que entregou a taxa e a imagem certas.
  * @param manualTiming desliga a exposição automática da câmera e pede a duração exata de cada quadro.
+ * @param steady falso pede sem a estabilização eletrônica: ela dá trabalho à câmera, e há taxas que só cabem sem ele.
  */
 data class VendorRecipe(
     val id: String,
     val tags: Map<String, VendorValue> = emptyMap(),
     val sessionType: Int = SessionConfiguration.SESSION_REGULAR,
     val manualTiming: Boolean = false,
+    val steady: Boolean = true,
 ) {
     companion object {
         /** O pedido comum, sem nada de fabricante. */
@@ -81,13 +83,16 @@ data class VendorRecipe(
                 VendorRecipe("taxa", rate),
                 VendorRecipe("video", rate + scene(HuaweiKeys.SCENE_NORMAL_VIDEO)),
                 VendorRecipe("video_fixo", rate + fixed + scene(HuaweiKeys.SCENE_NORMAL_VIDEO)),
+                VendorRecipe("comum_solto", steady = false),
+                VendorRecipe("video_fixo_solto", rate + fixed + scene(HuaweiKeys.SCENE_NORMAL_VIDEO), steady = false),
                 VendorRecipe("video_sistema", rate + fixed + system + scene(HuaweiKeys.SCENE_NORMAL_VIDEO)),
                 VendorRecipe("video_kit", rate + fixed + kit + scene(HuaweiKeys.SCENE_NORMAL_VIDEO)),
                 VendorRecipe("video_grande", rate + fixed + large + scene(HuaweiKeys.SCENE_NORMAL_VIDEO)),
+                VendorRecipe("video_grande_solto", rate + fixed + large + scene(HuaweiKeys.SCENE_NORMAL_VIDEO), steady = false),
                 VendorRecipe("video_grande_sistema", rate + fixed + large + system + kit + scene(HuaweiKeys.SCENE_NORMAL_VIDEO)),
                 VendorRecipe("video_pro", rate + fixed + scene(HuaweiKeys.SCENE_PRO_VIDEO)),
                 VendorRecipe("video_pro_grande", rate + fixed + large + system + scene(HuaweiKeys.SCENE_PRO_VIDEO)),
-                VendorRecipe("tempo_manual", rate + fixed + scene(HuaweiKeys.SCENE_NORMAL_VIDEO), manualTiming = true),
+                VendorRecipe("tempo_manual", rate + fixed + scene(HuaweiKeys.SCENE_NORMAL_VIDEO), manualTiming = true, steady = false),
             )
         }
 

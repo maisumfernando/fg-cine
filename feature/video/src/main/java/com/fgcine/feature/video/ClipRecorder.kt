@@ -58,6 +58,8 @@ data class ClipPlan(
     val flat: Boolean = false,
     val playbackFactor: Double = 1.0,
     val lapseIntervalNs: Long = 0L,
+    /** A câmera não anuncia este formato: se a imagem sair estragada, ele sai da lista. */
+    val beyondAnnounced: Boolean = false,
 ) {
     val direct: Boolean get() = route == RouteKind.DIRETO
     val lapse: Boolean get() = lapseIntervalNs > 0

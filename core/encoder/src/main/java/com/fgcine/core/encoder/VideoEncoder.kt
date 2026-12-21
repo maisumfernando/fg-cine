@@ -39,6 +39,7 @@ class VideoEncoder(
     private val thread = HandlerThread("fg-encoder-video").apply { start() }
     private val handler = Handler(thread.looper)
     private val finished = CountDownLatch(1)
+    @Volatile private var delivered = 0
     private var codec: MediaCodec? = null
 
     lateinit var inputSurface: Surface
@@ -89,6 +90,7 @@ class VideoEncoder(
         }
 
         override fun onOutputBufferAvailable(c: MediaCodec, index: Int, info: MediaCodec.BufferInfo) {
+            delivered++
             runCatching {
                 c.getOutputBuffer(index)?.let { muxer.writeVideo(it, info) }
                 if (info.size > 0 && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) onFrameEncoded?.invoke(info.presentationTimeUs * 1_000)
@@ -108,10 +110,15 @@ class VideoEncoder(
         runCatching { codec?.setParameters(Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0) }) }
     }
 
-    /** Pede o fim e espera os quadros a caminho saírem. */
+    /** Pede o fim e espera os quadros a caminho saírem. Enquanto eles saem, vale esperar: desistir cortaria o fim do vídeo. */
     fun finish() {
-        val ended = runCatching { codec?.signalEndOfInputStream() }.isSuccess
-        if (ended) finished.await(FINISH_TIMEOUT_S, TimeUnit.SECONDS)
+        if (runCatching { codec?.signalEndOfInputStream() }.isFailure) return
+        var before: Int
+        var waits = 0
+        do {
+            before = delivered
+            if (finished.await(FINISH_STALL_S, TimeUnit.SECONDS)) return
+        } while (delivered != before && ++waits < FINISH_WAITS)
     }
 
     fun release() {
@@ -126,7 +133,9 @@ class VideoEncoder(
     private enum class Detail { FULL, COLOR, BASIC }
 
     companion object {
-        private const val FINISH_TIMEOUT_S = 4L
+        /** Quanto esperar sem que saia nenhum quadro, e quantas vezes recomeçar essa espera. */
+        private const val FINISH_STALL_S = 4L
+        private const val FINISH_WAITS = 5
         private const val KEY_MAX_FPS_TO_ENCODER = "max-fps-to-encoder"
 
         private fun format(config: VideoEncoderConfig, bitrateBps: Int, detail: Detail, codec: MediaCodec): MediaFormat =

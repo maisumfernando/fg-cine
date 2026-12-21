@@ -460,7 +460,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun recipeFor(route: FormatRoute, s: VideoSettings): VendorRecipe {
-        if (route.kind == RouteKind.DIRETO) return VendorRecipe.byId(route.recipe, s.width, s.height, s.fps) ?: VendorRecipe.PLAIN
+        if (route.beyondAnnounced) return VendorRecipe.byId(route.recipe, s.width, s.height, s.fps) ?: VendorRecipe.PLAIN
         val tag = overrides.videoFpsTag
         if (tag == null || !s.keepRateWhenHot || memory.rateKeyIsBad) return VendorRecipe.PLAIN
         return VendorRecipe(FormatMemory.RATE_RECIPE, mapOf(tag to VendorValue.Number(s.fps)))
@@ -486,7 +486,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         val mode = _state.value.mode
         val settings = effective(requested, camera, mode)
         val job = jobFor(mode, camera, settings)
-        usedRateKey = job is CameraJob.Video && job.route.kind == RouteKind.GPU && job.recipe != VendorRecipe.PLAIN
+        usedRateKey = job is CameraJob.Video && !job.route.beyondAnnounced && job.recipe != VendorRecipe.PLAIN
         _state.update { it.copy(ready = false, cameraProblem = null, focus = FocusState.FOLLOWING, settings = settings, isFront = camera.isFront, viewAspect = job.aspect, quickEv = 0, offer = offer(camera, settings, job)) }
         val model = zoomModel()
         val macro = _state.value.macroActive && camera.id == _state.value.macroLens?.cameraId
@@ -534,7 +534,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Um formato além do anúncio que passou a não abrir sai da lista: insistir nele deixaria o app sem imagem. */
     private fun refusedBeyondAnnounced(camera: CameraFacts, job: CameraJob): Boolean {
-        if (job !is CameraJob.Video || job.route.kind != RouteKind.DIRETO) return false
+        if (job !is CameraJob.Video || !job.route.beyondAnnounced) return false
         memory.refuse(camera.id, job.width, job.height, job.fps)
         warn("${FormatRules.label(job.width, job.height)} a ${job.fps} não abriu nesta câmera e saiu da lista. Voltei para um formato que funciona.")
         return true
@@ -562,6 +562,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
                 is CameraJob.Slow -> RouteKind.DIRETO
                 else -> RouteKind.GPU
             },
+            canSteady = job !is CameraJob.Video || job.recipe.steady && job.route.kind != RouteKind.ALTA_VELOCIDADE,
             bitrateBps = used,
             megabytesPerMinute = StorageMath.megabytesPerMinute(used),
             bitrateCapMbps = if (VideoOptions.qualityIsCapped(s, maxBitrate)) maxBitrate / 1_000_000 else 0,
@@ -909,7 +910,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         true
     } == true
 
-    private fun photoName() = "IMG_" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS", Locale.ROOT)) + "_FG"
+    private fun photoName() = ClipNaming.photoName(LocalDateTime.now())
 
     private fun finishFor(s: CameraState): PhotoFinish {
         val project = s.settings.projectName.trim()
@@ -1109,7 +1110,8 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun answerMask(frame: ByteBuffer) {
-        val result = runCatching { (people ?: PersonMask(getApplication()).also { people = it }).find(frame, live = true) }.getOrNull()
+        val result = runCatching { (people ?: PersonMask(getApplication()).also { people = it }).find(frame, live = true) }
+            .onFailure { if (_state.value.seesPerson) Log.w(LOG_TAG, "a pessoa do retrato nao foi procurada", it) }.getOrNull()
         val sees = result?.hasPerson == true
         if (_state.value.seesPerson != sees) _state.update { it.copy(seesPerson = sees) }
         // Sem ninguém na cena, tudo é "pessoa": a imagem fica nítida em vez de virar um borrão.
@@ -1294,7 +1296,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         if (verdict != ImageVerdict.CORROMPIDA && verdict != ImageVerdict.SEM_QUADRO) return
         val plan = result.plan
         val culprit = when {
-            plan.route == RouteKind.DIRETO && !plan.slow -> {
+            plan.beyondAnnounced -> {
                 memory.refuse(plan.cameraId, plan.width, plan.height, plan.fps)
                 "${FormatRules.label(plan.width, plan.height)} a ${plan.fps} saiu da lista desta câmera."
             }

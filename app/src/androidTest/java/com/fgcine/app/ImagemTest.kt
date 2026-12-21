@@ -155,7 +155,7 @@ class ImagemTest {
 
     // ---------- o caminho ao vivo ----------
 
-    private class Feed(val pipeline: GlVideoPipeline, val surface: Surface, val draw: (Canvas, Int) -> Unit) {
+    private class Feed(val surface: Surface, val draw: (Canvas, Int) -> Unit, val hardware: Boolean = false) {
         private val thread = HandlerThread("desenho").apply { start() }
         private val handler = Handler(thread.looper)
         @Volatile private var going = true
@@ -164,7 +164,7 @@ class ImagemTest {
             override fun run() {
                 if (!going) return
                 runCatching {
-                    val canvas = surface.lockCanvas(null)
+                    val canvas = if (hardware) surface.lockHardwareCanvas() else surface.lockCanvas(null)
                     draw(canvas, n++)
                     surface.unlockCanvasAndPost(canvas)
                 }.onFailure { Log.w(TAG, "quadro", it) }
@@ -185,7 +185,7 @@ class ImagemTest {
         val pipeline = GlVideoPipeline()
         pipeline.start()
         val surface = pipeline.configureInput(width, height, 30)
-        val feed = Feed(pipeline, surface, draw).start()
+        val feed = Feed(surface, draw).start()
         try {
             Thread.sleep(500)
             return block(pipeline)
@@ -222,6 +222,34 @@ class ImagemTest {
         keep("fluxo_look", graded)
         assertEquals(640 to 720, graded.width to graded.height)
         assertEquals(listOf("azul", "verde", "vermelho", "ciano"), quarters(graded))
+    }
+
+    /** A outra porta da GPU: a que se apresenta à câmera como um codificador, para alcançar o que ela não anuncia. */
+    @Test
+    fun aPonteEntregaOsQuadrosEDevolveALugarAEntradaComum() {
+        val pipeline = GlVideoPipeline()
+        pipeline.start()
+        var feed = Feed(pipeline.configureInput(1_280, 720, 30, sensorClock = { 0L }), { canvas, _ -> paint(canvas, 1_280, 720) }, hardware = true).start()
+        try {
+            Thread.sleep(900)
+            val still = answer { pipeline.requestStill(it) }
+            keep("ponte", still)
+            Log.i(TAG, "ponte: ${quarters(still)}, falha: ${pipeline.lastError}, quadros por segundo: ${pipeline.inputMeter.recentFps()}")
+            assertEquals(expected(0, false), quarters(still))
+            assertTrue("a ponte entregou um quadro só", pipeline.inputMeter.recentFps() > 3.0)
+            feed.stop()
+            val plain = pipeline.configureInput(640, 480, 30)
+            pipeline.closeOldBridge()
+            feed = Feed(plain, { canvas, _ -> paint(canvas, 640, 480) }).start()
+            Thread.sleep(600)
+            val again = answer { pipeline.requestStill(it) }
+            assertEquals(640 to 480, again.width to again.height)
+            assertEquals(expected(0, false), quarters(again))
+        } finally {
+            Log.i(TAG, "última falha da GPU: ${pipeline.lastError}")
+            feed.stop()
+            pipeline.release()
+        }
     }
 
     @Test

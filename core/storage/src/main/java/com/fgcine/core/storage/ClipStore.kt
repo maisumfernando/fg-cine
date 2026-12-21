@@ -180,23 +180,26 @@ class ClipStore(private val context: Context) {
      * câmera mostra. Nulo se não há nada (ou se tudo foi apagado).
      */
     fun latestCapture(): Uri? {
-        var best: Pair<Long, Uri>? = null
-        fun offer(timeMs: Long, uri: Uri) {
-            if (timeMs > (best?.first ?: Long.MIN_VALUE)) best = timeMs to uri
-        }
+        val found = ArrayList<Triple<Long, String, Uri>>()
         for (collection in listOf(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, MediaStore.Images.Media.EXTERNAL_CONTENT_URI)) {
             runCatching {
                 resolver.query(
                     collection,
-                    arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DATE_ADDED),
+                    arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DATE_ADDED, MediaStore.MediaColumns.DATE_TAKEN, MediaStore.MediaColumns.DISPLAY_NAME),
                     "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ? AND ${MediaStore.MediaColumns.RELATIVE_PATH} NOT LIKE ?",
                     arrayOf("DCIM/FGCine/%", "%Diagnostico%"),
                     "${MediaStore.MediaColumns.DATE_ADDED} DESC",
-                )?.use { c -> if (c.moveToFirst()) offer(c.getLong(1) * 1000, ContentUris.withAppendedId(collection, c.getLong(0))) }
+                )?.use { c ->
+                    // Os que entraram por último nem sempre são os mais novos: um deles pode ter saído do álbum privado.
+                    while (c.moveToNext() && c.position < LATEST_LOOK) {
+                        val name = c.getString(3).orEmpty()
+                        found += Triple(ClipNaming.takenAt(name, c.getLong(2), c.getLong(1) * 1000), name, ContentUris.withAppendedId(collection, c.getLong(0)))
+                    }
+                }
             }
         }
-        runCatching { privates.list().maxByOrNull { it.lastModified() } }.getOrNull()?.let { offer(it.lastModified(), Uri.fromFile(it)) }
-        return best?.second
+        runCatching { privates.list().maxByOrNull { it.lastModified() } }.getOrNull()?.let { found += Triple(ClipNaming.takenAt(it.name, 0, it.lastModified()), it.name, Uri.fromFile(it)) }
+        return found.maxWithOrNull(compareBy({ it.first }, { it.second }))?.third
     }
 
     fun freeBytes(): Long = runCatching {
@@ -205,6 +208,9 @@ class ClipStore(private val context: Context) {
     }.getOrDefault(0L)
 
     private companion object {
+        /** Quantos dos últimos arquivos olhar para achar a captura mais nova. */
+        const val LATEST_LOOK = 60
+
         /** Os clipes que este processo está gravando agora: não são restos de uma queda. */
         val recording: MutableSet<Uri> = java.util.Collections.synchronizedSet(HashSet())
     }

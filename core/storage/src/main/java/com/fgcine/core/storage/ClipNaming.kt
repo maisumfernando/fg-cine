@@ -1,15 +1,33 @@
 package com.fgcine.core.storage
 
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /** Nome de clipe no padrão de cinema da seção 21.1: rolo, clipe e data. */
 object ClipNaming {
     private val dateFormat = DateTimeFormatter.ofPattern("yyyyMMdd", Locale.ROOT)
+    private val photoFormat = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS", Locale.ROOT)
+    private val PHOTO_TIME = Regex("IMG_\\d{8}_\\d{6}_\\d{3}")
 
     fun baseName(roll: Int, clip: Int, date: LocalDate): String =
         "A%03d_C%03d_%s_FG".format(Locale.ROOT, roll, clip, date.format(dateFormat))
+
+    /** O nome de uma foto diz o instante dela, até os milésimos. */
+    fun photoName(at: LocalDateTime): String = "IMG_" + at.format(photoFormat) + "_FG"
+
+    /**
+     * Quando a captura foi feita. O nome da foto vale mais que as datas do sistema: ao passar do álbum privado para a
+     * galeria do celular, o Android conta o arquivo como novo, e uma foto da semana passada apareceria em "Hoje".
+     * @param takenMs a data que o Android leu do arquivo; zero se não leu.
+     * @param addedMs quando o arquivo entrou na galeria.
+     */
+    fun takenAt(name: String, takenMs: Long, addedMs: Long, zone: ZoneId = ZoneId.systemDefault()): Long {
+        val named = PHOTO_TIME.find(name)?.let { runCatching { LocalDateTime.parse(it.value.removePrefix("IMG_"), photoFormat).atZone(zone).toInstant().toEpochMilli() }.getOrNull() }
+        return named ?: takenMs.takeIf { it > 0 } ?: addedMs
+    }
 
     /** Nome de pasta seguro para o projeto. */
     fun folder(project: String): String {

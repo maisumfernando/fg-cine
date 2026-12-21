@@ -1,5 +1,6 @@
 package com.fgcine.app.gallery
 
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -62,6 +63,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fgcine.core.help.HelpIds
@@ -96,10 +98,12 @@ import java.util.Locale
 /**
  * A galeria do FG Cine. O título escolhe o álbum e o trilho escolhe o tipo: um filtro em cada lugar, sem dois iguais
  * brigando. Toque abre em tela cheia; segurar começa a escolher vários.
- * @param startAtLatest veio da miniatura da câmera: abre já na captura mais nova, e Voltar retorna à câmera.
+ * @param newest a captura que a miniatura da câmera mostra. Ela pode mudar com a galeria aberta: uma foto ainda estava
+ * sendo montada.
+ * @param startAtNewest veio da miniatura da câmera: abre já nessa captura, e Voltar retorna à câmera.
  */
 @Composable
-fun GalleryScreen(viewModel: GalleryViewModel, startAtLatest: Boolean, onBack: () -> Unit, onOpen: (MediaItem) -> Unit, onShare: (List<MediaItem>) -> Unit) {
+fun GalleryScreen(viewModel: GalleryViewModel, newest: Uri?, startAtNewest: Boolean, onBack: () -> Unit, onOpen: (MediaItem) -> Unit, onShare: (List<MediaItem>) -> Unit) {
     val items by viewModel.items.collectAsStateWithLifecycle()
     val busy by viewModel.busy.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
@@ -112,12 +116,13 @@ fun GalleryScreen(viewModel: GalleryViewModel, startAtLatest: Boolean, onBack: (
     var details by remember { mutableStateOf<MediaItem?>(null) }
     var erasing by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
     // Veio da miniatura da câmera: enquanto for assim, não há grade por trás, e fechar volta para a câmera.
-    var fromCamera by remember { mutableStateOf(startAtLatest) }
+    var fromCamera by remember { mutableStateOf(startAtNewest) }
     val loadsAtEntry = remember { viewModel.loads.value }
-    LaunchedEffect(Unit) { viewModel.refresh() }
+    LaunchedEffect(newest) { viewModel.refresh() }
     LaunchedEffect(loads) {
         if (fromCamera && viewing == null && loads > loadsAtEntry) {
-            if (viewModel.items.value.isNotEmpty()) viewing = 0 else fromCamera = false
+            val list = viewModel.items.value
+            if (list.isNotEmpty()) viewing = list.indexOfFirst { it.isAt(newest) }.coerceAtLeast(0) else fromCamera = false
         }
     }
     // O aviso de resultado some sozinho; o de andamento fica enquanto durar.
@@ -178,14 +183,13 @@ fun GalleryScreen(viewModel: GalleryViewModel, startAtLatest: Boolean, onBack: (
                     }
                 }
                 Box(Modifier.weight(1f)) {
-                    if (shown.isEmpty() && loads > 0) {
-                        if (items.isEmpty()) {
-                            FgEmpty(FgIcons.Camera, "Nenhuma captura ainda", "As fotos e os vídeos que você fizer com o FG Cine aparecem aqui.") { FgButton("Abrir a câmera", HelpIds.GENERAL_BACK, onBack) }
-                        } else {
-                            FgEmpty(FgIcons.Gallery, if (filter == GalleryFilter.VIDEOS) "Nenhum vídeo aqui" else "Nenhuma foto aqui", "Escolha “Tudo” para ver o resto${if (album != null) " deste álbum" else ""}.")
-                        }
+                    // A grade vazia ficaria por cima do aviso e tomaria o toque do botão dele.
+                    when {
+                        shown.isNotEmpty() -> Grid(shown, viewModel, chosen, bottomSpace = if (selection != null) 84f else 0f, onOpen = { viewing = it }) { chosen = it }
+                        loads == loadsAtEntry -> Unit
+                        items.isEmpty() -> FgEmpty(FgIcons.Camera, "Nenhuma captura ainda", "As fotos e os vídeos que você fizer com o FG Cine aparecem aqui.") { FgButton("Abrir a câmera", HelpIds.GENERAL_BACK, onBack) }
+                        else -> FgEmpty(FgIcons.Gallery, if (filter == GalleryFilter.VIDEOS) "Nenhum vídeo aqui" else "Nenhuma foto aqui", "Escolha “Tudo” para ver o resto${if (album != null) " deste álbum" else ""}.")
                     }
-                    Grid(shown, viewModel, chosen, bottomSpace = if (selection != null) 84f else 0f, onOpen = { viewing = it }) { chosen = it }
                     androidx.compose.animation.AnimatedVisibility(
                         selection != null, Modifier.align(Alignment.BottomCenter),
                         enter = slideInVertically(FgMotion.sheetOffset) { it } + fadeIn(), exit = slideOutVertically(FgMotion.sheetOffset) { it } + fadeOut(),
@@ -200,6 +204,7 @@ fun GalleryScreen(viewModel: GalleryViewModel, startAtLatest: Boolean, onBack: (
         viewing?.let { start ->
             Viewer(
                 shown, start, viewModel,
+                follow = if (fromCamera) newest else null,
                 onClose = { closeViewer() },
                 onGrid = if (fromCamera) { { showGrid() } } else null,
                 onOptions = { details = it },
@@ -322,7 +327,8 @@ private fun Thumb(item: MediaItem, viewModel: GalleryViewModel, picked: Boolean?
                 onLongClick = onLongClick,
             )
             .background(if (picked == true) FgColors.AmberSoft else Color.Transparent, FgShapes.Small)
-            .padding(inset)
+            // A mola passa um pouco do ponto ao voltar, e uma margem negativa derruba o app.
+            .padding(inset.coerceAtLeast(0.dp))
             .clip(FgShapes.Small)
             .background(FgColors.Card),
     ) {

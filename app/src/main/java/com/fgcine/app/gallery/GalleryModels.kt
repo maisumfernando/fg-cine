@@ -42,7 +42,10 @@ data class MediaItem(
     val album: String = "Geral",
     val private: Boolean = false,
     val file: File? = null,
-)
+) {
+    /** É o arquivo deste endereço? A câmera conhece os privados pelo caminho, e a galeria, por um endereço que outro app pode abrir. */
+    fun isAt(address: Uri?): Boolean = address != null && (uri == address || file != null && address.scheme == "file" && file.absolutePath == address.path)
+}
 
 enum class GalleryFilter(val label: String) { TUDO("Tudo"), VIDEOS("Vídeos"), FOTOS("Fotos") }
 
@@ -71,7 +74,8 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
 
     fun refresh() {
         viewModelScope.launch(Dispatchers.IO) {
-            _items.value = (query(true) + query(false) + privates()).sortedByDescending { it.takenMs }
+            // No mesmo instante (uma sequência), vale o número no fim do nome.
+            _items.value = (query(true) + query(false) + privates()).sortedWith(compareByDescending<MediaItem> { it.takenMs }.thenByDescending { it.name })
             _loads.value = _loads.value + 1
         }
     }
@@ -92,6 +96,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
             add(MediaStore.MediaColumns.HEIGHT)
             add(MediaStore.MediaColumns.DATE_ADDED)
             add(MediaStore.MediaColumns.RELATIVE_PATH)
+            add(MediaStore.MediaColumns.DATE_TAKEN)
             if (video) add(MediaStore.Video.VideoColumns.DURATION)
         }.toTypedArray()
         val out = ArrayList<MediaItem>()
@@ -107,15 +112,16 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
                 // Os clipes do autodiagnóstico são apagados no fim; se sobrou algum, não aparece aqui.
                 if (path.contains("Diagnostico")) continue
                 val folder = path.removePrefix("DCIM/FGCine/").trimEnd('/')
+                val name = c.getString(1).orEmpty()
                 out += MediaItem(
                     uri = ContentUris.withAppendedId(collection, c.getLong(0)),
-                    name = c.getString(1).orEmpty(),
+                    name = name,
                     isVideo = video,
-                    durationMs = if (video) c.getLong(7) else 0L,
+                    durationMs = if (video) c.getLong(8) else 0L,
                     bytes = c.getLong(2),
                     width = c.getInt(3),
                     height = c.getInt(4),
-                    takenMs = c.getLong(5) * 1000,
+                    takenMs = ClipNaming.takenAt(name, c.getLong(7), c.getLong(5) * 1000),
                     folder = folder,
                     album = ClipNaming.albumOf(folder),
                 )
@@ -149,7 +155,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
                 bytes = file.length(),
                 width = 0,
                 height = 0,
-                takenMs = file.lastModified(),
+                takenMs = ClipNaming.takenAt(file.name, 0, file.lastModified()),
                 folder = privateMedia.albumOf(file),
                 album = privateMedia.albumOf(file),
                 private = true,

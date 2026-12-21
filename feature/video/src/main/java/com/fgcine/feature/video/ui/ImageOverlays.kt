@@ -103,7 +103,7 @@ internal fun BoxScope.ImageOverlays(state: CameraState, viewModel: CameraViewMod
     if (state.mode == CameraMode.PROMPTER) prompter(PrompterSpace(frames.image, frames.band, frames.zoomTop.takeIf { frames.zoomOnImage } ?: frames.visibleBottom))
 
     Box(Modifier.fillMaxSize().padding(freePadding(turn, hidden, controls))) {
-        if (state.settings.level && !state.recording || state.settings.level && state.settings.technicalData) LevelLine(viewModel, Modifier.align(Alignment.Center))
+        if (state.settings.level) LevelLine(viewModel, Modifier.align(Alignment.Center))
         Column(
             // No teleprompter, o texto ocupa o alto da imagem: os avisos ficam embaixo dele.
             Modifier.align(if (state.mode == CameraMode.PROMPTER) Alignment.BottomCenter else Alignment.TopCenter).fillMaxWidth().padding(8.dp),

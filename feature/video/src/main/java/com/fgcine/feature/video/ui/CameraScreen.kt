@@ -90,7 +90,7 @@ class PrompterSpace(val image: Area, val band: Float, val visibleBottom: Float)
 fun CameraScreen(viewModel: CameraViewModel, helpMode: Boolean, nav: CameraNav, prompter: @Composable BoxScope.(PrompterSpace) -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val orientation by viewModel.orientation.collectAsStateWithLifecycle()
-    KeepCameraAlive(viewModel)
+    KeepCameraAlive(viewModel, resting = state.standby)
     MatchDisplayToCamera(state)
     StopHaptics(state.recording)
 
@@ -232,9 +232,12 @@ private fun BoxScope.Panels(state: CameraState, viewModel: CameraViewModel, nav:
     ) { Box(Modifier.fillMaxSize()) { SettingsScreen(state, viewModel, nav) } }
 }
 
-/** A câmera abre com a tela e fecha com ela. Enquanto o visor está aberto, a tela não apaga. */
+/**
+ * A câmera abre com a tela e fecha com ela. Enquanto o visor está aberto, a tela não apaga; com a câmera em descanso, o
+ * celular pode apagá-la como sempre.
+ */
 @Composable
-private fun KeepCameraAlive(viewModel: CameraViewModel) {
+private fun KeepCameraAlive(viewModel: CameraViewModel, resting: Boolean) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val view = LocalView.current
     DisposableEffect(lifecycle) {
@@ -246,12 +249,14 @@ private fun KeepCameraAlive(viewModel: CameraViewModel) {
             }
         }
         lifecycle.addObserver(observer)
-        view.keepScreenOn = true
         onDispose {
             lifecycle.removeObserver(observer)
-            view.keepScreenOn = false
             viewModel.onBackground()
         }
+    }
+    DisposableEffect(resting) {
+        view.keepScreenOn = !resting
+        onDispose { view.keepScreenOn = false }
     }
 }
 

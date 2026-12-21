@@ -38,6 +38,8 @@ data class CameraOffer(
     val rates: List<RateOption> = emptyList(),
     val codecs: List<CodecOption> = emptyList(),
     val route: RouteKind = RouteKind.GPU,
+    /** Este formato existe com a estabilização eletrônica. */
+    val canSteady: Boolean = true,
     val bitrateBps: Int = 0,
     val megabytesPerMinute: Long = 0,
     /** O limite do codificador do aparelho em Mbps, quando a qualidade mais alta bate nele; 0 se não bate. */

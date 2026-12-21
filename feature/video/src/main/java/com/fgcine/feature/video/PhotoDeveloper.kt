@@ -124,9 +124,13 @@ class PhotoDeveloper(private val context: Context) {
     private fun noteFor(finish: PhotoFinish, foundPerson: Boolean): String? =
         if (finish.softness != null && !foundPerson) "Não encontrei uma pessoa na cena: a foto saiu sem desfoque." else null
 
-    private fun findPerson(rgba: ByteBuffer): SubjectMask {
+    /** Se o reconhecimento falhar, a foto sai nítida e com o resto do acabamento, em vez de sair sem nada. */
+    private fun findPerson(rgba: ByteBuffer): SubjectMask = try {
         val result = (people ?: PersonMask(context).also { people = it }).find(rgba, live = false)
-        return SubjectMask(result.values, result.hasPerson)
+        SubjectMask(result.values, result.hasPerson)
+    } catch (t: Throwable) {
+        Log.w(LOG_TAG, "a pessoa da foto nao foi procurada", t)
+        SubjectMask(ByteBuffer.allocateDirect(PersonMask.SIDE * PersonMask.SIDE), false)
     }
 
     private fun compress(bitmap: Bitmap): ByteArray = ByteArrayOutputStream(bitmap.width * bitmap.height / 2).also {

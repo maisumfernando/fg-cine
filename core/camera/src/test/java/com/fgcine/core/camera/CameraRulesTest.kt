@@ -30,8 +30,9 @@ class CameraRulesTest {
         val ladder = VendorRecipe.ladder(3840, 2160, 60)
         assertEquals(VendorRecipe.PLAIN, ladder.first())
         assertEquals(ladder.size, ladder.map { it.id }.toSet().size)
-        assertEquals(ladder.size, ladder.map { it.tags to it.manualTiming }.toSet().size)
-        assertTrue(ladder.drop(1).all { it.tags[HuaweiKeys.VIDEO_FPS] == VendorValue.Number(60) })
+        assertEquals(ladder.size, ladder.map { Triple(it.tags, it.manualTiming, it.steady) }.toSet().size)
+        assertTrue(ladder.filter { it.tags.isNotEmpty() }.all { it.tags[HuaweiKeys.VIDEO_FPS] == VendorValue.Number(60) })
+        assertTrue(ladder.any { it.tags.isEmpty() && !it.steady })
         assertEquals(ladder[3], VendorRecipe.byId(ladder[3].id, 3840, 2160, 60))
     }
 

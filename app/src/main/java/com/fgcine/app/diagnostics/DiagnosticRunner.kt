@@ -24,7 +24,6 @@ import com.fgcine.core.capabilities.model.DeviceProfile
 import com.fgcine.core.capabilities.model.Mime
 import com.fgcine.core.capabilities.options.FormatRules
 import com.fgcine.core.capabilities.options.RateState
-import com.fgcine.core.capabilities.options.RouteKind
 import com.fgcine.core.capabilities.options.VideoOptions
 import com.fgcine.core.capabilities.options.VideoSettings
 import com.fgcine.core.color.BuiltInLooks
@@ -228,7 +227,7 @@ class DiagnosticRunner(private val app: Application, private val crashLog: Crash
         val route = FormatRules.route(camera, width, height, fps, memory.of(camera.id, overrides)) ?: return null
         val codec = route.onlyMime ?: mime
         val settings = VideoSettings(width = width, height = height, fps = fps, mime = codec)
-        val recipe = if (route.kind == RouteKind.DIRETO) VendorRecipe.byId(route.recipe, width, height, fps) ?: VendorRecipe.PLAIN else VendorRecipe.PLAIN
+        val recipe = if (route.beyondAnnounced) VendorRecipe.byId(route.recipe, width, height, fps) ?: VendorRecipe.PLAIN else VendorRecipe.PLAIN
         return CameraJob.Video(width, height, fps, codec, VideoOptions.bitrateBps(settings, VideoOptions.maxBitrateBps(profile, codec)), route, recipe, stabilization = true, aspect = width.toFloat() / height)
     }
 
@@ -356,7 +355,7 @@ class DiagnosticRunner(private val app: Application, private val crashLog: Crash
                 ImageVerdict.INCONCLUSIVA, null -> flag(CheckStatus.AVISO, "a imagem não pôde ser conferida")
                 ImageVerdict.CORROMPIDA, ImageVerdict.SEM_QUADRO -> {
                     flag(CheckStatus.FALHA, "a imagem saiu estragada: o arquivo não mostra o que a câmera viu")
-                    if (plan.route == RouteKind.DIRETO && !plan.slow) memory.refuse(plan.cameraId, plan.width, plan.height, plan.fps)
+                    if (plan.beyondAnnounced) memory.refuse(plan.cameraId, plan.width, plan.height, plan.fps)
                 }
             }
         }

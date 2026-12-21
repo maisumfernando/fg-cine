@@ -2,6 +2,7 @@ package com.fgcine.app.gallery
 
 import android.graphics.Bitmap
 import android.media.MediaPlayer
+import android.net.Uri
 import android.widget.VideoView
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -109,6 +110,7 @@ private const val DETAIL_FROM_SCALE = 1.4f
 private val PULL_CLOSE = 110.dp
 private const val PULL_VELOCITY = 1_800f
 private const val CHROME_HIDE_MS = 3_500L
+private const val FIRST_FRAME_MS = 900L
 
 /** O zoom de uma foto: quanto está ampliada e para onde foi arrastada. */
 private class ZoomState {
@@ -178,6 +180,9 @@ private class VideoControl {
     /** Já saiu do cartaz (a pessoa mandou tocar). */
     var started by mutableStateOf(false)
     var ready by mutableStateOf(false)
+
+    /** O primeiro quadro já está na tela. Até lá o cartaz fica por cima: sem ele, a tela pisca em preto. */
+    var showing by mutableStateOf(false)
     var playing by mutableStateOf(false)
     var ended by mutableStateOf(false)
     var positionMs by mutableLongStateOf(0L)
@@ -222,6 +227,7 @@ private class VideoControl {
         runCatching { view?.stopPlayback() }
         started = false
         ready = false
+        showing = false
         playing = false
         ended = false
         positionMs = 0
@@ -283,6 +289,7 @@ private suspend fun PointerInputScope.zoomAndPull(zoom: ZoomState, zoomable: Boo
 /**
  * Tela cheia. Deslizar para os lados passa; pinça e dois toques ampliam a foto; um toque esconde ou mostra
  * os botões; arrastar para baixo fecha; toque longo abre as opções.
+ * @param follow uma captura que pode chegar com o visualizador aberto; quando chega, a página vai até ela.
  * @param onGrid mostra a grade da galeria (só quando o visualizador foi aberto direto da câmera).
  * @param message o resultado de algo que a pessoa pediu aqui e não deu certo.
  * @param covered há uma folha ou uma pergunta por cima: o Voltar é dela.
@@ -292,6 +299,7 @@ internal fun Viewer(
     list: List<MediaItem>,
     start: Int,
     viewModel: GalleryViewModel,
+    follow: Uri?,
     onClose: () -> Unit,
     onGrid: (() -> Unit)?,
     onOptions: (MediaItem) -> Unit,
@@ -308,6 +316,15 @@ internal fun Viewer(
         return
     }
     val pager = rememberPagerState(initialPage = start.coerceIn(0, list.lastIndex)) { list.size }
+    // A foto que ainda estava sendo montada quando a pessoa tocou na miniatura: ela aparece assim que fica pronta.
+    var followed by remember { mutableStateOf(follow) }
+    LaunchedEffect(follow, list) {
+        val arrived = list.indexOfFirst { it.isAt(follow) }
+        if (follow != followed && arrived >= 0) {
+            followed = follow
+            pager.animateScrollToPage(arrived)
+        }
+    }
     val scope = rememberCoroutineScope()
     var chrome by remember { mutableStateOf(true) }
     var pull by remember { mutableFloatStateOf(0f) }
@@ -563,6 +580,10 @@ private fun VideoPage(item: MediaItem, viewModel: GalleryViewModel, active: Bool
                         start()
                         control.playing = true
                     }
+                    setOnInfoListener { _, what, _ ->
+                        if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) control.showing = true
+                        false
+                    }
                     setOnCompletionListener {
                         control.playing = false
                         control.ended = true
@@ -586,6 +607,14 @@ private fun VideoPage(item: MediaItem, viewModel: GalleryViewModel, active: Bool
                 }
             },
         )
+        // Alguns aparelhos não avisam do primeiro quadro: o cartaz sai de qualquer jeito.
+        LaunchedEffect(control.ready) {
+            if (control.ready) {
+                delay(FIRST_FRAME_MS)
+                control.showing = true
+            }
+        }
+        if (!control.showing) Poster(item, viewModel)
         // A posição para a barra de tempo, e a tela acesa enquanto toca.
         val screen = LocalView.current
         DisposableEffect(control.playing) {

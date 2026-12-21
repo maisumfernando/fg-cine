@@ -12,6 +12,9 @@ class ClipTimeline(fps: Int) {
 
     private val cuts = ArrayList<Cut>()
     private var lastVideoUs = -1L
+
+    /** O intervalo que a câmera vem mantendo de verdade: com o celular muito quente, ela pode estar bem abaixo do pedido. */
+    private var paceUs = frameUs
     private var resumed = false
     private var framesSinceResume = 0
 
@@ -39,15 +42,18 @@ class ClipTimeline(fps: Int) {
     /** @return o instante do quadro no arquivo. */
     fun video(stampUs: Long): Long {
         if (baseUs < 0) baseUs = stampUs
+        val step = stampUs - lastVideoUs
         // Os quadros que já estavam a caminho quando a pausa foi pedida continuam colados nos anteriores.
         if (waiting && lastVideoUs >= 0) {
-            if (stampUs - lastVideoUs > frameUs * GAP_FRAMES) {
+            if (step > maxOf(frameUs, paceUs) * GAP_FRAMES) {
                 cuts += Cut(lastVideoUs + frameUs, stampUs)
                 waiting = false
             } else if (resumed && ++framesSinceResume >= SETTLED_FRAMES) {
                 // A pausa foi curta demais para abrir um buraco: não há o que cortar.
                 waiting = false
             }
+        } else if (lastVideoUs >= 0 && step > 0) {
+            paceUs += (step.coerceAtMost(frameUs * SLOWEST_FRAMES) - paceUs) / PACE_SHARE
         }
         lastVideoUs = maxOf(lastVideoUs, stampUs)
         return stampUs - baseUs - pausedUs
@@ -73,5 +79,7 @@ class ClipTimeline(fps: Int) {
         const val HOLD = -2L
         private const val GAP_FRAMES = 3
         private const val SETTLED_FRAMES = 8
+        private const val SLOWEST_FRAMES = 12
+        private const val PACE_SHARE = 4
     }
 }

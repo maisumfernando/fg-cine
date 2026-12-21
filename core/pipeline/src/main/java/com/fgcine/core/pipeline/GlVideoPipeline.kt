@@ -9,6 +9,7 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.view.Surface
 import com.fgcine.core.pipeline.gl.EglScope
+import com.fgcine.core.pipeline.gl.FrameBridge
 import com.fgcine.core.pipeline.gl.GlProgram
 import com.fgcine.core.pipeline.gl.GlTextures
 import com.fgcine.core.pipeline.gl.RenderTarget
@@ -53,8 +54,8 @@ class GlVideoPipeline {
     private val programs = HashMap<Set<Feature>, GlProgram>()
     private val effects = HashMap<String, GlProgram>()
 
-    /** Uma entrada da câmera: textura, superfície e o tamanho que a câmera entrega nela. */
-    private class Input(val textureId: Int, val texture: SurfaceTexture, val surface: Surface) {
+    /** Uma entrada da câmera: textura, superfície e o tamanho que a câmera entrega nela. Chega pela textura ou pela ponte. */
+    private class Input(val textureId: Int, val surface: Surface, val texture: SurfaceTexture? = null, val bridge: FrameBridge? = null) {
         var width = 0
         var height = 0
         var frames = 0L
@@ -62,6 +63,10 @@ class GlVideoPipeline {
 
     /** A entrada do tamanho do arquivo. Sem gravar, só recebe quadros se não houver a do visor. */
     private var recordInput: Input? = null
+
+    /** A comum, que serve a todas as câmeras. A outra é a ponte, feita para um formato só. */
+    private var plainInput: Input? = null
+    private var retired: Input? = null
 
     /** Entrada pequena só para o visor: sem gravar, a câmera não precisa produzir 4K. */
     private var viewInput: Input? = null
@@ -168,24 +173,59 @@ class GlVideoPipeline {
     fun start() = onGlThread {
         egl = EglScope()
         screen = Screen()
-        recordInput = createInput()
+        plainInput = createInput()
+        recordInput = plainInput
     }
 
     private fun createInput(): Input {
         val id = GlTextures.external()
         val texture = SurfaceTexture(id)
-        val input = Input(id, texture, Surface(texture))
+        val input = Input(id, Surface(texture), texture)
         texture.setOnFrameAvailableListener({ onFrame(input) }, handler)
         return input
     }
 
     // ---------- entradas ----------
 
-    /** Prepara a entrada do tamanho do arquivo e devolve a superfície que a câmera deve usar. */
-    fun configureInput(width: Int, height: Int, fps: Int): Surface = onGlThread {
+    /**
+     * Prepara a entrada do tamanho do arquivo e devolve a superfície que a câmera deve usar.
+     * @param sensorClock pede a entrada que alcança tamanhos que a câmera não anuncia (ver [FrameBridge]); diz o carimbo do
+     * último quadro, no relógio da câmera.
+     */
+    fun configureInput(width: Int, height: Int, fps: Int, sensorClock: (() -> Long)? = null): Surface = onGlThread {
         expectedFps = fps
         inputMeter.reset()
+        egl.makeIdle()
+        closeRetired()
+        retired = recordInput?.takeIf { it.bridge != null }
+        recordInput = if (sensorClock == null) plainInput else createBridge(width, height, sensorClock)
         configure(checkNotNull(recordInput), width, height)
+    }
+
+    private fun createBridge(width: Int, height: Int, sensorClock: () -> Long): Input {
+        val id = GlTextures.external()
+        lateinit var input: Input
+        val bridge = FrameBridge(egl.display, width, height, handler, sensorClock) { onBridgeFrame(input) }
+        input = Input(id, bridge.surface, bridge = bridge)
+        return input
+    }
+
+    /** A ponte de antes só fecha quando a câmera já não escreve nela. */
+    fun closeOldBridge() {
+        handler.post {
+            runCatching {
+                egl.makeIdle()
+                closeRetired()
+            }
+        }
+    }
+
+    private fun closeRetired() {
+        val old = retired ?: return
+        retired = null
+        if (current === old) current = null
+        old.bridge?.close()
+        GlTextures.delete(old.textureId)
     }
 
     /** Prepara a entrada pequena do visor, usada enquanto não grava. */
@@ -197,7 +237,7 @@ class GlVideoPipeline {
         input.width = width
         input.height = height
         input.frames = 0
-        input.texture.setDefaultBufferSize(width, height)
+        input.texture?.setDefaultBufferSize(width, height)
         return input.surface
     }
 
@@ -433,9 +473,33 @@ class GlVideoPipeline {
     // ---------- cada quadro ----------
 
     private fun onFrame(input: Input) {
+        val texture = input.texture ?: return
         try {
-            input.texture.updateTexImage()
-            val timestamp = input.texture.timestamp
+            texture.updateTexImage()
+        } catch (t: Throwable) {
+            fail(t)
+            return
+        }
+        handle(input, texture.timestamp)
+    }
+
+    private fun onBridgeFrame(input: Input) {
+        val bridge = input.bridge ?: return
+        // Uma ponte já trocada pode ter um último quadro na fila.
+        if (input !== recordInput) return
+        val timestamp = try {
+            egl.makeIdle()
+            bridge.next(input.textureId)
+        } catch (t: Throwable) {
+            fail(t)
+            null
+        }
+        if (timestamp != null) handle(input, timestamp)
+        bridge.drawn()
+    }
+
+    private fun handle(input: Input, timestamp: Long) {
+        try {
             val first = input.frames == 0L
             input.frames++
             current = input
@@ -466,8 +530,9 @@ class GlVideoPipeline {
         val surface = encoder ?: return
         if (encoderPaused) return
         if (timestamp < encoderNotBeforeNs) {
-            // A espera é de poucos quadros. Uma câmera com o relógio trocado não pode segurar a gravação para sempre.
-            if (System.nanoTime() < encoderWaitUntilNs) return
+            // A espera é de poucos quadros. Um quadro muito distante do som é de uma câmera com outro relógio: esperar por
+            // ela não adiantaria.
+            if (encoderNotBeforeNs - timestamp < CLOCKS_APART_NS && System.nanoTime() < encoderWaitUntilNs) return
             encoderNotBeforeNs = 0L
         }
         val stamp = selector.stampFor(timestamp)
@@ -843,10 +908,14 @@ class GlVideoPipeline {
                 effects.values.forEach { it.release() }
                 pool.release()
                 GlTextures.delete(lutTexture, maskTexture)
-                listOfNotNull(recordInput, viewInput).forEach { input ->
-                    input.texture.setOnFrameAvailableListener(null)
-                    input.surface.release()
-                    input.texture.release()
+                closeRetired()
+                listOfNotNull(plainInput, viewInput, recordInput.takeIf { it !== plainInput }).forEach { input ->
+                    input.bridge?.close()
+                    input.texture?.let { texture ->
+                        texture.setOnFrameAvailableListener(null)
+                        input.surface.release()
+                        texture.release()
+                    }
                     GlTextures.delete(input.textureId)
                 }
                 screen.release()
@@ -866,7 +935,8 @@ class GlVideoPipeline {
         private const val THUMB_BLOCK = 8
 
         /** Quanto a gravação espera, no máximo, pelo primeiro quadro captado depois de o som começar. */
-        private const val ENCODER_WAIT_NS = 500_000_000L
+        private const val ENCODER_WAIT_NS = 2_500_000_000L
+        private const val CLOCKS_APART_NS = 2_000_000_000L
         private const val HISTOGRAM_SIDE = 64
         private const val HISTOGRAM_BINS = 64
         private const val HISTOGRAM_INTERVAL_NS = 200_000_000L

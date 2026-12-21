@@ -7,6 +7,7 @@ android {
 }
 
 dependencies {
+    implementation(libs.androidx.graphics.core)
 
     testImplementation(libs.junit)
 }

@@ -167,7 +167,7 @@ class MainActivity : ComponentActivity() {
                                 },
                             )
                             Route.EDITOR -> ScriptEditorScreen(prompter, editing, onDone = { route = Route.SCRIPTS }, onUse = ::openPrompter)
-                            Route.GALLERY -> GalleryScreen(gallery, startAtLatest = galleryOpensLatest, onBack = { route = Route.CAMERA }, onOpen = ::openMedia, onShare = ::shareMedia)
+                            Route.GALLERY -> GalleryScreen(gallery, newest = camera.state.collectAsStateWithLifecycle().value.latestCapture, startAtNewest = galleryOpensLatest, onBack = { route = Route.CAMERA }, onOpen = ::openMedia, onShare = ::shareMedia)
                             Route.DIAGNOSTICS -> {
                                 BackHandler { if (!diagnostics.running) route = Route.CAMERA }
                                 DiagnosticScreen(diagnostics, onBack = { route = Route.CAMERA }, onShare = ::shareDiagnostic)

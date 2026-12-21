@@ -12,7 +12,13 @@ import com.fgcine.core.pipeline.Thumbnail
 /** Uma miniatura da câmera e o instante dela no arquivo. */
 class ClipReference(val fileTimeUs: Long, val thumbnail: Thumbnail)
 
-data class ClipIntegrityResult(val verdict: ImageVerdict, val checks: List<FrameCheck>)
+data class ClipIntegrityResult(val verdict: ImageVerdict, val checks: List<FrameCheck>) {
+    /** Quantas vezes o arquivo está mais fechado que o visor, pelo do meio entre os quadros que conferem. */
+    val zoom: Double get() = checks.filter { it.verdict == ImageVerdict.CONFERE }.map { it.zoom }.sorted().let { if (it.isEmpty()) 1.0 else it[it.size / 2] }
+
+    /** O quanto o arquivo se parece com o que se viu, no quadro do meio. */
+    val likeness: Double get() = checks.map { it.correlation }.sorted().let { if (it.isEmpty()) 0.0 else it[it.size / 2] }
+}
 
 /**
  * Confere se o arquivo mostra o que a câmera viu: decodifica quadros nos instantes das miniaturas e
