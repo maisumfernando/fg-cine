@@ -1,7 +1,6 @@
 package com.fgcine.app.diagnostics
 
 import android.app.Application
-import android.content.Context
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -9,6 +8,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +18,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,7 +31,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
-import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -38,12 +40,13 @@ import com.fgcine.designsystem.FgButton
 import com.fgcine.designsystem.FgButtonStyle
 import com.fgcine.designsystem.FgCard
 import com.fgcine.designsystem.FgColors
+import com.fgcine.designsystem.FgDivider
+import com.fgcine.designsystem.FgGroup
 import com.fgcine.designsystem.FgIcons
 import com.fgcine.designsystem.FgPage
-import com.fgcine.designsystem.FgSectionTitle
-import com.fgcine.designsystem.FgToggleRow
+import com.fgcine.designsystem.FgSegmented
+import com.fgcine.designsystem.FgSpace
 import com.fgcine.designsystem.FgType
-import com.fgcine.designsystem.SquircleShape
 import com.fgcine.designsystem.fgControl
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -65,13 +68,11 @@ class DiagnosticViewModel(app: Application) : AndroidViewModel(app) {
     private val _state = MutableStateFlow<DiagnosticUiState>(DiagnosticUiState.Idle)
     val state: StateFlow<DiagnosticUiState> = _state.asStateFlow()
     private var job: Job? = null
-    private val prefs = app.getSharedPreferences("diagnostico", Context.MODE_PRIVATE)
 
     val running: Boolean get() = _state.value is DiagnosticUiState.Running
 
     fun start() {
         if (job?.isActive == true) return
-        markOffered()
         _state.value = DiagnosticUiState.Running("Preparando", 0f)
         job = viewModelScope.launch(Dispatchers.Default) {
             // A câmera do visor precisa terminar de fechar antes de o diagnóstico abrir a dele.
@@ -95,38 +96,24 @@ class DiagnosticViewModel(app: Application) : AndroidViewModel(app) {
         _state.value = DiagnosticUiState.Idle
     }
 
-    /** Uma versão nova pede o diagnóstico uma vez, na primeira abertura. */
-    fun shouldOffer(versionCode: Long): Boolean = prefs.getLong(OFFERED_KEY, 0L) < versionCode
-
-    fun markOffered() {
-        val app = getApplication<Application>()
-        val version = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).longVersionCode }.getOrDefault(0L)
-        prefs.edit { putLong(OFFERED_KEY, version) }
-    }
-
     private companion object {
         const val CAMERA_RELEASE_MS = 900L
-        const val OFFERED_KEY = "versao_oferecida"
     }
 }
 
-/**
- * O autodiagnóstico (sonda do app): grava, fotografa, abre câmeras, testa microfones, looks e o
- * teleprompter, e conta em português o que achou. O relatório vai para Documents/FGCine/Diagnostico.
- */
+/** O autodiagnóstico: explica o que vai fazer, mostra o andamento e conta em português o que achou. */
 @Composable
 fun DiagnosticScreen(viewModel: DiagnosticViewModel, onBack: () -> Unit, onShare: (DiagnosticReport) -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     FgPage("Autodiagnóstico", onBack = { if (!viewModel.running) onBack() }) {
         AnimatedContent(state, contentKey = { it::class }, transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) }, label = "etapa") { current ->
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(FgSpace.Group)) {
                 when (current) {
                     DiagnosticUiState.Idle -> Intro(viewModel::start)
                     is DiagnosticUiState.Running -> Progress(current, viewModel::stop)
                     is DiagnosticUiState.Finished -> Results(current.report, { onShare(current.report) }, viewModel::start)
-                    is DiagnosticUiState.Failed -> FgCard {
-                        Text("O diagnóstico parou", style = FgType.Title)
-                        Text(current.message, style = FgType.Body)
+                    is DiagnosticUiState.Failed -> {
+                        Heading("O diagnóstico parou", current.message)
                         FgButton("Tentar de novo", HelpIds.DIAG_RUN, viewModel::start, Modifier.fillMaxWidth(), style = FgButtonStyle.PRIMARY)
                     }
                 }
@@ -136,77 +123,92 @@ fun DiagnosticScreen(viewModel: DiagnosticViewModel, onBack: () -> Unit, onShare
 }
 
 @Composable
-private fun Intro(onStart: () -> Unit) {
-    FgCard {
-        Text("Confere o app sozinho", style = FgType.Title)
-        Text(
-            "Grava alguns segundos em cada resolução e taxa, tira uma foto, abre cada câmera, testa os microfones, os looks de cor e o teleprompter. " +
-                "Depois confere cada arquivo: se a imagem é a mesma que a câmera viu, se a taxa e o som estão certos. Os arquivos de teste são apagados no fim.",
-            style = FgType.Body,
-        )
-        Text("Leva de 3 a 8 minutos. Apoie o celular apontado para algo iluminado e com detalhes, e não mexa até terminar.", style = FgType.Secondary)
-        FgButton("Começar", HelpIds.DIAG_RUN, onStart, Modifier.fillMaxWidth(), style = FgButtonStyle.PRIMARY, icon = FgIcons.Pulse)
+private fun Heading(title: String, body: String, color: androidx.compose.ui.graphics.Color = FgColors.TextPrimary) {
+    Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, style = FgType.Display.copy(color = color))
+        Text(body, style = FgType.Body.copy(color = FgColors.TextSecondary))
     }
+}
+
+@Composable
+private fun Intro(onStart: () -> Unit) {
+    Heading("O app confere a si mesmo", "Grava alguns segundos em cada formato, fotografa em cada modo e testa os microfones, os looks e o teleprompter. Depois abre cada arquivo e compara com o que a câmera viu.")
+    FgGroup("Antes de começar", note = "Os arquivos de teste são apagados no fim. Só o relatório fica, em Documentos/FGCine.") {
+        listOf(
+            "Apoie o celular apontado para uma cena iluminada e com detalhes.",
+            "Não mexa nele até terminar. Leva de 5 a 10 minutos.",
+            "O app também procura formatos que a câmera não anuncia, como 4K a 60 na frontal.",
+        ).forEachIndexed { index, text ->
+            if (index > 0) FgDivider()
+            Text(text, style = FgType.Body, modifier = Modifier.padding(vertical = 12.dp))
+        }
+    }
+    FgButton("Começar", HelpIds.DIAG_RUN, onStart, Modifier.fillMaxWidth(), style = FgButtonStyle.PRIMARY)
 }
 
 @Composable
 private fun Progress(state: DiagnosticUiState.Running, onStop: () -> Unit) {
     val fraction by animateFloatAsState(state.fraction, tween(500), label = "progresso")
+    Heading("Conferindo", "Não mexa no celular.")
     FgCard {
-        Text("Conferindo…", style = FgType.Title)
-        AnimatedContent(state.step, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "passo") { step ->
-            Text(step, style = FgType.Label.copy(color = FgColors.Amber))
+        Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                AnimatedContent(state.step, Modifier.weight(1f), transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "passo") { step -> Text(step, style = FgType.Label) }
+                Text("${(state.fraction * 100).toInt()}%", style = FgType.Mono.copy(color = FgColors.TextSecondary))
+            }
+            Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(FgColors.CardHigh)) {
+                Box(Modifier.fillMaxHeight().fillMaxWidth(fraction.coerceIn(0.01f, 1f)).clip(CircleShape).background(FgColors.Amber))
+            }
         }
-        Box(Modifier.fillMaxWidth().height(8.dp).clip(SquircleShape(4.dp)).background(FgColors.CardHigh)) {
-            Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).clip(SquircleShape(4.dp)).background(FgColors.Amber))
-        }
-        Text("${(state.fraction * 100).toInt()}% · não mexa no celular", style = FgType.Secondary)
-        FgButton("Parar", HelpIds.DIAG_RUN, onStop, Modifier.fillMaxWidth(), style = FgButtonStyle.DANGER)
     }
+    FgButton("Parar", HelpIds.DIAG_RUN, onStop, Modifier.fillMaxWidth())
 }
 
 @Composable
 private fun Results(report: DiagnosticReport, onShare: () -> Unit, onRunAgain: () -> Unit) {
-    var onlyProblems by rememberSaveable { mutableStateOf(report.failures + report.warnings > 0) }
-    FgCard {
-        val (title, color) = when {
-            report.failures > 0 -> "${report.failures} problema(s) encontrado(s)" to FgColors.RecRed
-            report.warnings > 0 -> "Tudo funciona, com ${report.warnings} aviso(s)" to FgColors.Amber
-            else -> "Tudo certo" to FgColors.Green
-        }
-        Text(title, style = FgType.Title.copy(color = color))
-        Text("${report.items.size} conferências em ${report.durationMs / 1000} s.", style = FgType.Secondary)
-        Text(report.savedAs?.let { "Relatório salvo em $it" } ?: "O relatório não pôde ser salvo no armazenamento.", style = FgType.Secondary)
-        FgButton("Compartilhar relatório", HelpIds.DIAG_SHARE, onShare, Modifier.fillMaxWidth(), style = FgButtonStyle.PRIMARY, icon = FgIcons.Share, enabled = report.savedUri != null)
-        FgButton("Rodar de novo", HelpIds.DIAG_RUN, onRunAgain, Modifier.fillMaxWidth(), icon = FgIcons.Restart)
+    val problems = report.failures + report.warnings
+    var onlyProblems by rememberSaveable { mutableStateOf(problems > 0) }
+    val (title, color) = when {
+        report.failures == 1 -> "Um problema encontrado" to FgColors.RecRed
+        report.failures > 1 -> "${report.failures} problemas encontrados" to FgColors.RecRed
+        report.warnings == 1 -> "Funciona, com um aviso" to FgColors.Amber
+        report.warnings > 1 -> "Funciona, com ${report.warnings} avisos" to FgColors.Amber
+        else -> "Tudo certo" to FgColors.Green
     }
-    FgCard { FgToggleRow("Mostrar só problemas e avisos", HelpIds.DIAG_RUN, onlyProblems) { onlyProblems = it } }
+    Heading(title, "${report.items.size} conferências em ${com.fgcine.feature.video.Clocks.spoken(report.durationMs)}. " + (report.savedAs?.let { "O relatório está em $it." } ?: "O relatório não pôde ser salvo."), color)
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        FgButton("Compartilhar o relatório", HelpIds.DIAG_SHARE, onShare, Modifier.fillMaxWidth(), style = FgButtonStyle.PRIMARY, icon = FgIcons.Share, enabled = report.savedUri != null)
+        FgButton("Conferir de novo", HelpIds.DIAG_RUN, onRunAgain, Modifier.fillMaxWidth(), icon = FgIcons.Restart)
+    }
+    FgSegmented(listOf(true, false), { if (it) "Problemas ($problems)" else "Tudo (${report.items.size})" }, { it == onlyProblems }, HelpIds.DIAG_RUN, { onlyProblems = it })
     val shown = report.items.filter { !onlyProblems || it.status == CheckStatus.FALHA || it.status == CheckStatus.AVISO }
-    if (shown.isEmpty()) Text("Nenhum problema nem aviso.", style = FgType.Secondary)
+    if (shown.isEmpty()) Text("Nenhum problema nem aviso.", style = FgType.Body.copy(color = FgColors.TextSecondary), modifier = Modifier.padding(horizontal = 4.dp))
     shown.groupBy { it.area }.forEach { (area, items) ->
-        FgSectionTitle(area)
-        FgCard {
-            items.forEach { item -> CheckRow(item) }
+        FgGroup(area) {
+            items.forEachIndexed { index, item ->
+                if (index > 0) FgDivider()
+                CheckRow(item)
+            }
         }
     }
 }
 
 @Composable
 private fun CheckRow(item: CheckItem) {
-    var open by rememberSaveable(item.area, item.name) { mutableStateOf(item.status == CheckStatus.FALHA) }
-    Column(Modifier.fillMaxWidth().fgControl(HelpIds.DIAG_RUN, pressScale = 0.98f) { open = !open }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    var open by rememberSaveable(item.area, item.name) { mutableStateOf(item.status == CheckStatus.FALHA || item.status == CheckStatus.AVISO) }
+    Column(Modifier.fillMaxWidth().fgControl(HelpIds.DIAG_RUN, pressScale = 0.99f, label = if (open) "Recolher" else "Ver detalhes") { open = !open }.padding(vertical = 6.dp)) {
+        Row(Modifier.heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(item.name, style = FgType.Label, modifier = Modifier.weight(1f))
-            val color = when (item.status) {
-                CheckStatus.OK -> FgColors.Green
-                CheckStatus.AVISO -> FgColors.Amber
-                CheckStatus.FALHA -> FgColors.RecRed
-                CheckStatus.INFO -> FgColors.Blue
-            }
-            FgBadge(item.status.label, color)
+            FgBadge(
+                item.status.label,
+                when (item.status) {
+                    CheckStatus.OK -> FgColors.Green
+                    CheckStatus.AVISO -> FgColors.Amber
+                    CheckStatus.FALHA -> FgColors.RecRed
+                    CheckStatus.INFO -> FgColors.TextSecondary
+                },
+            )
         }
-        AnimatedVisibility(open, enter = fadeIn() + expandVertically()) {
-            Text(item.detail, style = FgType.Secondary)
-        }
+        AnimatedVisibility(open, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) { Text(item.detail, style = FgType.Secondary, modifier = Modifier.padding(bottom = 6.dp)) }
     }
 }

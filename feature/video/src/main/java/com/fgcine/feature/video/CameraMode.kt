@@ -5,15 +5,15 @@ package com.fgcine.feature.video
  * @param photo o disparador fotografa.
  */
 enum class CameraMode(val label: String, val photo: Boolean) {
-    LUZ("LUZ LONGA", true),
-    NOITE("NOITE", true),
-    RETRATO("RETRATO", true),
-    FOTO("FOTO", true),
-    VIDEO("VÍDEO", false),
-    PROMPTER("PROMPTER", false),
-    PRO("PRO", false),
-    LENTA("LENTA", false),
-    LAPSO("TIME-LAPSE", false),
+    LUZ("Luz longa", true),
+    NOITE("Noite", true),
+    RETRATO("Retrato", true),
+    FOTO("Foto", true),
+    VIDEO("Vídeo", false),
+    PROMPTER("Prompter", false),
+    PRO("Pro", false),
+    LENTA("Lenta", false),
+    LAPSO("Time-lapse", false),
     ;
 
     /** Modos em que a imagem passa pela GPU e aceita look, proporção e ferramentas no arquivo. */
@@ -35,7 +35,7 @@ enum class PhotoFlash(val label: String) {
 /** Que tipo de rastro a luz longa desenha, com a exposição que combina com cada um. */
 enum class LightScene(val label: String, val hint: String) {
     CARROS("Trânsito", "Os faróis viram riscos. Apoie o celular."),
-    PINTURA("Pintar com luz", "Num lugar escuro, desenhe no ar com uma lanterna."),
-    AGUA("Água e nuvens", "O que se mexe fica liso como seda. Apoie o celular."),
-    ESTRELAS("Estrelas", "O céu gira e cada estrela deixa um risco. Deixe no tripé por alguns minutos."),
+    PINTURA("Pintura", "No escuro, desenhe no ar com uma lanterna."),
+    AGUA("Água", "Água e nuvens ficam lisas. Apoie o celular."),
+    ESTRELAS("Estrelas", "Cada estrela deixa um risco. Use um tripé."),
 }

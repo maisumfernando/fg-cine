@@ -53,6 +53,8 @@ dependencies {
     implementation(project(":core:capabilities"))
     implementation(project(":core:help"))
     implementation(project(":core:audio"))
+    implementation(project(":core:camera"))
+    implementation(project(":core:color"))
     implementation(project(":core:pipeline"))
     implementation(project(":core:storage"))
     implementation(project(":core:thermal"))

@@ -1,166 +1,152 @@
 package com.fgcine.feature.teleprompter.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fgcine.core.help.HelpIds
 import com.fgcine.designsystem.FgButton
 import com.fgcine.designsystem.FgButtonStyle
 import com.fgcine.designsystem.FgCard
+import com.fgcine.designsystem.FgChip
 import com.fgcine.designsystem.FgChoiceRow
 import com.fgcine.designsystem.FgColors
+import com.fgcine.designsystem.FgDivider
+import com.fgcine.designsystem.FgGroup
 import com.fgcine.designsystem.FgIcons
-import com.fgcine.designsystem.FgSectionTitle
+import com.fgcine.designsystem.FgInfoRow
+import com.fgcine.designsystem.FgListRow
 import com.fgcine.designsystem.FgSheet
-import com.fgcine.designsystem.FgShapes
 import com.fgcine.designsystem.FgSlider
 import com.fgcine.designsystem.FgToggleRow
 import com.fgcine.designsystem.FgType
 import com.fgcine.designsystem.fgControl
+import com.fgcine.feature.teleprompter.PrompterPlace
 import com.fgcine.feature.teleprompter.TeleprompterViewModel
 import com.fgcine.feature.teleprompter.engine.ReadingStats
 import com.fgcine.feature.teleprompter.engine.ScrollMode
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /**
- * As folhas do teleprompter (ajustes e resumo da leitura). Ficam fora do visor, por cima da tela toda:
- * quem monta o app as desenha depois da câmera.
+ * As folhas do teleprompter (ajustes e resumo da leitura). Ficam por cima da tela toda: quem monta o app as desenha
+ * depois da câmera.
  * @param recording gravando, o resumo da leitura espera: aparece quando a gravação para.
  */
 @Composable
 fun PrompterSheets(viewModel: TeleprompterViewModel, recording: Boolean, onOpenScripts: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    FgSheet(visible = state.settingsOpen, onDismiss = { viewModel.setSettingsOpen(false) }) {
-        PrompterSettings(viewModel, onOpenScripts)
-    }
-    FgSheet(visible = state.stats != null && !state.settingsOpen && !recording, onDismiss = viewModel::dismissStats) {
-        state.stats?.let { StatsContent(it, viewModel::dismissStats) }
-    }
+    FgSheet(state.settingsOpen, { viewModel.setSettingsOpen(false) }, title = "Teleprompter") { PrompterSettings(viewModel, onOpenScripts) }
+    val stats = remember { arrayOfNulls<ReadingStats>(1) }
+    state.stats?.let { stats[0] = it }
+    FgSheet(state.stats != null && !state.settingsOpen && !recording, viewModel::dismissStats, title = "Resumo da leitura") { stats[0]?.let { Stats(it, viewModel::dismissStats) } }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PrompterSettings(viewModel: TeleprompterViewModel, onOpenScripts: () -> Unit) {
+private fun ColumnScope.PrompterSettings(viewModel: TeleprompterViewModel, onOpenScripts: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val prefs = state.prefs
-    Text("Teleprompter", style = FgType.Title)
-
-    FgSectionTitle("Roteiro")
-    FgCard {
-        Text(state.current?.title ?: "Nenhum roteiro", style = FgType.Label)
-        state.current?.let { Text("${it.wordCount} palavras · cerca de ${minutes(viewModel.estimateMinutes(it))}", style = FgType.Secondary) }
-        val sections = state.script?.sections.orEmpty()
-        if (sections.isNotEmpty()) {
-            Text("Ir para a seção", style = FgType.Secondary, modifier = Modifier.fgControl(HelpIds.PROMPTER_SECTION, pressScale = 1f) { })
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                sections.forEachIndexed { index, section ->
-                    Text(
-                        section.title.ifBlank { "Seção ${index + 1}" },
-                        style = FgType.Label.copy(fontSize = 14.sp),
-                        modifier = Modifier
-                            .clip(FgShapes.Small)
-                            .background(FgColors.CardHigh)
-                            .fgControl(HelpIds.PROMPTER_SECTION) {
+    FgGroup("Roteiro") {
+        FgListRow(
+            state.current?.title ?: "Escolher um roteiro", HelpIds.OPEN_SCRIPTS,
+            {
+                viewModel.setSettingsOpen(false)
+                onOpenScripts()
+            },
+            icon = FgIcons.Document, subtitle = state.current?.let { "${it.wordCount} palavras, cerca de ${minutes(viewModel.estimateMinutes(it))}" },
+        )
+        val sections = state.script?.sections.orEmpty().filter { it.title.isNotBlank() }
+        if (sections.size > 1) {
+            FgDivider()
+            Column(Modifier.padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Ir para", style = FgType.Secondary)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    state.script?.sections.orEmpty().forEachIndexed { index, section ->
+                        if (section.title.isNotBlank()) {
+                            FgChip(section.title, HelpIds.PROMPTER_SECTION, selected = false, onClick = {
                                 viewModel.goToSection(index)
                                 viewModel.setSettingsOpen(false)
-                            }
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                    )
+                            })
+                        }
+                    }
                 }
             }
         }
-        FgButton("Trocar de roteiro", HelpIds.OPEN_SCRIPTS, {
-            viewModel.setSettingsOpen(false)
-            onOpenScripts()
-        }, Modifier.fillMaxWidth(), icon = FgIcons.Document)
-        FgButton("Encerrar e ver resumo", HelpIds.SCRIPT_REHEARSAL, {
-            viewModel.setSettingsOpen(false)
-            viewModel.showStats()
-        }, Modifier.fillMaxWidth(), style = FgButtonStyle.QUIET)
-    }
-
-    FgSectionTitle("Rolagem")
-    FgCard {
-        FgChoiceRow("Como o texto anda", HelpIds.PROMPTER_MODE, ScrollMode.entries, { it.label }, { it == prefs.mode }) { mode ->
-            viewModel.updatePrefs { it.copy(mode = mode) }
+        if (state.current != null) {
+            FgDivider()
+            FgListRow("Encerrar e ver o resumo", HelpIds.SCRIPT_REHEARSAL, {
+                viewModel.setSettingsOpen(false)
+                viewModel.showStats()
+            }, icon = FgIcons.Histogram, chevron = false)
         }
-        Text(modeHint(prefs.mode), style = FgType.Secondary)
+    }
+    FgGroup("Como o texto anda", note = modeHint(prefs.mode)) {
+        FgChoiceRow("Acompanhar", HelpIds.PROMPTER_MODE, ScrollMode.entries, { it.label }, { it == prefs.mode }) { mode -> viewModel.updatePrefs { it.copy(mode = mode) } }
         if (prefs.mode == ScrollMode.VELOCIDADE || prefs.mode == ScrollMode.VOZ_RITMO) {
-            ValueLabel("Velocidade", "${prefs.wordsPerMinute} palavras por minuto", HelpIds.PROMPTER_SPEED)
-            FgSlider(prefs.wordsPerMinute.toFloat(), 60f..220f, HelpIds.PROMPTER_SPEED, { v -> viewModel.updatePrefs { it.copy(wordsPerMinute = (v / 5).toInt() * 5) } })
-            if (prefs.learnedWpm > 0) {
-                FgButton("Usar o meu ritmo (${prefs.learnedWpm} ppm)", HelpIds.PROMPTER_SPEED, { viewModel.updatePrefs { it.copy(wordsPerMinute = prefs.learnedWpm) } }, style = FgButtonStyle.QUIET)
+            FgDivider()
+            Level("Velocidade", "${prefs.wordsPerMinute} palavras por minuto", HelpIds.PROMPTER_SPEED, prefs.wordsPerMinute.toFloat(), 60f..220f) { v -> viewModel.updatePrefs { it.copy(wordsPerMinute = (v / 5).roundToInt() * 5) } }
+            if (prefs.learnedWpm > 0 && prefs.learnedWpm != prefs.wordsPerMinute) {
+                FgButton("Usar o meu ritmo: ${prefs.learnedWpm} por minuto", HelpIds.PROMPTER_SPEED, { viewModel.updatePrefs { it.copy(wordsPerMinute = prefs.learnedWpm) } }, Modifier.fillMaxWidth().padding(bottom = 8.dp), compact = true)
             }
         }
         if (prefs.mode.listens) {
-            FgChoiceRow("Sensibilidade da voz", HelpIds.PROMPTER_SENSITIVITY, listOf(0, 1, 2), { listOf("Baixa", "Média", "Alta")[it] }, { it == prefs.sensitivity }) { level ->
-                viewModel.updatePrefs { it.copy(sensitivity = level) }
-            }
-            FgToggleRow("Ouvir só as palavras do roteiro", HelpIds.PROMPTER_VOCABULARY, prefs.restrictVocabulary, "Mais preciso. Desligue se o texto mistura outra língua.") { on ->
-                viewModel.updatePrefs { it.copy(restrictVocabulary = on) }
-            }
-        }
-        FgToggleRow("Contagem regressiva", HelpIds.PROMPTER_COUNTDOWN, prefs.countdown, "3, 2, 1 antes de começar") { on ->
-            viewModel.updatePrefs { it.copy(countdown = on) }
+            FgDivider()
+            FgChoiceRow("Sensibilidade da voz", HelpIds.PROMPTER_SENSITIVITY, listOf(0, 1, 2), { listOf("Baixa", "Média", "Alta")[it] }, { it == prefs.sensitivity }) { level -> viewModel.updatePrefs { it.copy(sensitivity = level) } }
+            FgDivider()
+            FgToggleRow("Ouvir só as palavras do roteiro", HelpIds.PROMPTER_VOCABULARY, prefs.restrictVocabulary, "Erra menos. Desligue se o texto mistura outra língua.") { on -> viewModel.updatePrefs { it.copy(restrictVocabulary = on) } }
         }
     }
-
-    FgSectionTitle("Texto")
-    FgCard {
-        ValueLabel("Tamanho", "${prefs.textSize.toInt()}", HelpIds.PROMPTER_TEXT_SIZE)
-        FgSlider(prefs.textSize, 18f..60f, HelpIds.PROMPTER_TEXT_SIZE, { v -> viewModel.updatePrefs { it.copy(textSize = v) } })
-        ValueLabel("Espaço entre linhas", "%.1f".format(Locale.ROOT, prefs.lineSpacing), HelpIds.PROMPTER_APPEARANCE)
-        FgSlider(prefs.lineSpacing, 1.1f..2.0f, HelpIds.PROMPTER_APPEARANCE, { v -> viewModel.updatePrefs { it.copy(lineSpacing = v) } })
-        ValueLabel("Largura", "${(prefs.widthFraction * 100).toInt()}%", HelpIds.PROMPTER_WIDTH)
-        FgSlider(prefs.widthFraction, 0.5f..1f, HelpIds.PROMPTER_WIDTH, { v -> viewModel.updatePrefs { it.copy(widthFraction = v) } })
-        ValueLabel("Linha de leitura", "${(prefs.readingLine * 100).toInt()}% do topo", HelpIds.PROMPTER_READING_LINE)
-        FgSlider(prefs.readingLine, 0.05f..0.5f, HelpIds.PROMPTER_READING_LINE, { v -> viewModel.updatePrefs { it.copy(readingLine = v) } })
-        ValueLabel("Fundo do texto", "${(prefs.bandOpacity * 100).toInt()}%", HelpIds.PROMPTER_APPEARANCE)
-        FgSlider(prefs.bandOpacity, 0.15f..0.95f, HelpIds.PROMPTER_APPEARANCE, { v -> viewModel.updatePrefs { it.copy(bandOpacity = v) } })
-        FgToggleRow("Texto amarelo", HelpIds.PROMPTER_APPEARANCE, prefs.yellowText, "Cansa menos a vista em ambiente escuro") { on ->
-            viewModel.updatePrefs { it.copy(yellowText = on) }
-        }
+    state.voiceError?.let { error -> if (prefs.mode.listens) Text(error, style = FgType.Secondary.copy(color = FgColors.RecRed), modifier = Modifier.padding(horizontal = 4.dp)) }
+    FgGroup("Ao gravar") {
+        FgToggleRow("Rolar junto com a gravação", HelpIds.PROMPTER_TOGETHER, prefs.withRecording, "O texto começa quando a gravação começa e para com ela.") { on -> viewModel.updatePrefs { it.copy(withRecording = on) } }
+        FgDivider()
+        FgToggleRow("Contar 3, 2, 1", HelpIds.PROMPTER_COUNTDOWN, prefs.countdown, "Antes de o texto começar a andar.") { on -> viewModel.updatePrefs { it.copy(countdown = on) } }
     }
-
-    FgSectionTitle("Posição")
-    FgCard {
-        FgToggleRow("Perto da câmera", HelpIds.PROMPTER_POSITION, prefs.nearCamera, "O texto fica no alto, junto da lente frontal") { on ->
-            viewModel.updatePrefs { it.copy(nearCamera = on) }
-        }
-        FgToggleRow("Espelhar na horizontal", HelpIds.PROMPTER_MIRROR, prefs.mirrorHorizontal, "Para usar com vidro de teleprompter") { on ->
-            viewModel.updatePrefs { it.copy(mirrorHorizontal = on) }
-        }
-        FgToggleRow("Espelhar na vertical", HelpIds.PROMPTER_MIRROR, prefs.mirrorVertical) { on ->
-            viewModel.updatePrefs { it.copy(mirrorVertical = on) }
-        }
+    FgGroup("Onde o texto fica", note = "“Na lente” deixa a linha que você lê logo ao lado da câmera frontal: o olhar parece ir para quem assiste.") {
+        FgChoiceRow("Posição", HelpIds.PROMPTER_POSITION, PrompterPlace.entries, { it.label }, { it == prefs.place }) { place -> viewModel.updatePrefs { it.copy(place = place) } }
+        FgDivider()
+        Level("Largura", "${(prefs.widthFraction * 100).roundToInt()}%", HelpIds.PROMPTER_WIDTH, prefs.widthFraction, 0.5f..1f) { v -> viewModel.updatePrefs { it.copy(widthFraction = v) } }
+        FgDivider()
+        Level("Altura da linha de leitura", "${(prefs.readingLine * 100).roundToInt()}%", HelpIds.PROMPTER_READING_LINE, prefs.readingLine, 0.05f..0.5f) { v -> viewModel.updatePrefs { it.copy(readingLine = v) } }
     }
-    state.voiceError?.let { error ->
-        FgCard {
-            Text("Voz indisponível", style = FgType.Label.copy(color = FgColors.RecRed))
-            Text(error, style = FgType.Secondary)
-        }
+    FgGroup("Aparência") {
+        Level("Tamanho da letra", "${prefs.textSize.roundToInt()}", HelpIds.PROMPTER_TEXT_SIZE, prefs.textSize, 18f..60f) { v -> viewModel.updatePrefs { it.copy(textSize = v) } }
+        FgDivider()
+        Level("Espaço entre as linhas", "%.1f".format(Locale.ROOT, prefs.lineSpacing).replace('.', ','), HelpIds.PROMPTER_APPEARANCE, prefs.lineSpacing, 1.1f..2.0f) { v -> viewModel.updatePrefs { it.copy(lineSpacing = v) } }
+        FgDivider()
+        Level("Fundo atrás do texto", "${(prefs.bandOpacity * 100).roundToInt()}%", HelpIds.PROMPTER_APPEARANCE, prefs.bandOpacity, 0.15f..0.95f) { v -> viewModel.updatePrefs { it.copy(bandOpacity = v) } }
+        FgDivider()
+        FgToggleRow("Texto amarelo", HelpIds.PROMPTER_APPEARANCE, prefs.yellowText, "Cansa menos a vista no escuro.") { on -> viewModel.updatePrefs { it.copy(yellowText = on) } }
+    }
+    FgGroup("Vidro de teleprompter", note = "Só para quem lê o texto refletido num vidro na frente da câmera.") {
+        FgToggleRow("Espelhar para os lados", HelpIds.PROMPTER_MIRROR, prefs.mirrorHorizontal) { on -> viewModel.updatePrefs { it.copy(mirrorHorizontal = on) } }
+        FgDivider()
+        FgToggleRow("Virar de cabeça para baixo", HelpIds.PROMPTER_MIRROR, prefs.mirrorVertical) { on -> viewModel.updatePrefs { it.copy(mirrorVertical = on) } }
     }
 }
 
+/** Um ajuste contínuo: o nome, o valor de agora e o controle embaixo. */
 @Composable
-private fun ValueLabel(title: String, value: String, helpId: String) {
-    Row(Modifier.fillMaxWidth().fgControl(helpId, pressScale = 1f) { }, verticalAlignment = Alignment.CenterVertically) {
-        Text(title, style = FgType.Label, modifier = Modifier.weight(1f))
-        Text(value, style = FgType.Mono.copy(color = FgColors.Amber, fontWeight = FontWeight.SemiBold))
+private fun Level(title: String, value: String, helpId: String, now: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit) {
+    Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(Modifier.fillMaxWidth().fgControl(helpId, pressScale = 1f, enabled = false) { }, verticalAlignment = Alignment.CenterVertically) {
+            Text(title, style = FgType.Label, modifier = Modifier.weight(1f))
+            Text(value, style = FgType.Label.copy(color = FgColors.TextSecondary))
+        }
+        FgSlider(now, range, helpId, onChange, description = title)
     }
 }
 
@@ -173,41 +159,39 @@ private fun modeHint(mode: ScrollMode) = when (mode) {
 
 internal fun minutes(value: Double): String {
     val total = (value * 60).toInt().coerceAtLeast(0)
-    return if (total < 60) "$total s" else "${total / 60} min ${"%02d".format(Locale.ROOT, total % 60)} s"
+    return if (total < 60) "$total s" else "${total / 60} min" + if (total % 60 > 0) " ${total % 60} s" else ""
 }
 
 @Composable
-private fun StatsContent(stats: ReadingStats, onClose: () -> Unit) {
-    Text("Resumo da leitura", style = FgType.Title)
+private fun ColumnScope.Stats(stats: ReadingStats, onClose: () -> Unit) {
     FgCard {
-        StatLine("Duração", minutes(stats.durationMs / 60_000.0))
-        StatLine("Palavras lidas", "${stats.wordsRead}")
-        StatLine("Ritmo", if (stats.wordsPerMinute > 0) "${stats.wordsPerMinute} palavras por minuto" else "—")
-        StatLine("Pausas longas", "${stats.longPauses}")
-        StatLine("Retomadas", "${stats.retakes}")
-        StatLine("Saídas do roteiro", "${stats.offScript}")
+        FgInfoRow("Duração", minutes(stats.durationMs / 60_000.0), HelpIds.SCRIPT_REHEARSAL)
+        FgDivider()
+        FgInfoRow("Palavras lidas", "${stats.wordsRead}", HelpIds.SCRIPT_REHEARSAL)
+        FgDivider()
+        FgInfoRow("Ritmo", if (stats.wordsPerMinute > 0) "${stats.wordsPerMinute} por minuto" else "não medido", HelpIds.SCRIPT_REHEARSAL)
+        FgDivider()
+        FgInfoRow("Pausas longas", "${stats.longPauses}", HelpIds.SCRIPT_REHEARSAL)
+        FgDivider()
+        FgInfoRow("Retomadas", "${stats.retakes}", HelpIds.SCRIPT_REHEARSAL)
+        FgDivider()
+        FgInfoRow("Saídas do roteiro", "${stats.offScript}", HelpIds.SCRIPT_REHEARSAL)
     }
+    Text(paceAdvice(stats.wordsPerMinute), style = FgType.Secondary, modifier = Modifier.padding(horizontal = 4.dp))
     if (stats.stuckSentences.isNotEmpty()) {
-        FgSectionTitle("Onde você travou")
-        FgCard {
-            stats.stuckSentences.forEach { Text(it, style = FgType.Body) }
+        FgGroup("Onde você travou") {
+            stats.stuckSentences.forEachIndexed { index, sentence ->
+                if (index > 0) FgDivider()
+                Text(sentence, style = FgType.Body, modifier = Modifier.padding(vertical = 10.dp))
+            }
         }
     }
-    Text(paceAdvice(stats.wordsPerMinute), style = FgType.Secondary)
     FgButton("Fechar", HelpIds.SCRIPT_REHEARSAL, onClose, Modifier.fillMaxWidth(), style = FgButtonStyle.PRIMARY)
-}
-
-@Composable
-private fun StatLine(title: String, value: String) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, style = FgType.Secondary, modifier = Modifier.weight(1f))
-        Text(value, style = FgType.Label)
-    }
 }
 
 private fun paceAdvice(wpm: Int) = when {
     wpm == 0 -> "Leia um trecho maior para ver o seu ritmo."
-    wpm < 110 -> "Ritmo calmo. Bom para explicar com cuidado; para vídeos curtos, pode acelerar um pouco."
+    wpm < 110 -> "Ritmo calmo. Bom para explicar com cuidado. Para vídeos curtos, pode acelerar um pouco."
     wpm <= 160 -> "Ritmo natural de conversa, o mais confortável para quem assiste."
     else -> "Ritmo rápido. Se a ideia for clareza, respire mais entre as frases."
 }

@@ -15,11 +15,16 @@ import androidx.core.graphics.get
 import com.fgcine.core.audio.AudioCapture
 import com.fgcine.core.audio.MicKind
 import com.fgcine.core.audio.MicRouter
+import com.fgcine.core.camera.StillFlash
+import com.fgcine.core.camera.VendorRecipe
 import com.fgcine.core.capabilities.DeviceOverrides
 import com.fgcine.core.capabilities.DeviceProfileStore
 import com.fgcine.core.capabilities.model.CameraFacts
 import com.fgcine.core.capabilities.model.DeviceProfile
 import com.fgcine.core.capabilities.model.Mime
+import com.fgcine.core.capabilities.options.FormatRules
+import com.fgcine.core.capabilities.options.RateState
+import com.fgcine.core.capabilities.options.RouteKind
 import com.fgcine.core.capabilities.options.VideoOptions
 import com.fgcine.core.capabilities.options.VideoSettings
 import com.fgcine.core.color.BuiltInLooks
@@ -28,30 +33,37 @@ import com.fgcine.core.help.HelpCatalog
 import com.fgcine.core.help.HelpIds
 import com.fgcine.core.pipeline.ImageVerdict
 import com.fgcine.core.storage.ClipStore
+import com.fgcine.core.storage.PrivateStore
 import com.fgcine.core.thermal.VitalsReader
-import com.fgcine.feature.video.ClipIntegrity
-import com.fgcine.feature.video.ClipResult
-import com.fgcine.feature.video.RouteFeature
-import com.fgcine.feature.video.RouteHealth
-import com.fgcine.feature.video.RouteState
 import com.fgcine.feature.teleprompter.engine.AlignEvent
 import com.fgcine.feature.teleprompter.engine.Aligner
 import com.fgcine.feature.teleprompter.engine.ScriptParser
 import com.fgcine.feature.teleprompter.speech.VoskSpeech
-import com.fgcine.feature.video.VideoEngine
+import com.fgcine.feature.video.CameraEngine
+import com.fgcine.feature.video.CameraFraming
+import com.fgcine.feature.video.CameraJob
+import com.fgcine.feature.video.ClipIntegrity
+import com.fgcine.feature.video.ClipResult
+import com.fgcine.feature.video.FormatMemory
+import com.fgcine.feature.video.FormatSearch
+import com.fgcine.feature.video.PhotoDeveloper
+import com.fgcine.feature.video.PhotoFinish
+import com.fgcine.feature.video.RawPhoto
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import java.io.File
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.sqrt
 
-enum class CheckStatus(val label: String) { OK("ok"), AVISO("aviso"), FALHA("falha"), INFO("informação") }
+enum class CheckStatus(val label: String) { OK("certo"), AVISO("atenção"), FALHA("falhou"), INFO("informação") }
 
 data class CheckItem(val area: String, val name: String, val status: CheckStatus, val detail: String)
 
@@ -61,15 +73,17 @@ class DiagnosticReport(val items: List<CheckItem>, val durationMs: Long, val raw
 }
 
 /**
- * O autodiagnóstico: grava de verdade em cada combinação que o aparelho oferece e confere o arquivo
- * (imagem igual à da câmera, taxa, saltos, som, rotação, cor), abre cada câmera, testa os caminhos de
- * gravação arriscados e os microfones ligados. O relatório diz o que está errado em português, para
- * ninguém precisar descrever o defeito.
+ * O autodiagnóstico: grava de verdade em cada formato que o aparelho oferece e confere o arquivo (imagem igual à da
+ * câmera, taxa, saltos, som, tamanho e cor), procura os formatos que a câmera não anuncia, fotografa em cada modo e
+ * testa os microfones ligados. O relatório diz em português o que está errado, para ninguém precisar descrever o
+ * defeito.
  */
 class DiagnosticRunner(private val app: Application, private val crashLog: CrashLog) {
     private val items = ArrayList<CheckItem>()
     private val clipRows = ArrayList<JsonObject>()
+    private val searches = ArrayList<JsonObject>()
     private val vitals = VitalsReader(app)
+    private val memory = FormatMemory(app)
     private var clipNumber = 0
 
     private fun add(area: String, name: String, status: CheckStatus, detail: String) {
@@ -81,40 +95,47 @@ class DiagnosticRunner(private val app: Application, private val crashLog: Crash
         val store = DeviceProfileStore(app)
         val profile = runCatching { store.load() }.getOrDefault(DeviceProfile())
         val overrides = runCatching { store.overrides() }.getOrDefault(DeviceOverrides())
-        val health = RouteHealth(app)
 
         progress("Ambiente", 0.02f)
-        environment(profile, health)
-        val plan = recordingPlan(profile, overrides, health)
-        val cameras = profile.cameras.filter { it.usable }
-        val totalSteps = (cameras.size + plan.size + 6).coerceAtLeast(1)
-        var step = 0
-        fun advance(title: String) {
-            step++
-            progress(title, (step.toFloat() / totalSteps).coerceAtMost(0.99f))
+        environment(profile)
+        val cameras = listOfNotNull(profile.mainBack, profile.mainFront).distinctBy { it.id }
+        val others = profile.cameras.filter { it.usable && it.listed && cameras.none { main -> main.id == it.id } }
+        val wanted = cameras.flatMap { camera -> untested(profile, camera, overrides) }
+        val plan = cameras.flatMap { camera -> recordings(profile, camera, overrides) }
+        val total = (others.size + plan.size + wanted.size * SEARCH_WEIGHT + PHOTO_STEPS + 5).toFloat()
+        var done = 0
+        fun advance(title: String, weight: Int = 1) {
+            done += weight
+            progress(title, (done / total).coerceAtMost(0.99f))
         }
 
-        val engine = VideoEngine(app)
+        val engine = CameraEngine(app)
+        val developer = PhotoDeveloper(app)
         try {
-            for (camera in cameras) {
+            for (camera in others) {
                 advance("Câmera ${camera.id}")
-                if (!coolEnough()) break
-                previewCheck(engine, profile, camera, overrides.videoFpsTag.takeIf { health.state(RouteFeature.FPS_KEY) != RouteState.REPROVADO })
+                if (coolEnough()) previewCheck(engine, profile, camera)
             }
-            advance("Foto")
-            if (coolEnough()) photoCheck(engine, cameras)
-            if (coolEnough()) naturalPhotoCheck(engine, cameras)
             for (planned in plan) {
                 advance(planned.label)
                 if (!coolEnough()) {
-                    add("Gravação", "parada por calor", CheckStatus.AVISO, "O aparelho chegou ao nível de calor ${vitals.read().thermalStatus}; o resto das gravações ficou para depois.")
+                    add("Gravação", "parada por calor", CheckStatus.AVISO, "O aparelho chegou ao nível de calor ${vitals.read().thermalStatus} de 6. O resto das gravações ficou para depois.")
                     break
                 }
-                recordCheck(engine, profile, planned, health)
+                recordCheck(engine, planned)
             }
+            for ((camera, width, height, fps) in wanted) {
+                val label = "${FormatRules.label(width, height)} a $fps na ${place(camera)}"
+                advance("Procurando $label", SEARCH_WEIGHT)
+                if (coolEnough()) search(engine, profile, camera, width, height, fps, label)
+            }
+            photoChecks(engine, developer, profile, ::advance)
         } finally {
-            runCatching { engine.stopCamera() }
+            runCatching { engine.close() }
             engine.release()
+            developer.release()
+            // Tudo o que foi gravado aqui é do próprio diagnóstico: sai no fim, com sucesso ou não.
+            runCatching { PrivateStore(app).roots.forEach { File(it, PROJECT).deleteRecursively() } }
         }
         advance("Microfones")
         microphones()
@@ -145,6 +166,10 @@ class DiagnosticRunner(private val app: Application, private val crashLog: Crash
                 }
             })
             put("clipes", buildJsonArray { clipRows.forEach { add(it) } })
+            put("buscas", buildJsonArray { searches.forEach { add(it) } })
+            put("chaves_do_fabricante", buildJsonObject {
+                cameras.forEach { camera -> put(camera.id, buildJsonObject { runCatching { engine.controller.vendorCapabilities(camera.id) }.getOrDefault(emptyMap()).forEach { (name, value) -> put(name, value.joinToString(",")) } }) }
+            })
             put("falhas_do_app", buildJsonArray {
                 crashLog.read().forEach { (name, text) ->
                     add(buildJsonObject {
@@ -153,7 +178,6 @@ class DiagnosticRunner(private val app: Application, private val crashLog: Crash
                     })
                 }
             })
-            put("saude_dos_caminhos", buildJsonObject { RouteFeature.entries.forEach { put(it.key, health.state(it).name) } })
         }
         val saved = save(raw)
         if (saved != null) crashLog.clear()
@@ -163,167 +187,152 @@ class DiagnosticRunner(private val app: Application, private val crashLog: Crash
 
     private fun coolEnough(): Boolean = vitals.read().thermalStatus < HOT_LIMIT
 
-    private fun environment(profile: DeviceProfile, health: RouteHealth) {
+    private fun place(camera: CameraFacts) = if (camera.isFront) "frontal" else "traseira"
+
+    private fun environment(profile: DeviceProfile) {
         val v = vitals.read()
-        add("Ambiente", "versão do app", CheckStatus.INFO, appVersion())
-        add("Ambiente", "aparelho", CheckStatus.INFO, "${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}")
-        add("Ambiente", "calor e bateria", CheckStatus.INFO, "nível de calor ${v.thermalStatus}, bateria ${v.batteryPercent ?: "?"}%, ${v.batteryTempC ?: "?"} °C")
+        add("Ambiente", "Versão do app", CheckStatus.INFO, appVersion())
+        add("Ambiente", "Aparelho", CheckStatus.INFO, "${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}")
+        add("Ambiente", "Calor e bateria", CheckStatus.INFO, "Nível de calor ${v.thermalStatus} de 6, bateria ${v.batteryPercent ?: "?"}%, ${v.batteryTempC ?: "?"} °C.")
         val camera = granted(Manifest.permission.CAMERA)
         val mic = granted(Manifest.permission.RECORD_AUDIO)
-        add("Ambiente", "permissão de câmera", if (camera) CheckStatus.OK else CheckStatus.FALHA, if (camera) "concedida" else "negada: o app não consegue filmar")
-        add("Ambiente", "permissão de microfone", if (mic) CheckStatus.OK else CheckStatus.AVISO, if (mic) "concedida" else "negada: os vídeos saem sem som")
+        add("Ambiente", "Permissão da câmera", if (camera) CheckStatus.OK else CheckStatus.FALHA, if (camera) "Concedida." else "Negada: o app não consegue filmar.")
+        add("Ambiente", "Permissão do microfone", if (mic) CheckStatus.OK else CheckStatus.AVISO, if (mic) "Concedida." else "Negada: os vídeos saem sem som.")
         val free = ClipStore(app).freeBytes()
-        add("Ambiente", "espaço livre", if (free > MIN_FREE) CheckStatus.OK else CheckStatus.AVISO, "%.1f GB".format(Locale.ROOT, free / 1e9))
-        add("Ambiente", "perfil do aparelho", if (profile.cameras.isNotEmpty()) CheckStatus.OK else CheckStatus.FALHA, "${profile.cameras.size} câmeras conhecidas; sonda feita: ${profile.durationMs > 0}")
-        RouteFeature.entries.forEach { add("Caminhos", it.label, CheckStatus.INFO, health.state(it).name.lowercase(Locale.ROOT)) }
+        add("Ambiente", "Espaço livre", if (free > MIN_FREE) CheckStatus.OK else CheckStatus.AVISO, "%.1f GB".format(Locale.ROOT, free / 1e9))
+        add("Ambiente", "Câmeras conhecidas", if (profile.cameras.isNotEmpty()) CheckStatus.OK else CheckStatus.FALHA, "${profile.cameras.size}. Sonda feita: ${if (profile.durationMs > 0) "sim" else "não"}.")
         val crashes = crashLog.read()
         if (crashes.isEmpty()) {
-            add("Estabilidade", "fechamentos inesperados", CheckStatus.OK, "nenhum desde o último diagnóstico")
+            add("Estabilidade", "Fechamentos inesperados", CheckStatus.OK, "Nenhum desde o último diagnóstico.")
         } else {
-            crashes.forEach { (name, text) ->
-                add("Estabilidade", "o app fechou sozinho ($name)", CheckStatus.FALHA, text.lineSequence().take(3).joinToString(" | "))
-            }
+            crashes.forEach { (name, text) -> add("Estabilidade", "O app fechou sozinho ($name)", CheckStatus.FALHA, text.lineSequence().take(3).joinToString(" | ")) }
         }
     }
+
+    // ---------- vídeo ----------
 
     /**
-     * @param beyond teste de um tamanho ou taxa que a câmera não anuncia: dando certo, vira opção no app;
-     * dando errado, só fica registrado que o aparelho não libera.
+     * @param lapse grava em time-lapse, 5 vezes mais rápido.
+     * @param pauses pausa no meio e continua.
      */
-    private class Planned(
-        val label: String,
-        val camera: CameraFacts,
-        val settings: VideoSettings,
-        val direct: Boolean,
-        val fpsTag: String?,
-        val sessionTags: Map<String, Int>,
-        val features: Set<RouteFeature>,
-        val probing: RouteFeature? = null,
-        val beyond: Boolean = false,
-    )
+    private class Planned(val label: String, val camera: CameraFacts, val job: CameraJob, val lapse: Boolean = false, val pauses: Boolean = false)
 
-    /** Tudo que o app oferece na câmera principal, mais a frontal e as variantes arriscadas da Huawei. */
-    private fun recordingPlan(profile: DeviceProfile, overrides: DeviceOverrides, health: RouteHealth): List<Planned> {
-        val plan = ArrayList<Planned>()
-        val main = profile.mainBack ?: profile.mainFront ?: return plan
-        val measured = overrides.measuredRates[main.id].orEmpty()
-        val fpsTag = overrides.videoFpsTag.takeIf { health.state(RouteFeature.FPS_KEY) != RouteState.REPROVADO }
-        for (resolution in VideoOptions.resolutions(profile, main)) {
-            for (rate in VideoOptions.frameRates(main, resolution.width, resolution.height, measured = measured)) {
-                val settings = VideoSettings(width = resolution.width, height = resolution.height, fps = rate.fps, mime = Mime.HEVC)
-                val direct = VideoOptions.usesDirectPath(settings, measured)
-                val features = buildSet {
-                    if (direct) add(RouteFeature.DIRECT)
-                    if (fpsTag != null) add(RouteFeature.FPS_KEY)
-                }
-                plan += Planned("${resolution.label} ${rate.fps} fps HEVC", main, settings, direct, fpsTag, emptyMap(), features)
-            }
-        }
-        if (VideoOptions.codecs(profile).any { it.mime == Mime.AVC }) {
-            val avc = VideoOptions.coerce(VideoSettings(width = 1920, height = 1080, fps = 30, mime = Mime.AVC), profile, main)
-            plan += Planned("1080p 30 fps H.264", main, avc, false, fpsTag, emptyMap(), setOfNotNull(RouteFeature.FPS_KEY.takeIf { fpsTag != null }))
-        }
-        profile.mainFront?.takeIf { it.id != main.id }?.let { front ->
-            val settings = VideoOptions.coerce(VideoSettings(width = 1920, height = 1080, fps = 30), profile, front)
-            plan += Planned("frontal ${settings.height}p ${settings.fps} fps", front, settings, false, fpsTag, emptyMap(), setOfNotNull(RouteFeature.FPS_KEY.takeIf { fpsTag != null }))
-        }
-        // Variantes que só entram em uso depois de aprovadas aqui.
-        if (overrides.directSessionTags.isNotEmpty()) {
-            measured.entries.firstOrNull()?.let { (size, rates) ->
-                val (w, h) = size.split("x").map { it.toInt() }
-                rates.forEach { fps ->
-                    val settings = VideoSettings(width = w, height = h, fps = fps)
-                    plan += Planned(
-                        "${h}p $fps fps direto com chaves de sessão", main, settings, true, fpsTag, overrides.directSessionTags,
-                        setOf(RouteFeature.DIRECT, RouteFeature.DIRECT_SESSION_TAGS) + setOfNotNull(RouteFeature.FPS_KEY.takeIf { fpsTag != null }),
-                        probing = RouteFeature.DIRECT_SESSION_TAGS,
-                    )
-                }
-            }
-        }
-        // Além do anúncio: a frontal grava 4K a 60 no app nativo, e a traseira pode ter mais taxas do que diz.
-        val beyondTargets = buildList {
-            profile.mainFront?.takeIf { it.id != main.id }?.let { front ->
-                add(front to (3840 to 2160))
-                add(front to (2720 to 1536))
-                add(front to (1920 to 1080))
-            }
-            add(main to (2720 to 1536))
-        }
-        val provenRates = com.fgcine.feature.video.ProvenRates(app)
-        for ((camera, size) in beyondTargets) {
-            val (w, h) = size
-            val known = ProvenRatesMerge.measuredFor(overrides, provenRates, camera.id)
-            val announced = VideoOptions.frameRates(camera, w, h, measured = known).any { it.fps == BEYOND_FPS } &&
-                camera.hasVideoSize(w, h)
-            if (announced) continue
-            val settings = VideoSettings(width = w, height = h, fps = BEYOND_FPS)
-            val where = if (camera.isFront) "frontal" else "traseira"
-            plan += Planned(
-                "$where ${w}x$h $BEYOND_FPS fps (além do anúncio)", camera, settings, true, fpsTag, emptyMap(),
-                setOf(RouteFeature.DIRECT) + setOfNotNull(RouteFeature.FPS_KEY.takeIf { fpsTag != null }),
-                beyond = true,
-            )
-        }
-        if (overrides.videoFpsTag != null && health.state(RouteFeature.FPS_KEY) == RouteState.REPROVADO) {
-            val settings = VideoOptions.coerce(VideoSettings(fps = 30), profile, main)
-            plan += Planned("nova tentativa da chave de taxa", main, settings, false, overrides.videoFpsTag, emptyMap(), setOf(RouteFeature.FPS_KEY), probing = RouteFeature.FPS_KEY)
-        }
-        return plan
+    private data class Wanted(val camera: CameraFacts, val width: Int, val height: Int, val fps: Int)
+
+    private fun videoJob(profile: DeviceProfile, camera: CameraFacts, overrides: DeviceOverrides, width: Int, height: Int, fps: Int, mime: String): CameraJob? {
+        val route = FormatRules.route(camera, width, height, fps, memory.of(camera.id, overrides)) ?: return null
+        val codec = route.onlyMime ?: mime
+        val settings = VideoSettings(width = width, height = height, fps = fps, mime = codec)
+        val recipe = if (route.kind == RouteKind.DIRETO) VendorRecipe.byId(route.recipe, width, height, fps) ?: VendorRecipe.PLAIN else VendorRecipe.PLAIN
+        return CameraJob.Video(width, height, fps, codec, VideoOptions.bitrateBps(settings, VideoOptions.maxBitrateBps(profile, codec)), route, recipe, stabilization = true, aspect = width.toFloat() / height)
     }
 
-    private suspend fun previewCheck(engine: VideoEngine, profile: DeviceProfile, camera: CameraFacts, fpsTag: String?) {
-        val settings = VideoOptions.coerce(VideoSettings(width = 1920, height = 1080, fps = 30), profile, camera)
-        try {
-            engine.startCamera(camera.id, settings, 1f, fpsTag)
-            delay(PREVIEW_MS)
-            val fps = engine.inputFps
-            val status = when {
-                fps <= 0.0 -> CheckStatus.FALHA
-                fps < settings.fps * FPS_OK -> CheckStatus.AVISO
-                else -> CheckStatus.OK
+    /** O que o app oferece numa câmera: cada tamanho nas taxas que mudam o caminho da imagem, câmera lenta, time-lapse e pausa. */
+    private fun recordings(profile: DeviceProfile, camera: CameraFacts, overrides: DeviceOverrides): List<Planned> = buildList {
+        val known = memory.of(camera.id, overrides)
+        val where = place(camera)
+        for (size in FormatRules.sizes(profile, camera, known)) {
+            val ready = FormatRules.rates(profile, camera, size.width, size.height, known).filter { it.state == RateState.PRONTA }.map { it.fps }
+            val rates = ready.filter { it == 30 || it == 60 || it == 24 && size.width == 3840 }.ifEmpty { ready.take(1) }
+            for (fps in rates) videoJob(profile, camera, overrides, size.width, size.height, fps, Mime.HEVC)?.let { add(Planned("${size.label} a $fps na $where", camera, it)) }
+        }
+        if (!camera.isFront && VideoOptions.codecs(profile).any { it.mime == Mime.AVC }) {
+            videoJob(profile, camera, overrides, 1920, 1080, 30, Mime.AVC)?.let { add(Planned("1080p a 30 em H.264", camera, it)) }
+        }
+        for (slow in FormatRules.slowMotion(camera)) {
+            val bitrate = (slow.width.toLong() * slow.height * slow.fps / 4).coerceAtMost(VideoOptions.maxBitrateBps(profile, Mime.HEVC).toLong()).toInt()
+            add(Planned("Câmera lenta ${slow.label} na $where", camera, CameraJob.Slow(slow.width, slow.height, slow.fps, Mime.HEVC, bitrate)))
+        }
+        if (!camera.isFront) {
+            videoJob(profile, camera, overrides, 1920, 1080, 30, Mime.HEVC)?.let {
+                add(Planned("Time-lapse", camera, it, lapse = true))
+                add(Planned("Pausar e continuar", camera, it, pauses = true))
             }
-            add("Câmeras", "câmera ${camera.id} (${if (camera.isFront) "frontal" else "traseira"})", status, "%.1f fps no visor, pedido %d".format(Locale.ROOT, fps, settings.fps))
+        }
+    }
+
+    /** Os formatos que a câmera não anuncia e que ainda não foram procurados aqui. */
+    private fun untested(profile: DeviceProfile, camera: CameraFacts, overrides: DeviceOverrides): List<Wanted> {
+        val known = memory.of(camera.id, overrides)
+        return FormatRules.sizes(profile, camera, known).flatMap { size ->
+            FormatRules.rates(profile, camera, size.width, size.height, known).filter { it.state == RateState.TESTAR }.map { Wanted(camera, size.width, size.height, it.fps) }
+        }
+    }
+
+    private suspend fun search(engine: CameraEngine, profile: DeviceProfile, camera: CameraFacts, width: Int, height: Int, fps: Int, label: String) {
+        try {
+            val bitrate = VideoOptions.bitrateBps(VideoSettings(width = width, height = height, fps = fps), VideoOptions.maxBitrateBps(profile, Mime.HEVC))
+            val mimes = listOf(Mime.HEVC, Mime.AVC).filter { mime -> VideoOptions.codecs(profile).any { it.mime == mime } }
+            val found = FormatSearch(app, engine).run(camera.id, width, height, fps, mimes, bitrate, onStep = { _, _ -> }, keepGoing = { true })
+            val route = found.route
+            if (route != null) memory.prove(camera.id, width, height, fps, route) else memory.refuse(camera.id, width, height, fps)
+            val best = found.attempts.maxOfOrNull { it.cameraFps } ?: 0.0
+            add("Além do anunciado", label, if (route != null) CheckStatus.OK else CheckStatus.INFO, if (route != null) "Liberado no app. A imagem do teste conferiu." else "A câmera não entregou em ${found.attempts.size} pedidos. O melhor chegou a %.0f quadros por segundo.".format(Locale.ROOT, best))
+            searches += buildJsonObject {
+                put("formato", label)
+                put("liberado", route?.recipe ?: "não")
+                put("tentativas", buildJsonArray { found.attempts.forEach { add(JsonPrimitive(it.describe())) } })
+            }
         } catch (t: CancellationException) {
             throw t
         } catch (t: Throwable) {
-            add("Câmeras", "câmera ${camera.id}", CheckStatus.FALHA, "não abriu: ${t.message}")
+            add("Além do anunciado", label, CheckStatus.INFO, "A busca parou: ${t.message}")
         }
     }
 
-    private suspend fun recordCheck(engine: VideoEngine, profile: DeviceProfile, planned: Planned, health: RouteHealth) {
-        val settings = planned.settings
-        var result: ClipResult? = null
-        var peak = 0f
+    private suspend fun previewCheck(engine: CameraEngine, profile: DeviceProfile, camera: CameraFacts) {
+        val name = "Câmera ${camera.id} (${place(camera)})"
         try {
-            engine.startCamera(planned.camera.id, settings, 1f, planned.fpsTag, planned.direct, planned.sessionTags)
+            val job = videoJob(profile, camera, DeviceOverrides(), 1920, 1080, 30, Mime.HEVC) ?: return add("Câmeras", name, CheckStatus.INFO, "Não anuncia 1080p a 30.")
+            engine.open(camera.id, job, CameraFraming())
+            delay(PREVIEW_MS)
+            val fps = engine.inputFps
+            val status = if (fps <= 0.0) CheckStatus.FALHA else if (fps < 30 * FPS_OK) CheckStatus.AVISO else CheckStatus.OK
+            add("Câmeras", name, status, "%.1f quadros por segundo no visor, de 30 pedidos.".format(Locale.ROOT, fps))
+        } catch (t: CancellationException) {
+            throw t
+        } catch (t: Throwable) {
+            add("Câmeras", name, CheckStatus.FALHA, "Não abriu: ${t.message}")
+        }
+    }
+
+    private suspend fun recordCheck(engine: CameraEngine, planned: Planned) {
+        val area = "Gravação"
+        var peak = 0f
+        val withAudio = granted(Manifest.permission.RECORD_AUDIO) && planned.job is CameraJob.Video && !planned.lapse
+        val clip: ClipResult? = try {
+            engine.open(planned.camera.id, planned.job, CameraFraming())
             delay(WARMUP_MS)
-            val bitrate = VideoOptions.bitrateBps(settings, VideoOptions.maxBitrateBps(profile, settings.mime))
             clipNumber++
-            engine.startRecording(settings, bitrate, PROJECT, ROLL to clipNumber, granted(Manifest.permission.RECORD_AUDIO), 0, null, planned.features)
-            val until = System.currentTimeMillis() + RECORD_MS
-            while (System.currentTimeMillis() < until) {
-                delay(100)
-                peak = maxOf(peak, engine.peakLeft, engine.peakRight)
+            engine.startRecording(CameraEngine.ClipRequest("teste_$clipNumber", PROJECT, private = true, withAudio = withAudio, audioKbps = 256, gopSeconds = 1.0, flat = false, lapseSpeed = if (planned.lapse) 5 else 0), 0)
+            suspend fun roll(ms: Long) {
+                val until = System.currentTimeMillis() + ms
+                while (System.currentTimeMillis() < until) {
+                    delay(100)
+                    peak = maxOf(peak, engine.audioHub.peakLeft, engine.audioHub.peakRight)
+                }
             }
-            result = engine.stopRecording()
+            if (planned.pauses) {
+                roll(RECORD_MS / 2)
+                engine.pauseRecording()
+                delay(PAUSE_MS)
+                engine.resumeRecording()
+                roll(RECORD_MS / 2)
+            } else {
+                roll(RECORD_MS)
+            }
+            engine.stopRecording()
         } catch (t: CancellationException) {
             throw t
         } catch (t: Throwable) {
             runCatching { engine.stopRecording() }
-            if (planned.beyond) {
-                com.fgcine.feature.video.ProvenRates(app).set(planned.camera.id, settings.width, settings.height, settings.fps, false)
-                add("Além do anúncio", planned.label, CheckStatus.INFO, "o aparelho não libera para apps (${t.message})")
-            } else {
-                add("Gravação", planned.label, CheckStatus.FALHA, "não gravou: ${t.message}")
-            }
+            add(area, planned.label, CheckStatus.FALHA, "Não gravou: ${t.message}")
             return
         }
-        val clip = result ?: return add("Gravação", planned.label, CheckStatus.FALHA, "a gravação não devolveu resultado")
-        val uri = clip.uri
-        if (!clip.saved || uri == null) {
-            if (planned.beyond) return add("Além do anúncio", planned.label, CheckStatus.INFO, "não salvou: ${clip.problem.orEmpty()}")
-            return add("Gravação", planned.label, CheckStatus.FALHA, "não salvou: ${clip.problem.orEmpty()}")
+        val uri = clip?.uri
+        if (clip == null || !clip.saved || uri == null) {
+            add(area, planned.label, CheckStatus.FALHA, "Não salvou. ${clip?.problem.orEmpty()}".trim())
+            return
         }
 
         val problems = ArrayList<String>()
@@ -333,89 +342,178 @@ class DiagnosticRunner(private val app: Application, private val crashLog: Crash
             if (status == CheckStatus.FALHA || (status == CheckStatus.AVISO && worst == CheckStatus.OK)) worst = status
             problems += text
         }
-
-        val integrity = runCatching { ClipIntegrity.check(app, uri, clip.references) }.getOrNull()
-        if (integrity?.verdict != ImageVerdict.CONFERE) saveEvidence(uri, planned.label)?.let { notes += "quadro salvo em $it" }
-        when (integrity?.verdict) {
-            ImageVerdict.CONFERE -> notes += "imagem confere"
-            ImageVerdict.INCONCLUSIVA, null -> flag(CheckStatus.AVISO, "imagem não pôde ser conferida")
-            ImageVerdict.CORROMPIDA, ImageVerdict.SEM_QUADRO -> flag(CheckStatus.FALHA, "IMAGEM CORROMPIDA: o arquivo não mostra o que a câmera viu")
-        }
-        planned.probing?.let { feature ->
+        val plan = clip.plan
+        val integrity = if (planned.lapse) null else runCatching { ClipIntegrity.check(app, uri, clip.references) }.getOrNull()
+        if (!planned.lapse) {
+            if (integrity?.verdict != ImageVerdict.CONFERE) saveEvidence(uri, planned.label)?.let { notes += "quadro salvo em $it" }
             when (integrity?.verdict) {
-                ImageVerdict.CONFERE -> if (clip.averageFps >= settings.fps * FPS_OK && clip.lostFrames == 0) health.set(feature, RouteState.APROVADO)
-                ImageVerdict.CORROMPIDA, ImageVerdict.SEM_QUADRO -> health.set(feature, RouteState.REPROVADO)
-                else -> Unit
+                ImageVerdict.CONFERE -> notes += "imagem confere"
+                ImageVerdict.INCONCLUSIVA, null -> flag(CheckStatus.AVISO, "a imagem não pôde ser conferida")
+                ImageVerdict.CORROMPIDA, ImageVerdict.SEM_QUADRO -> {
+                    flag(CheckStatus.FALHA, "a imagem saiu estragada: o arquivo não mostra o que a câmera viu")
+                    if (plan.route == RouteKind.DIRETO && !plan.slow) memory.refuse(plan.cameraId, plan.width, plan.height, plan.fps)
+                }
             }
-            notes += "${feature.label}: ${health.state(feature).name.lowercase(Locale.ROOT)}"
         }
-        if (planned.beyond) {
-            // Só vira opção com imagem conferida, tamanho certo e a taxa de verdade.
-            val ok = integrity?.verdict == ImageVerdict.CONFERE && clip.averageFps >= settings.fps * FPS_OK && clip.gaps <= MAX_BEYOND_GAPS && clip.lostFrames == 0
-            val rates = com.fgcine.feature.video.ProvenRates(app)
-            rates.set(planned.camera.id, settings.width, settings.height, settings.fps, ok)
-            // A taxa pedida não veio, mas um tamanho que a câmera não anuncia gravou certo numa taxa padrão menor
-            // (o 4K da frontal do Pura 80 Pro, a 30): esse tamanho vira opção nessa taxa, em vez de ficar de fora.
-            val clean = integrity?.verdict == ImageVerdict.CONFERE && clip.gaps <= MAX_BEYOND_GAPS && clip.lostFrames == 0
-            val steady = STEADY_RATES.firstOrNull { abs(clip.averageFps - it) <= it * (1 - FPS_OK) }
-            val sizeOnly = !ok && clean && steady != null && !planned.camera.hasVideoSize(settings.width, settings.height)
-            if (sizeOnly) rates.set(planned.camera.id, settings.width, settings.height, checkNotNull(steady), true)
-            notes += when {
-                ok -> "liberado no app"
-                sizeOnly -> "tamanho liberado no app a $steady fps"
-                else -> "não liberado"
-            }
-        } else if (planned.probing == null && integrity != null) {
-            health.record(planned.features, integrity.verdict)
-        }
-
         val tracks = tracks(uri)
-        val video = tracks[settings.mime]
+        val video = tracks[plan.mime]
         if (video == null) {
-            flag(CheckStatus.FALHA, "sem trilha de vídeo ${settings.mime}")
+            flag(CheckStatus.FALHA, "sem trilha de vídeo")
         } else {
             val w = video.getIntegerOrNull(MediaFormat.KEY_WIDTH)
             val h = video.getIntegerOrNull(MediaFormat.KEY_HEIGHT)
-            if (w != settings.width || h != settings.height) flag(CheckStatus.FALHA, "tamanho ${w}x$h em vez de ${settings.width}x${settings.height}")
+            if (w != plan.width || h != plan.height) flag(CheckStatus.FALHA, "tamanho ${w}x$h em vez de ${plan.width}x${plan.height}")
             val standard = video.getIntegerOrNull(MediaFormat.KEY_COLOR_STANDARD)
-            if (standard != null && standard != MediaFormat.COLOR_STANDARD_BT709) flag(CheckStatus.AVISO, "marcação de cor $standard, não BT.709")
+            if (standard != null && standard != MediaFormat.COLOR_STANDARD_BT709) flag(CheckStatus.AVISO, "marcação de cor $standard em vez de BT.709")
         }
-        if (granted(Manifest.permission.RECORD_AUDIO)) {
-            if (MediaFormat.MIMETYPE_AUDIO_AAC !in tracks) flag(CheckStatus.FALHA, "sem trilha de som")
-            else if (peak < SILENT_PEAK) flag(CheckStatus.AVISO, "som em silêncio total (microfone tampado ou mudo?)")
+        if (withAudio) {
+            if (MediaFormat.MIMETYPE_AUDIO_AAC !in tracks) flag(CheckStatus.FALHA, "sem trilha de som") else if (peak < SILENT_PEAK) flag(CheckStatus.AVISO, "som em silêncio total")
         }
-        val ratio = clip.averageFps / settings.fps
-        when {
-            ratio < 0.8 -> flag(CheckStatus.FALHA, "%.1f fps em vez de %d".format(Locale.ROOT, clip.averageFps, settings.fps))
-            ratio < FPS_OK -> flag(CheckStatus.AVISO, "%.1f fps em vez de %d".format(Locale.ROOT, clip.averageFps, settings.fps))
-            else -> notes += "%.2f fps".format(Locale.ROOT, clip.averageFps)
+        clip.syncProblem?.let { flag(CheckStatus.AVISO, it) }
+        if (!planned.lapse) {
+            val ratio = clip.averageFps / plan.fps
+            val rate = "%.1f quadros por segundo".format(Locale.ROOT, clip.averageFps)
+            when {
+                ratio < 0.8 -> flag(CheckStatus.FALHA, "$rate em vez de ${plan.fps}")
+                ratio < FPS_OK -> flag(CheckStatus.AVISO, "$rate em vez de ${plan.fps}")
+                else -> notes += rate
+            }
+            if (clip.gaps > 0) flag(CheckStatus.AVISO, "${clip.gaps} saltos de quadro")
         }
-        if (clip.gaps > 0) flag(CheckStatus.AVISO, "${clip.gaps} saltos de quadro")
-        if (clip.lostFrames > 0) flag(CheckStatus.FALHA, "só ${clip.fileFrames} de ${clip.frames} quadros entraram no arquivo (o codificador não acompanhou)")
-        if (abs(clip.durationSeconds - RECORD_MS / 1000.0) > 1.2) flag(CheckStatus.AVISO, "duração %.1f s".format(Locale.ROOT, clip.durationSeconds))
+        if (clip.lostFrames > 0) flag(CheckStatus.FALHA, "só ${clip.fileFrames} de ${clip.frames} quadros entraram no arquivo")
+        val expected = RECORD_MS / 1000.0 * if (planned.lapse) 0.2 else plan.playbackFactor
+        if (abs(clip.durationSeconds - expected) > maxOf(1.2, expected * 0.2)) flag(CheckStatus.AVISO, "%.1f s de vídeo em vez de %.1f".format(Locale.ROOT, clip.durationSeconds, expected))
         clip.problem?.let { flag(CheckStatus.FALHA, it) }
 
-        val detail = (problems + notes).joinToString("; ")
-        add(if (planned.beyond) "Além do anúncio" else "Gravação", planned.label, if (planned.beyond && worst != CheckStatus.OK) CheckStatus.INFO else worst, detail)
+        val detail = (problems + notes).joinToString("; ").replaceFirstChar { it.uppercase() } + "."
+        add(area, planned.label, worst, detail)
         clipRows += buildJsonObject {
             put("nome", planned.label)
             put("camera", planned.camera.id)
-            put("largura", settings.width)
-            put("altura", settings.height)
-            put("fps_pedido", settings.fps)
+            put("largura", plan.width)
+            put("altura", plan.height)
+            put("fps_pedido", plan.fps)
             put("fps_real", clip.averageFps)
             put("quadros", clip.frames)
             put("quadros_no_arquivo", clip.fileFrames)
             put("saltos", clip.gaps)
-            put("caminho", if (planned.direct) "direto" else "gpu")
-            put("recursos", buildJsonArray { planned.features.forEach { add(kotlinx.serialization.json.JsonPrimitive(it.key)) } })
+            put("duracao_s", clip.durationSeconds)
+            put("caminho", plan.route.name.lowercase(Locale.ROOT))
+            put("pedido", plan.recipe)
             put("imagem", integrity?.verdict?.label ?: "não conferida")
-            put("correlacoes", buildJsonArray { integrity?.checks?.forEach { add(kotlinx.serialization.json.JsonPrimitive(it.correlation)) } })
+            put("correlacoes", buildJsonArray { integrity?.checks?.forEach { add(JsonPrimitive(it.correlation)) } })
             put("pico_de_som", peak.toDouble())
             put("resultado", worst.label)
         }
-        // Os clipes de teste são do próprio diagnóstico: saem para não encher a galeria.
-        runCatching { app.contentResolver.delete(uri, null, null) }
+        uri.path?.let { path -> File(path).delete() }
+    }
+
+    // ---------- foto ----------
+
+    private suspend fun photoChecks(engine: CameraEngine, developer: PhotoDeveloper, profile: DeviceProfile, advance: (String, Int) -> Unit) {
+        val back = profile.mainBack ?: profile.mainFront ?: return
+        val front = profile.mainFront?.takeIf { it.id != back.id }
+        fun photo(highRes: Boolean = false, natural: Boolean = false, portrait: Boolean = false) = CameraJob.Photo(highRes, natural, portrait, 4f / 3f)
+        advance("Fotos", 1)
+        photoCheck(engine, developer, "Foto na traseira", back, photo())
+        if (front != null) photoCheck(engine, developer, "Foto na frontal", front, photo())
+        advance("Alta resolução", 1)
+        photoCheck(engine, developer, "Alta resolução", back, photo(highRes = true))
+        advance("Retrato", 1)
+        photoCheck(engine, developer, "Retrato", back, photo(portrait = true), softness = 0.6f)
+        advance("Foto noturna", 1)
+        photoCheck(engine, developer, "Foto noturna", back, CameraJob.Stacked(4f / 3f))
+        advance("Foto natural", 1)
+        if (coolEnough()) naturalPhotoCheck(engine, back)
+    }
+
+    /** Tira a foto de verdade, passa pelo acabamento e confere se o arquivo tem imagem, na proporção certa. */
+    private suspend fun photoCheck(engine: CameraEngine, developer: PhotoDeveloper, name: String, camera: CameraFacts, job: CameraJob, softness: Float? = null) {
+        if (!coolEnough()) return
+        try {
+            engine.open(camera.id, job, CameraFraming())
+            delay(PREVIEW_MS)
+            val began = System.currentTimeMillis()
+            val raw = if (job is CameraJob.Stacked) engine.shootNight(0, steady = false) { _, _ -> } else engine.shoot(0, StillFlash.OFF) { }
+            if (raw == null) return add("Foto", name, CheckStatus.FALHA, "A câmera não entregou a foto.")
+            val shotMs = System.currentTimeMillis() - began
+            val done = developer.develop(raw, PhotoFinish("teste_foto_$began", PROJECT, private = true, softness = softness))
+            val path = done.uri?.path ?: return add("Foto", name, CheckStatus.FALHA, done.note ?: "A foto não foi salva.")
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(path, bounds)
+            val small = BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = maxOf(1, Integer.highestOneBit(maxOf(bounds.outWidth, 1) / 250)) })
+            File(path).delete()
+            if (small == null || bounds.outWidth <= 0) return add("Foto", name, CheckStatus.FALHA, "O arquivo salvo não abre como imagem.")
+            // Uma foto toda preta, toda cinza ou de chuvisco uniforme quase não varia.
+            var sum = 0.0
+            var squares = 0.0
+            val n = small.width * small.height
+            for (y in 0 until small.height) for (x in 0 until small.width) {
+                val c = small[x, y]
+                val l = 0.299 * (c shr 16 and 0xFF) + 0.587 * (c shr 8 and 0xFF) + 0.114 * (c and 0xFF)
+                sum += l
+                squares += l * l
+            }
+            small.recycle()
+            val mean = sum / n
+            val spread = sqrt((squares / n - mean * mean).coerceAtLeast(0.0))
+            val ratio = maxOf(bounds.outWidth, bounds.outHeight).toDouble() / minOf(bounds.outWidth, bounds.outHeight)
+            val status = if (spread < 2.0) CheckStatus.FALHA else if (abs(ratio - 4.0 / 3.0) > 0.05) CheckStatus.AVISO else CheckStatus.OK
+            val text = "%d × %d em %.1f s%s.".format(Locale.ROOT, bounds.outWidth, bounds.outHeight, shotMs / 1000.0, if (spread < 2.0) ", mas a imagem não tem conteúdo" else "")
+            add("Foto", name, status, listOfNotNull(text, done.note).joinToString(" "))
+        } catch (t: CancellationException) {
+            throw t
+        } catch (t: Throwable) {
+            add("Foto", name, CheckStatus.FALHA, "Falhou: ${t.message}")
+        }
+    }
+
+    /**
+     * A foto natural muda alguma coisa neste aparelho? Duas fotos da mesma cena, normal e natural, e a nitidez
+     * artificial de cada uma (energia das bordas finas no centro). Muitos aparelhos ignoram o pedido.
+     */
+    private suspend fun naturalPhotoCheck(engine: CameraEngine, camera: CameraFacts) {
+        try {
+            suspend fun energy(natural: Boolean): Double? {
+                engine.open(camera.id, CameraJob.Photo(highRes = false, natural = natural, portrait = false, aspect = 4f / 3f), CameraFraming())
+                delay(PREVIEW_MS)
+                val raw: RawPhoto = engine.shoot(0, StillFlash.OFF) { } ?: return null
+                val bytes = raw.jpeg ?: return null
+                val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = 4 }) ?: return null
+                return edgeEnergy(bitmap).also { bitmap.recycle() }
+            }
+            val normal = energy(natural = false)
+            val natural = energy(natural = true)
+            if (normal == null || natural == null) return add("Foto", "Foto natural", CheckStatus.AVISO, "Não deu para tirar as duas fotos e comparar.")
+            val share = if (normal > 0) natural / normal * 100 else 100.0
+            add("Foto", "Foto natural", CheckStatus.INFO, if (share < NATURAL_RESPECTED_PERCENT) "Este aparelho respeita o pedido: ela sai com %.0f%% da nitidez artificial da foto comum.".format(Locale.ROOT, share) else "Este aparelho ignora o pedido: ela sai praticamente igual à foto comum.")
+        } catch (t: CancellationException) {
+            throw t
+        } catch (t: Throwable) {
+            add("Foto", "Foto natural", CheckStatus.AVISO, "Falhou: ${t.message}")
+        }
+    }
+
+    /** Média do módulo do laplaciano do brilho no centro da imagem: sobe com nitidez artificial e com ruído. */
+    private fun edgeEnergy(bitmap: android.graphics.Bitmap): Double {
+        val x0 = bitmap.width / 4
+        val y0 = bitmap.height / 4
+        val w = bitmap.width / 2
+        val h = bitmap.height / 2
+        val pixels = IntArray(w * h)
+        bitmap.getPixels(pixels, 0, w, x0, y0, w, h)
+        fun luma(i: Int): Double {
+            val c = pixels[i]
+            return 0.299 * (c shr 16 and 0xFF) + 0.587 * (c shr 8 and 0xFF) + 0.114 * (c and 0xFF)
+        }
+        var sum = 0.0
+        var count = 0
+        for (y in 1 until h - 1) for (x in 1 until w - 1) {
+            val i = y * w + x
+            sum += abs(4 * luma(i) - luma(i - 1) - luma(i + 1) - luma(i - w) - luma(i + w))
+            count++
+        }
+        return if (count > 0) sum / count else 0.0
     }
 
     /** Um quadro do clipe em JPEG, para ver com os próprios olhos o que saiu no arquivo. */
@@ -461,7 +559,7 @@ class DiagnosticRunner(private val app: Application, private val crashLog: Crash
     private suspend fun microphones() {
         val router = MicRouter(app)
         val inputs = runCatching { router.inputs() }.getOrDefault(emptyList())
-        add("Microfones", "entradas encontradas", CheckStatus.INFO, inputs.joinToString { "${it.kind.label} ${it.name}".trim() }.ifEmpty { "nenhuma" })
+        add("Microfones", "Entradas encontradas", CheckStatus.INFO, inputs.joinToString { "${it.kind.label} ${it.name}".trim() }.ifEmpty { "nenhuma" })
         if (!granted(Manifest.permission.RECORD_AUDIO)) return
         for (input in inputs.filter { it.kind == MicKind.INTERNAL || it.kind == MicKind.USB || it.kind == MicKind.WIRED }.distinctBy { it.kind }) {
             var blocks = 0
@@ -479,7 +577,7 @@ class DiagnosticRunner(private val app: Application, private val crashLog: Crash
             } catch (t: CancellationException) {
                 throw t
             } catch (t: Throwable) {
-                add("Microfones", input.kind.label, CheckStatus.FALHA, "não abriu: ${t.message}")
+                add("Microfones", input.kind.label.replaceFirstChar { it.uppercase() }, CheckStatus.FALHA, "não abriu: ${t.message}")
                 continue
             } finally {
                 capture.stop()
@@ -489,144 +587,10 @@ class DiagnosticRunner(private val app: Application, private val crashLog: Crash
                 peak < SILENT_PEAK -> CheckStatus.AVISO
                 else -> CheckStatus.OK
             }
-            add("Microfones", "${input.kind.label} ${input.name}".trim(), status, "$blocks blocos de som, pico ${"%.4f".format(Locale.ROOT, peak)}")
+            add("Microfones", "${input.kind.label.replaceFirstChar { it.uppercase() }} ${input.name}".trim(), status, "$blocks blocos de som, pico ${"%.4f".format(Locale.ROOT, peak)}")
         }
     }
 
-
-    /** Tira uma foto de verdade na câmera principal e confere se a imagem tem conteúdo e a proporção 4:3. */
-    private suspend fun photoCheck(engine: VideoEngine, cameras: List<CameraFacts>) {
-        val camera = cameras.firstOrNull { !it.isFront } ?: cameras.firstOrNull() ?: return
-        var uri: Uri? = null
-        try {
-            engine.startPhotoCamera(camera.id, 1f)
-            delay(PREVIEW_MS)
-            uri = engine.takePhoto("diagnostico_foto_${System.currentTimeMillis()}", 0)
-            if (uri == null) {
-                add("Foto", "foto na câmera ${camera.id}", CheckStatus.FALHA, "a câmera não entregou a foto")
-                return
-            }
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            app.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-            val small = app.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = 16 }) }
-            if (small == null || bounds.outWidth <= 0) {
-                add("Foto", "foto na câmera ${camera.id}", CheckStatus.FALHA, "o arquivo salvo não abre como imagem")
-                return
-            }
-            // Desvio do brilho: uma foto toda preta, toda cinza ou de chuvisco uniforme fica perto de zero.
-            var sum = 0.0
-            var sumSq = 0.0
-            val n = small.width * small.height
-            for (y in 0 until small.height) for (x in 0 until small.width) {
-                val c = small[x, y]
-                val l = 0.299 * (c shr 16 and 0xFF) + 0.587 * (c shr 8 and 0xFF) + 0.114 * (c and 0xFF)
-                sum += l
-                sumSq += l * l
-            }
-            small.recycle()
-            val mean = sum / n
-            val spread = sqrt((sumSq / n - mean * mean).coerceAtLeast(0.0))
-            val longSide = maxOf(bounds.outWidth, bounds.outHeight).toDouble()
-            val shortSide = minOf(bounds.outWidth, bounds.outHeight).toDouble()
-            val ratioOk = abs(longSide / shortSide - 4.0 / 3.0) < 0.05
-            val status = when {
-                spread < 2.0 -> CheckStatus.FALHA
-                !ratioOk -> CheckStatus.AVISO
-                else -> CheckStatus.OK
-            }
-            add(
-                "Foto",
-                "foto na câmera ${camera.id}",
-                status,
-                "%dx%d, brilho médio %.0f, variação %.1f%s".format(Locale.ROOT, bounds.outWidth, bounds.outHeight, mean, spread, if (spread < 2.0) " (imagem sem conteúdo)" else ""),
-            )
-        } catch (t: CancellationException) {
-            throw t
-        } catch (t: Throwable) {
-            add("Foto", "foto na câmera ${camera.id}", CheckStatus.FALHA, "falhou: ${t.message}")
-        } finally {
-            uri?.let { runCatching { app.contentResolver.delete(it, null, null) } }
-            runCatching { engine.stopCamera() }
-        }
-    }
-
-    /**
-     * A foto natural muda alguma coisa neste aparelho? Duas fotos da mesma cena, normal e natural, e a
-     * nitidez artificial de cada uma (energia das bordas finas no centro). Muitos aparelhos ignoram o
-     * pedido de "sem nitidez extra"; aqui a pessoa fica sabendo com o próprio celular.
-     */
-    private suspend fun naturalPhotoCheck(engine: VideoEngine, cameras: List<CameraFacts>) {
-        val camera = cameras.firstOrNull { !it.isFront } ?: return
-        val shots = ArrayList<Uri>()
-        try {
-            suspend fun shoot(natural: Boolean): Pair<Double, Long>? {
-                engine.startPhotoCamera(camera.id, 1f, natural = natural)
-                delay(PREVIEW_MS)
-                val uri = engine.takePhoto("diagnostico_natural_${System.currentTimeMillis()}", 0) ?: return null
-                shots += uri
-                val bytes = app.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return null
-                val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = 4 }) ?: return null
-                val energy = edgeEnergy(bitmap)
-                bitmap.recycle()
-                return energy to bytes.size.toLong()
-            }
-            val normal = shoot(natural = false)
-            val natural = shoot(natural = true)
-            val (edgeMode, noiseMode) = engine.appliedProcessing
-            if (normal == null || natural == null) {
-                add("Foto", "foto natural", CheckStatus.AVISO, "não foi possível tirar as duas fotos para comparar")
-                return
-            }
-            val ratio = if (normal.first > 0) natural.first / normal.first else 1.0
-            val echo = "a câmera informa nitidez ${modeName(edgeMode, edge = true)} e redução de ruído ${modeName(noiseMode, edge = false)}"
-            val verdict = if (ratio < NATURAL_RESPECTED_RATIO) {
-                "este aparelho respeita: a foto natural tem %.0f%% da nitidez artificial da normal".format(Locale.ROOT, ratio * 100)
-            } else {
-                "este aparelho ignora o pedido: a foto natural sai praticamente igual à normal (%.0f%% da nitidez)".format(Locale.ROOT, ratio * 100)
-            }
-            add("Foto", "foto natural", CheckStatus.INFO, "$verdict; $echo; arquivo ${natural.second / 1024} KB contra ${normal.second / 1024} KB")
-        } catch (t: CancellationException) {
-            throw t
-        } catch (t: Throwable) {
-            add("Foto", "foto natural", CheckStatus.AVISO, "falhou: ${t.message}")
-        } finally {
-            shots.forEach { runCatching { app.contentResolver.delete(it, null, null) } }
-            runCatching { engine.stopCamera() }
-        }
-    }
-
-    /** Média do módulo do laplaciano do brilho no centro da imagem: sobe com nitidez artificial e com ruído. */
-    private fun edgeEnergy(bitmap: android.graphics.Bitmap): Double {
-        val x0 = bitmap.width / 4
-        val y0 = bitmap.height / 4
-        val w = bitmap.width / 2
-        val h = bitmap.height / 2
-        val pixels = IntArray(w * h)
-        bitmap.getPixels(pixels, 0, w, x0, y0, w, h)
-        fun luma(i: Int): Double {
-            val c = pixels[i]
-            return 0.299 * (c shr 16 and 0xFF) + 0.587 * (c shr 8 and 0xFF) + 0.114 * (c and 0xFF)
-        }
-        var sum = 0.0
-        var count = 0
-        for (y in 1 until h - 1) for (x in 1 until w - 1) {
-            val i = y * w + x
-            sum += abs(4 * luma(i) - luma(i - 1) - luma(i + 1) - luma(i - w) - luma(i + w))
-            count++
-        }
-        return if (count > 0) sum / count else 0.0
-    }
-
-    /** Os números dos modos de nitidez (EDGE_MODE) e de redução de ruído (NOISE_REDUCTION_MODE) do Camera2. */
-    private fun modeName(mode: Int?, edge: Boolean): String = when (mode) {
-        null -> "não informada"
-        0 -> "desligada"
-        1 -> "rápida"
-        2 -> "alta qualidade"
-        3 -> if (edge) "sem atraso" else "mínima"
-        4 -> "sem atraso"
-        else -> "modo $mode"
-    }
 
     /** Cada look embutido vira uma tabela de cor válida: sem valores fora da faixa e sem buracos. */
     private fun looksCheck() {
@@ -652,7 +616,7 @@ class DiagnosticRunner(private val app: Application, private val crashLog: Crash
         val started = System.currentTimeMillis()
         val error = speech.prepare()
         if (error != null) {
-            add("Teleprompter", "modelo de voz", CheckStatus.FALHA, error)
+            add("Teleprompter", "Modelo de voz", CheckStatus.FALHA, error)
         } else {
             val loadMs = System.currentTimeMillis() - started
             val accepted = runCatching {
@@ -664,7 +628,7 @@ class DiagnosticRunner(private val app: Application, private val crashLog: Crash
             }
             add(
                 "Teleprompter",
-                "modelo de voz",
+                "Modelo de voz",
                 if (accepted.isSuccess) CheckStatus.OK else CheckStatus.FALHA,
                 if (accepted.isSuccess) "abriu em ${loadMs} ms e aceitou som" else "abriu, mas o reconhecedor falhou: ${accepted.exceptionOrNull()?.message}",
             )
@@ -687,7 +651,7 @@ class DiagnosticRunner(private val app: Application, private val crashLog: Crash
         val ok = wrong == 0 && reached >= script.size - 1
         add(
             "Teleprompter",
-            "alinhamento numa leitura perfeita",
+            "Leitura de teste",
             if (ok) CheckStatus.OK else CheckStatus.FALHA,
             "chegou à palavra $reached de ${script.size}, saltos errados: $wrong",
         )
@@ -695,11 +659,11 @@ class DiagnosticRunner(private val app: Application, private val crashLog: Crash
 
     private fun storageAndHelp() {
         val wrote = runCatching { ClipStore(app).writeMetadata("teste_de_escrita_${System.currentTimeMillis()}", PROJECT, "{}") }.getOrDefault(false)
-        add("Armazenamento", "escrever em Documents/FGCine", if (wrote) CheckStatus.OK else CheckStatus.FALHA, if (wrote) "funciona" else "não conseguiu escrever")
+        add("Armazenamento", "Pasta de relatórios", if (wrote) CheckStatus.OK else CheckStatus.FALHA, if (wrote) "funciona" else "não conseguiu escrever")
         removeWriteTests()
         val catalog = runCatching { HelpCatalog.load(app) }.getOrNull()
         val missing = HelpIds.all.filter { catalog?.get(it) == null }
-        add("Ajuda", "texto para cada controle", if (missing.isEmpty()) CheckStatus.OK else CheckStatus.FALHA, if (missing.isEmpty()) "${HelpIds.all.size} controles com ajuda" else "faltando: ${missing.joinToString()}")
+        add("Ajuda", "Texto de cada controle", if (missing.isEmpty()) CheckStatus.OK else CheckStatus.FALHA, if (missing.isEmpty()) "${HelpIds.all.size} controles com ajuda" else "faltando: ${missing.joinToString()}")
     }
 
     private fun removeWriteTests() {
@@ -734,12 +698,13 @@ class DiagnosticRunner(private val app: Application, private val crashLog: Crash
 
     private companion object {
         const val PROJECT = "Diagnostico"
-        const val ROLL = 902
         const val PREVIEW_MS = 1_800L
-        /** Abaixo disto, a foto natural tem claramente menos nitidez artificial que a normal. */
-        const val NATURAL_RESPECTED_RATIO = 0.85
+
+        /** Abaixo disto, a foto natural tem claramente menos nitidez artificial que a comum. */
+        const val NATURAL_RESPECTED_PERCENT = 85.0
         const val WARMUP_MS = 1_200L
         const val RECORD_MS = 3_000L
+        const val PAUSE_MS = 1_200L
         const val MIC_MS = 1_500L
         const val HOT_LIMIT = 5
         const val MIN_FREE = 2_000_000_000L
@@ -747,9 +712,10 @@ class DiagnosticRunner(private val app: Application, private val crashLog: Crash
         const val FPS_OK = 0.97
         const val MAX_CRASH_TEXT = 4_000
         const val EVIDENCE_AT_US = 1_500_000L
-        const val BEYOND_FPS = 60
-        val STEADY_RATES = listOf(30, 25, 24)
-        const val MAX_BEYOND_GAPS = 2
+
+        /** Uma busca demora o mesmo que várias gravações. */
+        const val SEARCH_WEIGHT = 4
+        const val PHOTO_STEPS = 5
         const val SAMPLE_SCRIPT = "# Abertura\nBom dia a todos. Hoje vamos testar o teleprompter do aparelho.\n\n" +
             "O texto precisa acompanhar cada palavra lida, do começo ao fim, sem pular nenhuma frase. [PAUSA]\n" +
             "# Fim\nSe tudo der certo, o diagnóstico mostra que o alinhamento chegou ao final. Obrigado."

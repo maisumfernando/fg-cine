@@ -3,7 +3,7 @@ package com.fgcine.feature.teleprompter.engine
 /** Os modos de rolagem da seção 17.1. */
 enum class ScrollMode(val label: String) {
     VOZ("Voz"),
-    VOZ_RITMO("Voz + ritmo"),
+    VOZ_RITMO("Voz e ritmo"),
     VELOCIDADE("Velocidade"),
     MANUAL("Manual"),
     ;

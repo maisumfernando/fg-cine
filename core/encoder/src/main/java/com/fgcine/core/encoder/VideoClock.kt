@@ -77,19 +77,19 @@ object VideoClock {
             if (abs(drift) > maxOf(SYNC_LIMIT_US, (spans.wallUs * SPEED_LIMIT).toLong())) {
                 val percent = "%.1f".format(java.util.Locale.ROOT, abs(drift) * 100.0 / spans.wallUs).replace('.', ',')
                 val how = if (drift < 0) "mais rápida" else "mais lenta"
-                return "ATENÇÃO: a imagem deste clipe ficou $percent% $how que o tempo real " +
+                return "A imagem deste vídeo ficou $percent% $how que o tempo real " +
                     "(${seconds(spans.stampUs)} de imagem para ${seconds(spans.wallUs)} de gravação). O som pode não acompanhar."
             }
         }
         if (!spans.hasAudio) return null
-        if (spans.audioFirstUs < 0) return "ATENÇÃO: este clipe ficou sem som no arquivo."
+        if (spans.audioFirstUs < 0) return "Este vídeo ficou sem som no arquivo."
         if (spans.audioFirstUs > SYNC_LIMIT_US) {
-            return "ATENÇÃO: o som deste clipe começa ${seconds(spans.audioFirstUs)} depois da imagem. Confira a sincronia antes de usar."
+            return "O som deste vídeo começa ${seconds(spans.audioFirstUs)} depois da imagem. Confira a sincronia antes de usar."
         }
         val end = spans.audioEndUs - spans.videoUs
         if (abs(end) > SYNC_LIMIT_US) {
             val how = if (end > 0) "depois" else "antes"
-            return "ATENÇÃO: o som deste clipe termina ${seconds(abs(end))} $how da imagem. Confira a sincronia antes de usar."
+            return "O som deste vídeo termina ${seconds(abs(end))} $how da imagem. Confira a sincronia antes de usar."
         }
         return null
     }

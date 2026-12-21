@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
@@ -38,6 +39,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /**
  * A régua das câmeras de cinema: o valor escolhido fica parado no meio, sob a agulha, e a escala corre com o dedo. Cada
@@ -46,6 +48,7 @@ import kotlin.math.roundToInt
  * @param index o valor de agora; negativo quando nenhum está escolhido (automático): a régua mostra [resting].
  * @param mark o nome escrito sob os traços maiores; nulo é um traço pequeno.
  * @param onChange chamado a cada traço que passa pela agulha, ainda com o dedo na tela.
+ * @param labelTurn quanto girar os nomes: com o celular deitado, a régua fica no lugar e só eles viram.
  */
 @Composable
 fun FgRuler(
@@ -60,6 +63,7 @@ fun FgRuler(
     resting: Int = 0,
     spacing: Dp = 11.dp,
     enabled: Boolean = true,
+    labelTurn: Float = 0f,
 ) {
     val scope = rememberCoroutineScope()
     val haptics = rememberFgHaptics()
@@ -168,7 +172,12 @@ fun FgRuler(
             drawRoundRect(color, Offset(x - stroke / 2, top), Size(stroke, height), CornerRadius(stroke / 2))
             if (text != null) {
                 val layout = measurer.measure(text, FgType.Tiny.copy(color = color))
-                drawText(layout, color, Offset(x - layout.size.width / 2f, top + 20.dp.toPx()))
+                // De lado, o nome precisa de mais altura: o centro dele desce.
+                val sideways = abs(sin(Math.toRadians(labelTurn.toDouble()))).toFloat()
+                val middleY = top + 27.dp.toPx() + sideways * (layout.size.width - layout.size.height) / 2f
+                rotate(labelTurn, Offset(x, middleY)) {
+                    drawText(layout, color, Offset(x - layout.size.width / 2f, middleY - layout.size.height / 2f))
+                }
             }
         }
         val needle = 2.5.dp.toPx()

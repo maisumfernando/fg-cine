@@ -114,8 +114,11 @@ object FormatRules {
         val gpu = gpuOnly || needsGpu(settings)
         fun ready(size: ResolutionOption) = rates(profile, camera, size.width, size.height, known, gpu).filter { it.state == RateState.PRONTA }
         val usable = sizes.filter { encoderHandles(profile, it.width, it.height) && ready(it).isNotEmpty() }
+        // Sem o tamanho pedido, vale mais o maior dos menores que mantém a taxa; se nenhum mantém, o maior deles.
+        val smaller = usable.filter { it.width * it.height < settings.width * settings.height }
         val size = usable.firstOrNull { it.width == settings.width && it.height == settings.height }
-            ?: usable.firstOrNull { it.width * it.height < settings.width * settings.height }
+            ?: smaller.firstOrNull { option -> ready(option).any { it.fps == settings.fps } }
+            ?: smaller.firstOrNull()
             ?: usable.lastOrNull()
         val width = size?.width ?: settings.width
         val height = size?.height ?: settings.height

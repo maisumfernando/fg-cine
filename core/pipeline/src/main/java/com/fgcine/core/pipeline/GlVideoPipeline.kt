@@ -104,6 +104,9 @@ class GlVideoPipeline {
     /** Força do look (0 a 1). Vale para o visor e para o arquivo. */
     @Volatile var lutStrength = 1f
 
+    /** A força do look só no visor, para comparar com a imagem sem ele; nulo é a mesma do arquivo. */
+    @Volatile var viewLutStrength: Float? = null
+
     /** Realce de foco no visor: bordas nítidas ficam vermelhas. O arquivo não muda. */
     @Volatile var peaking = false
 
@@ -513,7 +516,8 @@ class GlVideoPipeline {
     ) {
         val features = EnumSet.of(Feature.CAMERA)
         // Com o FG Flat ligado o arquivo sai sem look, e o visor também: o look é escolha para depois, na edição.
-        val withLut = grade && !flatFile && lutSize > 1 && lutStrength > 0.001f
+        val strength = (if (tools) viewLutStrength else null) ?: lutStrength
+        val withLut = grade && !flatFile && lutSize > 1 && strength > 0.001f
         val balance = gains
         if (balance != null) features += Feature.BALANCE
         if (withLut) features += Feature.LUT
@@ -528,7 +532,7 @@ class GlVideoPipeline {
         if (balance != null) program.set("uGain", balance[0], balance[1], balance[2])
         if (withLut) {
             program.texture("uLut", 1, GLES30.GL_TEXTURE_3D, lutTexture)
-            program.set("uLutStrength", lutStrength.coerceIn(0f, 1f))
+            program.set("uLutStrength", strength.coerceIn(0f, 1f))
             program.set("uLutSize", lutSize.toFloat())
         }
         if (softBackground) {

@@ -198,12 +198,19 @@ fun FgPage(
     scroll: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    // Dentro de um quadro girado, as barras do sistema e o furo da câmera estão em outros lados: valem margens fixas.
+    val turned = LocalTurn.current != 0
     Column(
         modifier
             .fillMaxSize()
             .background(FgColors.Surface)
-            .windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.displayCutout).union(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)))
-            .imePadding(),
+            .then(
+                if (turned) {
+                    Modifier.padding(horizontal = if (LocalTurn.current == 180) 0.dp else 48.dp, vertical = 8.dp)
+                } else {
+                    Modifier.windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.displayCutout).union(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))).imePadding()
+                },
+            ),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         FgPageBar(title, onBack, action)
@@ -215,7 +222,7 @@ fun FgPage(
                     verticalArrangement = Arrangement.spacedBy(FgSpace.Group),
                 ) {
                     content()
-                    Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+                    if (!turned) Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
                 }
             }
         } else {
