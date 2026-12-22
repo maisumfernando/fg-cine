@@ -46,7 +46,6 @@ import com.fgcine.core.capabilities.options.ZoomModel
 import com.fgcine.core.color.CubeFile
 import com.fgcine.core.color.FlatLog
 import com.fgcine.core.color.LookLibrary
-import com.fgcine.core.ml.PersonMask
 import com.fgcine.core.ml.SmileMeter
 import com.fgcine.core.pipeline.GlVideoPipeline
 import com.fgcine.core.pipeline.ImageVerdict
@@ -138,6 +137,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
             if (distance < TURN_DEGREES) return
             val snapped = ((value + 45) / 90 % 4) * 90
             _orientation.value = if (snapped == 270) -90 else snapped
+            engine.pipelineControls.portraitQuarters = snapped / 90
         }
 
     /** A imagem da câmera numa TV com o FG Launcher. */
@@ -207,7 +207,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     private var nearTicks = 0
     private var farTicks = 0
     private var macroByAuto = false
-    private var people: PersonMask? = null
+    private val sight = PortraitSight(app) { sees -> if (_state.value.seesPerson != sees) _state.update { it.copy(seesPerson = sees) } }
     private var smiles: SmileMeter? = null
 
     /** A câmera e o zoom de antes de o teleprompter trocar para a frontal: voltam ao sair dele. */
@@ -1147,29 +1147,13 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- rostos ----------
 
-    /** Retrato: a imagem do visor é examinada algumas vezes por segundo para o fundo desfocar ao vivo. */
+    /** Retrato: a pessoa é procurada o tempo todo, para o fundo desfocar ao vivo. */
     private fun watchPeople(mode: CameraMode) {
         val pipeline = engine.pipelineControls
         pipeline.softness = _state.value.settings.portraitBlur
-        if (mode != CameraMode.RETRATO) {
-            pipeline.onMaskFrame = null
-            _state.update { it.copy(seesPerson = true) }
-            return
-        }
-        pipeline.onMaskFrame = { frame -> viewModelScope.launch(observer) { answerMask(frame) } }
-    }
-
-    private fun answerMask(frame: ByteBuffer) {
-        val result = runCatching { (people ?: PersonMask(getApplication()).also { people = it }).find(frame, live = true) }
-            .onFailure { if (_state.value.seesPerson) Log.w(LOG_TAG, "a pessoa do retrato nao foi procurada", it) }.getOrNull()
-        val sees = result?.hasPerson == true
-        if (_state.value.seesPerson != sees) _state.update { it.copy(seesPerson = sees) }
-        // Sem ninguém na cena, tudo é "pessoa": a imagem fica nítida em vez de virar um borrão.
-        engine.pipelineControls.setMask(GlVideoPipeline.MASK_SIDE, if (sees) checkNotNull(result).values else everything)
-    }
-
-    private val everything: ByteBuffer by lazy {
-        ByteBuffer.allocateDirect(GlVideoPipeline.MASK_SIDE * GlVideoPipeline.MASK_SIDE).also { buffer -> while (buffer.hasRemaining()) buffer.put(255.toByte()) }
+        val on = mode == CameraMode.RETRATO
+        pipeline.setPortrait(if (on) sight else null)
+        if (!on) _state.update { it.copy(seesPerson = true) }
     }
 
     /** Foto no sorriso: olha os rostos que a câmera encontrou e dispara quando alguém sorri de verdade. */
@@ -1891,6 +1875,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         runCatching { audioHub.detach(METER_KEY) }
         darkroom.close()
         observer.close()
+        sight.close()
     }
 
     private companion object {

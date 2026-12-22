@@ -45,15 +45,17 @@ internal object Shaders {
             uniform float uLutStrength;
             uniform float uLutSize;
             #endif
-            #ifdef SOFT_BACKGROUND
-            uniform sampler2D uSoft;
-            uniform sampler2D uMask;
-            #endif
+            """,
+        )
+        // Fora do #ifdef pela mesma razão: há quem leia as funções do retrato mesmo sem usá-las.
+        if (Feature.SOFT_BACKGROUND in features) append(PortraitShaders.COMPOSE_INPUTS).append(PortraitShaders.COMPOSE_TOOLS)
+        append(
+            """
             void main() {
                 vec3 c = texture(uTex, vTex).rgb;
+                vec2 place = vOut;
                 #ifdef SOFT_BACKGROUND
-                float subject = smoothstep(0.35, 0.75, texture(uMask, vec2(vOut.x, 1.0 - vOut.y)).r);
-                c = mix(texture(uSoft, vOut).rgb, c, subject);
+                c = composePortrait(c, place);
                 #endif
                 #ifdef BALANCE
                 vec3 linear = pow(max(c, vec3(0.0)), vec3(2.2)) * uGain;
@@ -83,7 +85,7 @@ internal object Shaders {
     }
 
     /** O mesmo programa para um alvo desenhado de cabeça para baixo: o que depende do lugar no quadro vira junto. */
-    fun flipOutput(source: String): String = source.replace("vec2(vOut.x, 1.0 - vOut.y)", "vOut").replace("texture(uSoft, vOut)", "texture(uSoft, vec2(vOut.x, 1.0 - vOut.y))")
+    fun flipOutput(source: String): String = source.replace("vec2 place = vOut;", "vec2 place = vec2(vOut.x, 1.0 - vOut.y);")
 
     /** Uma textura com transparência geral, para passar de uma imagem a outra. */
     const val FADE = "#version 300 es\n$HEAD" + """
@@ -100,58 +102,6 @@ internal object Shaders {
             sum += (texture(uTex, vTex + uStep * 1.384615).rgb + texture(uTex, vTex - uStep * 1.384615).rgb) * 0.316216;
             sum += (texture(uTex, vTex + uStep * 3.230769).rgb + texture(uTex, vTex - uStep * 3.230769).rgb) * 0.070270;
             color = vec4(sum, 1.0);
-        }"""
-
-    /**
-     * O fundo desfocado do retrato: amostras num disco, como a luz espalhada por uma lente aberta. Os pontos claros
-     * pesam mais e viram bolinhas; a pessoa pesa pouco, para a cor dela não vazar em volta.
-     */
-    const val BOKEH = "#version 300 es\n$HEAD" + """
-        uniform sampler2D uTex;
-        uniform sampler2D uMask;
-        uniform vec2 uRadius;
-        uniform float uTaps;
-        uniform float uGlow;
-        void main() {
-            vec3 sum = vec3(0.0);
-            float total = 0.0;
-            float turn = 6.2831853 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-            for (float i = 0.0; i < uTaps; i += 1.0) {
-                float r = sqrt((i + 0.5) / uTaps);
-                float a = i * 2.3999632 + turn;
-                vec2 at = vOut + vec2(cos(a), sin(a)) * r * uRadius;
-                vec3 c = texture(uTex, at).rgb;
-                float subject = smoothstep(0.2, 0.7, texture(uMask, vec2(at.x, 1.0 - at.y)).r);
-                float w = (1.0 - subject * 0.98) * (1.0 + uGlow * pow(luma(c), 5.0));
-                sum += c * w;
-                total += w;
-            }
-            color = vec4(sum / max(total, 0.0001), 1.0);
-        }"""
-
-    /**
-     * A máscara do retrato vem pequena e mole. Aqui a borda dela cola na borda da pessoa: cada ponto ouve mais os
-     * vizinhos de cor parecida.
-     */
-    const val REFINE_MASK = "#version 300 es\n$HEAD" + """
-        uniform sampler2D uMask;
-        uniform sampler2D uGuide;
-        uniform vec2 uCell;
-        void main() {
-            vec2 here = vec2(vOut.x, 1.0 - vOut.y);
-            vec3 c = texture(uGuide, here).rgb;
-            float sum = 0.0;
-            float total = 0.0;
-            for (int y = -3; y <= 3; y++) {
-                for (int x = -3; x <= 3; x++) {
-                    vec2 o = vec2(float(x), float(y)) * uCell;
-                    vec3 d = texture(uGuide, here + o).rgb - c;
-                    float w = exp(-dot(d, d) * 90.0) * exp(-float(x * x + y * y) * 0.12);
-                    sum += texture(uMask, vOut + vec2(o.x, -o.y)).r * w;
-                    total += w;
-                }
-            }
-            color = vec4(vec3(sum / total), 1.0);
         }"""
 
     /** Uma figura por cima da foto (data, texto), com a transparência dela. */

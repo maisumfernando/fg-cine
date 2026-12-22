@@ -23,7 +23,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.ByteArrayOutputStream
 import java.io.File
-import java.nio.ByteBuffer
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
@@ -136,10 +135,9 @@ class ImagemTest {
             paint.color = if ((x + y) / 32 % 2 == 0) Color.WHITE else Color.BLACK
             canvas.drawRect(x.toFloat(), y.toFloat(), x + 32f, y + 32f, paint)
         }
-        val mask = ByteBuffer.allocateDirect(GlVideoPipeline.MASK_SIDE * GlVideoPipeline.MASK_SIDE)
-        for (y in 0 until GlVideoPipeline.MASK_SIDE) for (x in 0 until GlVideoPipeline.MASK_SIDE) mask.put(if (x < GlVideoPipeline.MASK_SIDE / 2) 255.toByte() else 0)
-        mask.position(0)
-        val done = lab.finish(source, PhotoRecipe(softness = 0.8f)) { SubjectMask(mask, true) }
+        val n = PhotoLab.SUBJECT_SIDE
+        val mask = FloatArray(n * n) { if (it % n < n / 2) 1f else 0f }
+        val done = lab.finish(source, PhotoRecipe(softness = 0.8f)) { SubjectMask(n, mask, true) }
         keep("lab_retrato", done.bitmap)
         assertTrue(done.foundPerson)
         fun contrast(fromX: Int): Int {

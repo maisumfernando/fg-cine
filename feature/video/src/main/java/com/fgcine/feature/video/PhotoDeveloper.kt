@@ -10,7 +10,6 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.net.Uri
 import android.util.Log
-import com.fgcine.core.ml.PersonMask
 import com.fgcine.core.pipeline.LookTable
 import com.fgcine.core.pipeline.PhotoLab
 import com.fgcine.core.pipeline.PhotoRecipe
@@ -49,7 +48,7 @@ class PhotoDeveloper(private val context: Context) {
     private val lab = PhotoLab()
     private val store = ClipStore(context)
     private val privates = PrivateStore(context)
-    private var people: PersonMask? = null
+    private val sight = PortraitSight(context)
 
     /** Uma por vez: duas fotos de dezenas de megapixels juntas não cabem na memória. */
     @Synchronized
@@ -126,11 +125,10 @@ class PhotoDeveloper(private val context: Context) {
 
     /** Se o reconhecimento falhar, a foto sai nítida e com o resto do acabamento, em vez de sair sem nada. */
     private fun findPerson(rgba: ByteBuffer): SubjectMask = try {
-        val result = (people ?: PersonMask(context).also { people = it }).find(rgba, live = false)
-        SubjectMask(result.values, result.hasPerson)
+        sight.study(rgba, PhotoLab.SUBJECT_SIDE)
     } catch (t: Throwable) {
         Log.w(LOG_TAG, "a pessoa da foto nao foi procurada", t)
-        SubjectMask(ByteBuffer.allocateDirect(PersonMask.SIDE * PersonMask.SIDE), false)
+        SubjectMask.nobody(PhotoLab.SUBJECT_SIDE)
     }
 
     private fun compress(bitmap: Bitmap): ByteArray = ByteArrayOutputStream(bitmap.width * bitmap.height / 2).also {
@@ -175,7 +173,7 @@ class PhotoDeveloper(private val context: Context) {
 
     fun release() {
         lab.release()
-        people?.close()
+        sight.close()
     }
 
     private companion object {

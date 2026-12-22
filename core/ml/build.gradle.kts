@@ -7,7 +7,7 @@ android {
 }
 
 dependencies {
-    implementation(libs.tensorflow.lite)
+    implementation(libs.litert)
 
     testImplementation(libs.junit)
 }

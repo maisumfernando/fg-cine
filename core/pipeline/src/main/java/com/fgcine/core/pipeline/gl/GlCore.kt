@@ -93,8 +93,11 @@ internal class EglScope {
     }
 }
 
-/** Uma textura onde se pode desenhar. */
-internal class RenderTarget(val width: Int, val height: Int, val format: Int = GLES30.GL_RGBA8) {
+/**
+ * Uma textura onde se pode desenhar.
+ * @param reduced guarda também versões cada vez menores da imagem (ver [reduce]): ler dali é ler a média de uma área.
+ */
+internal class RenderTarget(val width: Int, val height: Int, val format: Int = GLES30.GL_RGBA8, val reduced: Boolean = false) {
     val texture: Int
     val framebuffer: Int
 
@@ -103,8 +106,9 @@ internal class RenderTarget(val width: Int, val height: Int, val format: Int = G
         GLES30.glGenTextures(1, ids, 0)
         texture = ids[0]
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texture)
-        GLES30.glTexStorage2D(GLES30.GL_TEXTURE_2D, 1, format, width, height)
+        GLES30.glTexStorage2D(GLES30.GL_TEXTURE_2D, if (reduced) levels(width, height) else 1, format, width, height)
         smooth(GLES30.GL_TEXTURE_2D)
+        if (reduced) GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR_MIPMAP_LINEAR)
         GLES30.glGenFramebuffers(1, ids, 0)
         framebuffer = ids[0]
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, framebuffer)
@@ -117,6 +121,12 @@ internal class RenderTarget(val width: Int, val height: Int, val format: Int = G
     fun bind() {
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, framebuffer)
         GLES30.glViewport(0, 0, width, height)
+    }
+
+    /** Refaz as versões menores a partir do que acabou de ser desenhado. */
+    fun reduce() {
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texture)
+        GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D)
     }
 
     fun clear(r: Float = 0f, g: Float = 0f, b: Float = 0f, a: Float = 0f) {
@@ -143,6 +153,9 @@ internal class RenderTarget(val width: Int, val height: Int, val format: Int = G
     }
 
     companion object {
+        /** Quantas vezes dá para dividir a imagem ao meio. */
+        fun levels(width: Int, height: Int): Int = 32 - Integer.numberOfLeadingZeros(maxOf(width, height))
+
         fun smooth(target: Int) {
             GLES30.glTexParameteri(target, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
             GLES30.glTexParameteri(target, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
@@ -152,13 +165,51 @@ internal class RenderTarget(val width: Int, val height: Int, val format: Int = G
     }
 }
 
+/** Quatro texturas desenhadas de uma vez, para contas com mais de quatro números por ponto. */
+internal class QuadTarget(val width: Int, val height: Int) {
+    val textures = IntArray(4)
+    private val framebuffer: Int
+
+    init {
+        val ids = IntArray(1)
+        GLES30.glGenTextures(4, textures, 0)
+        for (texture in textures) {
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texture)
+            GLES30.glTexStorage2D(GLES30.GL_TEXTURE_2D, 1, GLES30.GL_RGBA16F, width, height)
+            RenderTarget.smooth(GLES30.GL_TEXTURE_2D)
+        }
+        GLES30.glGenFramebuffers(1, ids, 0)
+        framebuffer = ids[0]
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, framebuffer)
+        val places = IntArray(4) { GLES30.GL_COLOR_ATTACHMENT0 + it }
+        textures.forEachIndexed { i, texture -> GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, places[i], GLES30.GL_TEXTURE_2D, texture, 0) }
+        GLES30.glDrawBuffers(4, places, 0)
+        val status = GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        if (status != GLES30.GL_FRAMEBUFFER_COMPLETE) {
+            release()
+            error("A GPU não desenha em quatro imagens de uma vez (0x${status.toString(16)}).")
+        }
+    }
+
+    fun bind() {
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, framebuffer)
+        GLES30.glViewport(0, 0, width, height)
+    }
+
+    fun release() {
+        GLES30.glDeleteFramebuffers(1, intArrayOf(framebuffer), 0)
+        GLES30.glDeleteTextures(4, textures, 0)
+    }
+}
+
 /** Guarda alvos por uso e só cria outro quando o tamanho muda. */
 internal class TargetPool {
     private val targets = HashMap<String, RenderTarget>()
 
-    fun get(name: String, width: Int, height: Int, format: Int = GLES30.GL_RGBA8): RenderTarget {
-        targets[name]?.let { if (it.width == width && it.height == height && it.format == format) return it else it.release() }
-        return RenderTarget(width, height, format).also { targets[name] = it }
+    fun get(name: String, width: Int, height: Int, format: Int = GLES30.GL_RGBA8, reduced: Boolean = false): RenderTarget {
+        targets[name]?.let { if (it.width == width && it.height == height && it.format == format && it.reduced == reduced) return it else it.release() }
+        return RenderTarget(width, height, format, reduced).also { targets[name] = it }
     }
 
     fun drop(vararg names: String) = names.forEach { targets.remove(it)?.release() }
@@ -259,14 +310,27 @@ internal object GlTextures {
         return texture
     }
 
-    /** Uma máscara de 0 a 255, da linha de cima para a de baixo. */
-    fun mask(width: Int, height: Int, values: ByteBuffer, reuse: Int = 0): Int {
+    /** Uma imagem de valores de 0 a 255, da linha de cima para a de baixo, com um ou três valores por ponto. */
+    fun values(width: Int, height: Int, channels: Int, values: ByteBuffer, reuse: Int = 0): Int {
         val texture = if (reuse != 0) reuse else IntArray(1).also { GLES30.glGenTextures(1, it, 0) }[0]
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texture)
         RenderTarget.smooth(GLES30.GL_TEXTURE_2D)
         values.position(0)
         GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
-        GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_R8, width, height, 0, GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, values)
+        val (inside, layout) = if (channels == 3) GLES30.GL_RGB8 to GLES30.GL_RGB else GLES30.GL_R8 to GLES30.GL_RED
+        GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, inside, width, height, 0, layout, GLES30.GL_UNSIGNED_BYTE, values)
+        return texture
+    }
+
+    /** Pares de números, como os de um movimento: x e y por ponto. */
+    fun pairs(width: Int, height: Int, values: FloatArray, reuse: Int = 0): Int {
+        val texture = if (reuse != 0) reuse else IntArray(1).also { GLES30.glGenTextures(1, it, 0) }[0]
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texture)
+        RenderTarget.smooth(GLES30.GL_TEXTURE_2D)
+        val buffer = ByteBuffer.allocateDirect(values.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
+        buffer.put(values).position(0)
+        GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 4)
+        GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RG16F, width, height, 0, GLES30.GL_RG, GLES30.GL_FLOAT, buffer)
         return texture
     }
 

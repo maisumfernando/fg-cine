@@ -86,8 +86,6 @@ class GlVideoPipeline {
     private var lastMonitorNs = 0L
     private var monitorAccepts: () -> Boolean = { false }
 
-    /** O quadro para o qual o fundo do retrato já foi desfocado. */
-    private var softFor = -1L
     private var encoderWidth = 0
     private var encoderHeight = 0
     private var encoderNotBeforeNs = 0L
@@ -97,8 +95,7 @@ class GlVideoPipeline {
 
     private var lutTexture = 0
     private var lutSize = 0
-    private var maskTexture = 0
-    private var maskReady = false
+    private lateinit var portrait: LivePortrait
     private var gains: FloatArray? = null
 
     private var expectedFps = 0
@@ -110,7 +107,6 @@ class GlVideoPipeline {
     private var fileMatrix = TextureMath.transform(0, false)
     private var previewCounter = 0
     private var lastHistogramNs = 0L
-    private var lastMaskNs = 0L
     private var fadeStartNs = 0L
     private var hasVeil = false
 
@@ -145,14 +141,14 @@ class GlVideoPipeline {
     /** Recebe o brilho médio (0 a 1) da imagem pura da câmera: é como o app mede a luz no modo manual. */
     @Volatile var onBrightness: ((Float) -> Unit)? = null
 
-    /**
-     * Retrato: recebe uma imagem de [MASK_SIDE] de lado (RGBA, de cima para baixo) e devolve por [setMask] onde está a
-     * pessoa. Nulo desliga o desfoque.
-     */
-    @Volatile var onMaskFrame: ((ByteBuffer) -> Unit)? = null
-
     /** Quanto o fundo do retrato desfoca, de 0 a 1. */
     @Volatile var softness = 0.6f
+
+    /** Quantos quartos de volta para a direita deixam em pé a cena que está no visor: o celular pode estar deitado. */
+    @Volatile var portraitQuarters = 0
+
+    /** Quantas vezes por segundo o recorte do retrato se renova. */
+    val portraitRate: Float get() = if (::portrait.isInitialized) portrait.looksPerSecond else 0f
 
     /** Desenha 1 quadro do visor a cada N. O arquivo não muda: é só carga a menos na GPU. */
     @Volatile var previewDivisor = 1
@@ -187,6 +183,7 @@ class GlVideoPipeline {
     fun start() = onGlThread {
         egl = EglScope()
         screen = Screen()
+        portrait = LivePortrait(handler, screen)
         plainInput = createInput()
         recordInput = plainInput
     }
@@ -210,6 +207,7 @@ class GlVideoPipeline {
         expectedFps = fps
         inputMeter.reset()
         egl.makeIdle()
+        portrait.forget()
         closeRetired()
         retired = recordInput?.takeIf { it.bridge != null }
         recordInput = if (sensorClock == null) plainInput else createBridge(width, height, sensorClock)
@@ -369,17 +367,13 @@ class GlVideoPipeline {
         handler.post { gains = rgb?.takeIf { values -> values.any { kotlin.math.abs(it - 1f) > 0.004f } } }
     }
 
-    /**
-     * Onde está a pessoa: [side]×[side] valores de 0 a 255, de cima para baixo, na orientação da tela. Só depois desta
-     * resposta sai o próximo pedido: a imagem entregue é sempre a mesma memória.
-     */
-    fun setMask(side: Int, values: ByteBuffer) {
+    /** Liga o retrato: quem procura a pessoa na cena. Nulo desliga. */
+    fun setPortrait(eyes: PortraitEyes?) {
         handler.post {
-            maskPending = false
-            if (onMaskFrame == null) return@post
-            egl.makeIdle()
-            maskTexture = GlTextures.mask(side, side, values, maskTexture)
-            maskReady = true
+            runCatching {
+                egl.makeIdle()
+                portrait.use(eyes)
+            }.onFailure { fail(it) }
         }
     }
 
@@ -562,7 +556,7 @@ class GlVideoPipeline {
             }
             stack?.let { addToStack(it, input, timestamp) }
             light?.let { addLight(it, input) }
-            askForMask(input, timestamp)
+            if (portrait.active) preparePortrait(input, timestamp)
             toPreview(input, first, timestamp)
             answerSnapshots(input)
             toMonitor(input, timestamp)
@@ -603,8 +597,7 @@ class GlVideoPipeline {
         }
         previewCounter++
         if (!previewEnabled || previewCounter % previewDivisor.coerceAtLeast(1) != 0) return
-        val blurred = onMaskFrame != null && maskReady
-        if (blurred) prepareSoftBackground(input, timestamp)
+        val blurred = portrait.readyFor(timestamp, softness)
         val accumulated = light?.takeIf { it.frames > 0 }?.let { lightView(it) }
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
         egl.makeCurrent(surface)
@@ -628,8 +621,7 @@ class GlVideoPipeline {
         lastMonitorNs = timestamp
         val accumulated = light?.takeIf { it.frames > 0 }?.let { lightView(it) }
         // O fundo do retrato é calculado com a imagem como está no visor: ela é montada assim e só depois girada.
-        val portrait = if (accumulated == null && onMaskFrame != null && maskReady) {
-            prepareSoftBackground(input, timestamp)
+        val blurred = if (accumulated == null && portrait.readyFor(timestamp, softness)) {
             pool.get("tv", MONITOR_PORTRAIT_WIDTH, MONITOR_PORTRAIT_HEIGHT).also {
                 it.bind()
                 drawFrame(input, previewMatrix, tools = false, file = false, softBackground = true)
@@ -642,10 +634,10 @@ class GlVideoPipeline {
         GLES30.glViewport(0, 0, monitorWidth, monitorHeight)
         when {
             accumulated != null -> drawTexture(accumulated, monitorMatrix)
-            portrait != null -> {
+            blurred != null -> {
                 val program = effect("passagem", Shaders.FADE).use()
                 program.set("uTransform", TextureMath.between(monitorMatrix, previewMatrix))
-                program.texture("uTex", 0, GLES30.GL_TEXTURE_2D, portrait.texture)
+                program.texture("uTex", 0, GLES30.GL_TEXTURE_2D, blurred.texture)
                 program.set("uAlpha", 1f)
                 screen.draw()
             }
@@ -690,8 +682,7 @@ class GlVideoPipeline {
             program.set("uLutSize", lutSize.toFloat())
         }
         if (softBackground) {
-            program.texture("uSoft", 2, GLES30.GL_TEXTURE_2D, pool.get("fundo", SOFT_WIDTH, SOFT_HEIGHT).texture)
-            program.texture("uMask", 3, GLES30.GL_TEXTURE_2D, maskTexture)
+            portrait.give(program, 2)
         }
         screen.draw()
     }
@@ -792,50 +783,11 @@ class GlVideoPipeline {
 
     // ---------- retrato ----------
 
-    private var maskFrame: ByteBuffer? = null
-    private var maskPending = false
-
-    private fun askForMask(input: Input, timestamp: Long) {
-        val listener = onMaskFrame
-        if (listener == null) {
-            maskReady = false
-            maskPending = false
-            return
+    private fun preparePortrait(input: Input, timestamp: Long) {
+        val (width, height) = preview?.let { egl.size(it) } ?: (MONITOR_PORTRAIT_WIDTH to MONITOR_PORTRAIT_HEIGHT)
+        portrait.frame(timestamp, width.toFloat() / height.coerceAtLeast(1), softness, portraitQuarters) {
+            drawFrame(input, previewMatrix, tools = false, file = false, grade = false)
         }
-        if (maskPending || timestamp - lastMaskNs in 0 until MASK_INTERVAL_NS) return
-        lastMaskNs = timestamp
-        maskPending = true
-        val target = pool.get("mascara", MASK_SIDE, MASK_SIDE)
-        target.bind()
-        // De cabeça para baixo no alvo: assim a leitura, que vem de baixo para cima, sai com a primeira linha no topo.
-        drawFrame(input, TextureMath.upsideDown(previewMatrix), tools = false, file = false, grade = false)
-        val pixels = maskFrame ?: ByteBuffer.allocateDirect(MASK_SIDE * MASK_SIDE * 4).order(ByteOrder.nativeOrder()).also { maskFrame = it }
-        listener(target.read(pixels))
-    }
-
-    private fun prepareSoftBackground(input: Input, timestamp: Long) {
-        if (softFor == timestamp) return
-        softFor = timestamp
-        val sharp = pool.get("nitido", SOFT_WIDTH, SOFT_HEIGHT)
-        sharp.bind()
-        drawFrame(input, previewMatrix, tools = false, file = false, grade = false)
-        val rough = pool.get("fundo_bruto", SOFT_WIDTH, SOFT_HEIGHT)
-        val soft = pool.get("fundo", SOFT_WIDTH, SOFT_HEIGHT)
-        val aspect = SOFT_WIDTH.toFloat() / SOFT_HEIGHT
-        bokeh(sharp, rough, radius = MAX_BLUR * softness.coerceIn(0f, 1f), aspect, taps = 28f, glow = 6f)
-        bokeh(rough, soft, radius = MAX_BLUR * softness.coerceIn(0f, 1f) * 0.35f, aspect, taps = 16f, glow = 0f)
-    }
-
-    private fun bokeh(from: RenderTarget, to: RenderTarget, radius: Float, aspect: Float, taps: Float, glow: Float) {
-        to.bind()
-        val program = effect("fundo", Shaders.BOKEH).use()
-        program.set("uTransform", IDENTITY)
-        program.texture("uTex", 0, GLES30.GL_TEXTURE_2D, from.texture)
-        program.texture("uMask", 1, GLES30.GL_TEXTURE_2D, maskTexture)
-        program.set("uRadius", radius, radius * aspect)
-        program.set("uTaps", taps)
-        program.set("uGlow", glow)
-        screen.draw()
     }
 
     // ---------- fotos da GPU ----------
@@ -992,7 +944,8 @@ class GlVideoPipeline {
                 programs.values.forEach { it.release() }
                 effects.values.forEach { it.release() }
                 pool.release()
-                GlTextures.delete(lutTexture, maskTexture)
+                GlTextures.delete(lutTexture)
+                portrait.release()
                 closeRetired()
                 listOfNotNull(plainInput, viewInput, recordInput.takeIf { it !== plainInput }).forEach { input ->
                     input.bridge?.close()
@@ -1011,11 +964,6 @@ class GlVideoPipeline {
     }
 
     companion object {
-        /** O lado da imagem que o retrato examina. */
-        const val MASK_SIDE = 256
-
-        /** O raio do desfoque no máximo, em relação à largura da imagem. */
-        internal const val MAX_BLUR = 0.055f
         private val IDENTITY = floatArrayOf(1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f)
         private const val THUMB_BLOCK = 8
 
@@ -1026,14 +974,11 @@ class GlVideoPipeline {
         private const val HISTOGRAM_BINS = 64
         private const val HISTOGRAM_INTERVAL_NS = 200_000_000L
         private const val BRIGHTNESS_INTERVAL_NS = 120_000_000L
-        private const val MASK_INTERVAL_NS = 66_000_000L
         private const val STACK_SMALL_WIDTH = 320
         private const val STACK_PATIENCE_NS = 1_500_000_000L
         private const val LIGHT_VIEW_WIDTH = 1_440
         private const val VEIL_WIDTH = 72
         private const val VEIL_HEIGHT = 128
-        private const val SOFT_WIDTH = 360
-        private const val SOFT_HEIGHT = 480
         private const val MONITOR_PORTRAIT_WIDTH = 1_080
         private const val MONITOR_PORTRAIT_HEIGHT = 1_440
         private const val FADE_NS = 220_000_000L

@@ -16,7 +16,7 @@ uiautomator = "2.3.0"
 datastore = "1.3.0"
 vosk = "0.3.75"
 pdfbox = "2.0.27.0"
-tensorflowLite = "2.16.1"
+litert = "1.4.0"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
@@ -38,7 +38,7 @@ androidx-test-uiautomator = { module = "androidx.test.uiautomator:uiautomator", 
 androidx-test-ext-junit = { module = "androidx.test.ext:junit", version.ref = "androidxTestExt" }
 androidx-datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
 vosk-android = { module = "com.alphacephei:vosk-android", version.ref = "vosk" }
-tensorflow-lite = { module = "org.tensorflow:tensorflow-lite", version.ref = "tensorflowLite" }
+litert = { module = "com.google.ai.edge.litert:litert", version.ref = "litert" }
 pdfbox-android = { module = "com.tom-roush:pdfbox-android", version.ref = "pdfbox" }
 
 [plugins]

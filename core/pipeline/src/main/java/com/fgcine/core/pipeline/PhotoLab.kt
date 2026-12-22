@@ -12,6 +12,7 @@ import android.os.HandlerThread
 import com.fgcine.core.pipeline.gl.EglScope
 import com.fgcine.core.pipeline.gl.GlProgram
 import com.fgcine.core.pipeline.gl.GlTextures
+import com.fgcine.core.pipeline.gl.PortraitRenderer
 import com.fgcine.core.pipeline.gl.RenderTarget
 import com.fgcine.core.pipeline.gl.Screen
 import com.fgcine.core.pipeline.gl.Shaders
@@ -25,9 +26,6 @@ import kotlin.math.roundToInt
 
 /** Um look pronto para a GPU. */
 class LookTable(val size: Int, val rgba: ByteArray, val strength: Float)
-
-/** Onde está a pessoa: 256×256 valores de 0 a 255, de cima para baixo. */
-class SubjectMask(val values: ByteBuffer, val hasPerson: Boolean)
 
 /**
  * O que fazer com uma foto depois que a câmera a entrega.
@@ -66,6 +64,7 @@ class PhotoLab {
     private var egl: EglScope? = null
     private var screen: Screen? = null
     private val programs = HashMap<String, GlProgram>()
+    private var portrait: PortraitRenderer? = null
     private var maxTexture = 4_096
 
     private fun <T> onLab(block: () -> T): T {
@@ -89,7 +88,8 @@ class PhotoLab {
 
     /**
      * Faz a foto final.
-     * @param findSubject recebe a foto em 256×256 (RGBA, de cima para baixo) e diz onde está a pessoa.
+     * @param findSubject recebe a foto em [SUBJECT_SIDE] de lado (RGBA, de cima para baixo) e diz onde está a pessoa e a que
+     * distância está cada coisa.
      */
     fun finish(source: Bitmap, recipe: PhotoRecipe, findSubject: ((ByteBuffer) -> SubjectMask)? = null): FinishedPhoto = onLab {
         check(source.width <= maxTexture && source.height <= maxTexture) { "A foto é maior do que a GPU aceita." }
@@ -101,59 +101,45 @@ class PhotoLab {
         val width = ((uprightWidth * fw) / 2).roundToInt().coerceAtLeast(1) * 2
         val height = ((uprightHeight * fh) / 2).roundToInt().coerceAtLeast(1) * 2
         val matrix = TextureMath.transform(recipe.turnDegrees, recipe.mirror, if (turned) fh else fw, if (turned) fw else fh)
-        val photo = upload(source)
+        val softness = recipe.softness?.takeIf { it > 0f }
+        val photo = upload(source, reduced = softness != null && findSubject != null)
         val trash = ArrayList<RenderTarget>()
-        var mask = 0
+        var people: PortraitRenderer? = null
         try {
-            var soft: RenderTarget? = null
-            var edges: RenderTarget? = null
-            val softness = recipe.softness
             if (softness != null && findSubject != null) {
-                val sample = RenderTarget(GlVideoPipeline.MASK_SIDE, GlVideoPipeline.MASK_SIDE).also { trash += it }
+                val plain = EnumSet.noneOf(Feature::class.java)
+                val sample = RenderTarget(SUBJECT_SIDE, SUBJECT_SIDE).also { trash += it }
                 sample.bind()
-                draw(photo, TextureMath.upsideDown(matrix), EnumSet.noneOf(Feature::class.java), recipe)
+                draw(photo, TextureMath.upsideDown(matrix), plain, recipe)
                 val subject = findSubject(sample.read())
                 if (subject.hasPerson) {
-                    mask = GlTextures.mask(GlVideoPipeline.MASK_SIDE, GlVideoPipeline.MASK_SIDE, subject.values)
-                    val scale = SOFT_LONG_SIDE / maxOf(width, height).toFloat()
-                    val sw = (width * minOf(scale, 1f)).roundToInt().coerceAtLeast(2)
-                    val sh = (height * minOf(scale, 1f)).roundToInt().coerceAtLeast(2)
-                    val guide = RenderTarget(sw, sh).also { trash += it }
-                    guide.bind()
-                    draw(photo, matrix, EnumSet.noneOf(Feature::class.java), recipe)
-                    val refined = RenderTarget(sw, sh).also { trash += it }
-                    refined.bind()
-                    program("borda", Shaders.REFINE_MASK).use().apply {
-                        set("uTransform", IDENTITY)
-                        texture("uMask", 0, GLES30.GL_TEXTURE_2D, mask)
-                        texture("uGuide", 1, GLES30.GL_TEXTURE_2D, guide.texture)
-                        set("uCell", 0.8f / GlVideoPipeline.MASK_SIDE, 0.8f / GlVideoPipeline.MASK_SIDE)
-                    }
-                    checkNotNull(screen).draw()
-                    val rough = RenderTarget(sw, sh).also { trash += it }
-                    val final = RenderTarget(sw, sh).also { trash += it }
-                    val radius = GlVideoPipeline.MAX_BLUR * softness.coerceIn(0f, 1f)
-                    val aspect = sw.toFloat() / sh
-                    bokeh(guide, rough, refined, radius, aspect, taps = 96f, glow = 8f)
-                    bokeh(rough, final, refined, radius * 0.22f, aspect, taps = 32f, glow = 0f)
-                    soft = final
-                    edges = refined
+                    val scale = minOf(PORTRAIT_LONG_SIDE / maxOf(width, height).toFloat(), 1f)
+                    val image = RenderTarget((width * scale).roundToInt().coerceAtLeast(2), (height * scale).roundToInt().coerceAtLeast(2), reduced = true).also { trash += it }
+                    image.bind()
+                    draw(photo, matrix, plain, recipe)
+                    image.reduce()
+                    val renderer = portrait ?: PortraitRenderer(checkNotNull(screen)).also { portrait = it }
+                    renderer.load(subject.side, PortraitTracker.pack(subject.values, subject.side), PortraitTracker.bytes(SpreadMap.of(subject)))
+                    renderer.prepare(image, null, PortraitRenderer.MAX_BLUR * softness.coerceAtMost(1f), PHOTO_QUALITY)
+                    people = renderer
                 }
             }
             val target = RenderTarget(width, height).also { trash += it }
             target.bind()
             val features = EnumSet.noneOf(Feature::class.java)
-            if (soft != null) features += Feature.SOFT_BACKGROUND
+            if (people != null) features += Feature.SOFT_BACKGROUND
             if (recipe.gains != null) features += Feature.BALANCE
             if (recipe.look != null) features += Feature.LUT
-            draw(photo, TextureMath.upsideDown(matrix), features, recipe, soft, edges, flipped = true)
+            draw(photo, TextureMath.upsideDown(matrix), features, recipe, people, flipped = true)
             recipe.stamp?.let { stamp(it, recipe.stampWidth, width, height) }
             val result = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
             result.copyPixelsFromBuffer(target.read())
-            FinishedPhoto(result, foundPerson = soft != null)
+            FinishedPhoto(result, foundPerson = people != null)
         } finally {
             trash.forEach { it.release() }
-            GlTextures.delete(photo, mask, lookTexture)
+            // Uma foto de cada vez: a memória das camadas não fica presa entre uma e outra.
+            people?.rest()
+            GlTextures.delete(photo, lookTexture)
             lookTexture = 0
         }
     }
@@ -224,12 +210,17 @@ class PhotoLab {
         }
     }
 
-    private fun upload(bitmap: Bitmap): Int {
+    /** @param reduced guarda também versões menores: a imagem pequena que sai dela é a média, e não um ponto a cada tantos. */
+    private fun upload(bitmap: Bitmap, reduced: Boolean = false): Int {
         val ids = IntArray(1)
         GLES30.glGenTextures(1, ids, 0)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, ids[0])
         RenderTarget.smooth(GLES30.GL_TEXTURE_2D)
         GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, bitmap, 0)
+        if (reduced) {
+            GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR_MIPMAP_LINEAR)
+        }
         return ids[0]
     }
 
@@ -243,8 +234,7 @@ class PhotoLab {
         matrix: FloatArray,
         features: EnumSet<Feature>,
         recipe: PhotoRecipe,
-        soft: RenderTarget? = null,
-        mask: RenderTarget? = null,
+        people: PortraitRenderer? = null,
         flipped: Boolean = false,
     ) {
         val name = "foto$features$flipped"
@@ -259,23 +249,7 @@ class PhotoLab {
             program.set("uLutStrength", look.strength.coerceIn(0f, 1f))
             program.set("uLutSize", look.size.toFloat())
         }
-        if (soft != null && mask != null) {
-            program.texture("uSoft", 2, GLES30.GL_TEXTURE_2D, soft.texture)
-            program.texture("uMask", 3, GLES30.GL_TEXTURE_2D, mask.texture)
-        }
-        checkNotNull(screen).draw()
-    }
-
-    private fun bokeh(from: RenderTarget, to: RenderTarget, mask: RenderTarget, radius: Float, aspect: Float, taps: Float, glow: Float) {
-        to.bind()
-        program("fundo", Shaders.BOKEH).use().apply {
-            set("uTransform", IDENTITY)
-            texture("uTex", 0, GLES30.GL_TEXTURE_2D, from.texture)
-            texture("uMask", 1, GLES30.GL_TEXTURE_2D, mask.texture)
-            set("uRadius", radius, radius * aspect)
-            set("uTaps", taps)
-            set("uGlow", glow)
-        }
+        people?.give(program, 2, 1f)
         checkNotNull(screen).draw()
     }
 
@@ -304,6 +278,8 @@ class PhotoLab {
             runCatching {
                 programs.values.forEach { it.release() }
                 programs.clear()
+                portrait?.release()
+                portrait = null
                 screen?.release()
                 egl?.release()
                 egl = null
@@ -316,7 +292,11 @@ class PhotoLab {
         /** Do carimbo à borda da foto, em relação ao lado menor dela. */
         const val STAMP_MARGIN = 0.035f
         private val IDENTITY = floatArrayOf(1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f)
-        private const val SOFT_LONG_SIDE = 1_280f
+
+        /** O lado da imagem em que se procura a pessoa da foto. */
+        const val SUBJECT_SIDE = 384
+        private const val PORTRAIT_LONG_SIDE = 2_048f
+        private val PHOTO_QUALITY = PortraitRenderer.Quality(guide = 1_024, layer = 1_280, taps = 190)
         private const val TILE = 2_048
         private const val TIMEOUT_S = 25L
     }
