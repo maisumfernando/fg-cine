@@ -69,6 +69,30 @@ class FormatRulesTest {
     }
 
     @Test
+    fun sixtyNeverComesFromTheTwoHundredAndFortyCamera() {
+        // A frontal tem 720p só a 240: com a imagem passando pela GPU, a câmera do sistema caiu (diagnóstico de 22/12/2026).
+        assertNull(FormatRules.route(front, 1280, 720, 60, nothing))
+        assertTrue(60 !in states(front, 1280, 720))
+    }
+
+    @Test
+    fun aRateDeliveredByHalfTakesAnotherPath() {
+        val half = FormatKnowledge(halved = setOf("1920x1080@60"))
+        assertEquals(RouteKind.DIRETO, FormatRules.route(main, 1920, 1080, 60, half)?.kind)
+        // Com look, só um caminho pela GPU serve: a câmera lenta de 120, usada pela metade.
+        assertEquals(RouteKind.ALTA_VELOCIDADE, FormatRules.route(main, 1920, 1080, 60, half, needsGpu = true)?.kind)
+        assertEquals(RateState.PRONTA, states(main, 1920, 1080, half, gpu = true)[60])
+        val refused = half.copy(refused = setOf("1920x1080@60"))
+        assertEquals(RouteKind.ALTA_VELOCIDADE, FormatRules.route(main, 1920, 1080, 60, refused)?.kind)
+        // Uma lente sem câmera lenta: o direto serve sem look; com look, a taxa fica impedida em vez de sair pela metade.
+        val tele = profile.cameras.first { it.id == "2" }
+        assertEquals(RateState.IMPEDIDA, states(tele, 1920, 1080, half, gpu = true)[60])
+        assertNull(FormatRules.route(tele, 1920, 1080, 60, refused))
+        // Os 30 da mesma resolução continuam como sempre.
+        assertEquals(RouteKind.GPU, FormatRules.route(main, 1920, 1080, 30, half)?.kind)
+    }
+
+    @Test
     fun theFormatOnlyGoesDownWhenItHasTo() {
         assertEquals(1920 to 60, FormatRules.coerce(VideoSettings(width = 1920, height = 1080, fps = 60), profile, front, nothing).let { it.width to it.fps })
         val fallback = FormatRules.coerce(VideoSettings(fps = 60), profile, front, nothing)

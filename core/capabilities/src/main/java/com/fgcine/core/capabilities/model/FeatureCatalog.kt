@@ -133,7 +133,9 @@ object FeatureCatalog {
     /** Taxa de quadros combinando teste real e a lista de modos do aparelho. */
     private fun videoCombo(label: String, width: Int, height: Int, fps: Int) = req("VIDEO_$label") { p ->
         val cam = p.mainBack ?: return@req no("Sem câmera traseira.")
+        // Uma taxa que a câmera não anuncia nesse tamanho é testada com outros pedidos, e o nome do teste muda: vale o que passou.
         val test = cam.videoTest(label)
+            ?: cam.tests.video.filter { it.width == width && it.height == height && it.targetFps == fps && it.sessionMode == "NORMAL" }.minByOrNull { it.status.ordinal }
         val maxFps = cam.maxFpsAt(width, height)
         val sizeReachesFps = maxFps == null || maxFps >= fps * 0.98
         val native = (cam.hasVideoSize(width, height) && cam.hasFixedRange(fps) && sizeReachesFps) || cam.hasHighSpeed(width, height, fps)

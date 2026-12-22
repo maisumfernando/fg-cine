@@ -3,6 +3,7 @@ package com.fgcine.feature.video
 import android.content.Context
 import android.graphics.ImageFormat
 import android.graphics.SurfaceTexture
+import android.hardware.camera2.CameraAccessException
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.hardware.camera2.CameraMetadata
@@ -17,6 +18,7 @@ import android.view.Surface
 import com.fgcine.core.audio.AudioHub
 import com.fgcine.core.audio.MicRoute
 import com.fgcine.core.camera.CameraController
+import com.fgcine.core.camera.CameraUnavailable
 import com.fgcine.core.camera.CaptureInfo
 import com.fgcine.core.camera.FocusEvent
 import com.fgcine.core.camera.ManualControls
@@ -38,6 +40,7 @@ import com.fgcine.core.pipeline.LightMode
 import com.fgcine.core.pipeline.StillFrame
 import com.fgcine.core.pipeline.TextureMath
 import com.fgcine.core.storage.ClipStore
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -141,6 +144,10 @@ class CameraEngine(private val context: Context, val audioHub: AudioHub = AudioH
     /** No caminho direto, a parte do visor que o arquivo mostra (ver [FormatRoute.viewCrop]). */
     private var viewCrop = 1f
 
+    /** Como a última foto noturna foi feita: vai para o autodiagnóstico. */
+    var nightNote: String? = null
+        private set
+
     @Volatile private var halfAuto: HalfAutoExposure? = null
     @Volatile private var brightness = 0f
 
@@ -205,11 +212,27 @@ class CameraEngine(private val context: Context, val audioHub: AudioHub = AudioH
     /**
      * Deixa a câmera pronta para o trabalho. Na mesma câmera, só a sessão é remontada; o visor segura a última imagem,
      * desfocada, até a nova chegar.
+     *
+     * Uma câmera que trava ou cai no meio da troca é fechada e aberta de novo, uma vez: é o que a pessoa faria.
      */
     suspend fun open(id: String, wanted: CameraJob, look: CameraFraming) {
         ensurePipeline()
         check(recorder == null) { "Pare a gravação antes." }
-        val chars = camera.characteristics(id)
+        try {
+            openOnce(id, wanted, look)
+        } catch (t: CancellationException) {
+            throw t
+        } catch (t: Throwable) {
+            val fell = t is CameraAccessException || camera.openId == null && t !is CameraUnavailable
+            if (!fell) throw t
+            Log.w(LOG_TAG, "a câmera $id caiu ao abrir; tentando de novo", t)
+            camera.close()
+            openOnce(id, wanted, look)
+        }
+    }
+
+    private suspend fun openOnce(id: String, wanted: CameraJob, look: CameraFraming) {
+        val chars = camera.awaitService(id)
         pipeline.veil()
         camera.stop()
         val oldReader = jpegReader
@@ -577,15 +600,16 @@ class CameraEngine(private val context: Context, val audioHub: AudioHub = AudioH
         val turn = turnFor(deviceOrientation)
         val done = CompletableDeferred<StillFrame?>()
         val before = framing.manual
-        // Uma câmera sem controle manual soma os quadros do automático mesmo: já é menos ruído do que um só.
-        val byHand = obeysManual()
-        if (byHand) camera.update { it.copy(manual = ManualControls(iso = plan.iso, exposureNs = plan.exposureNs, kelvin = before?.kelvin, focusDiopters = before?.focusDiopters)) }
         bigSurface?.let { big -> camera.setLive(listOf(big, checkNotNull(viewSurface))) }
+        // Uma câmera que não obedece soma os quadros do automático mesmo: já é menos ruído do que um só.
+        val byHand = takeControl(ManualControls(iso = plan.iso, exposureNs = plan.exposureNs, kelvin = before?.kelvin, focusDiopters = before?.focusDiopters))
+        nightNote = if (byHand) "${plan.frames} quadros de ${plan.exposureNs / 1_000_000} ms somados, ISO ${plan.iso}." else "${plan.frames} quadros do automático somados: a câmera não aceitou a exposição pedida."
         val movedAt = AtomicLong(SystemClock.elapsedRealtime())
         try {
             pipeline.stack(
                 plan.frames,
-                plan.lift,
+                // A correção de brilho do plano só vale para a exposição dele.
+                if (byHand) plan.lift else 1f,
                 accepts = { !byHand || abs((camera.lastCapture.exposureNs ?: 0L) - plan.exposureNs) < plan.exposureNs / 10 },
                 onProgress = {
                     movedAt.set(SystemClock.elapsedRealtime())
@@ -605,19 +629,38 @@ class CameraEngine(private val context: Context, val audioHub: AudioHub = AudioH
         }
     }
 
-    private fun obeysManual(): Boolean = cameraId?.let { camera.characteristics(it).get(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES) }
-        ?.contains(CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR) == true
+    /**
+     * Pede uma exposição exata e confere nos quadros seguintes se a câmera obedeceu. O Pura 80 Pro obedece sem anunciar que
+     * sabe: perguntar só pela lista de recursos o deixaria sem foto noturna de verdade.
+     * @return falso se ela seguiu no automático; o pedido é desfeito.
+     */
+    private suspend fun takeControl(manual: ManualControls): Boolean {
+        val exposure = manual.exposureNs ?: return false
+        if (isoRange() == null || exposureRange() == null) return false
+        camera.update { it.copy(manual = manual) }
+        val until = SystemClock.elapsedRealtime() + OBEY_MS + exposure / 1_000_000 * OBEY_FRAMES
+        while (SystemClock.elapsedRealtime() < until) {
+            delay(OBEY_STEP_MS)
+            if (abs((camera.lastCapture.exposureNs ?: 0L) - exposure) < exposure / 10) return true
+        }
+        Log.i(LOG_TAG, "a câmera $cameraId não obedeceu à exposição pedida ($manual); veio ${camera.lastCapture.exposureNs} ns")
+        camera.update { it.copy(manual = framing.manual) }
+        return false
+    }
+
+    private fun exposureRange() = cameraId?.let { camera.characteristics(it).get(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE) }
 
     private fun isoRange(): IntRange? = cameraId?.let { camera.characteristics(it).get(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE) }?.let { it.lower..it.upper }
 
     /** Começa a somar luz; o visor mostra a foto se formando. */
     suspend fun startLight(scene: LightScene) {
         val light = lightProduct(camera.lastCapture)
-        val manual = if (obeysManual()) LightPlan.exposure(scene, light, isoRange() ?: 50..3_200) else null
-        camera.update { it.copy(manual = manual ?: framing.manual) }
+        val manual = LightPlan.exposure(scene, light, isoRange() ?: 50..3_200)
         bigSurface?.let { big -> camera.setLive(listOf(big)) }
-        // Os primeiros quadros ainda são da exposição de antes.
-        delay(LIGHT_SETTLE_MS + (manual?.exposureNs ?: 0L) / 1_000_000 * 2)
+        if (manual != null && takeControl(manual)) {
+            // Os quadros a caminho ainda são da exposição de antes.
+            delay(LIGHT_SETTLE_MS + checkNotNull(manual.exposureNs) / 1_000_000 * 2)
+        }
         pipeline.startLight(if (scene == LightScene.AGUA) LightMode.SILK else LightMode.TRAILS)
     }
 
@@ -762,6 +805,11 @@ class CameraEngine(private val context: Context, val audioHub: AudioHub = AudioH
         const val LATE_PHOTO_MS = 1_500L
         const val NIGHT_PATIENCE_MS = 4_000L
         const val LIGHT_SETTLE_MS = 250L
+
+        /** Quanto esperar a câmera mostrar a exposição pedida: um tempo fixo mais alguns quadros dela. */
+        const val OBEY_MS = 1_000L
+        const val OBEY_FRAMES = 6
+        const val OBEY_STEP_MS = 40L
 
         /** ISO vezes obturador (em ms) a partir do qual a cena é considerada escura: ISO 800 a 1/30 s. */
         const val DARK_SCENE_ISO_MS = 26_000.0

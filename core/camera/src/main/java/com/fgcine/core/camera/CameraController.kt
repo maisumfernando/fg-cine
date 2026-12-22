@@ -50,6 +50,12 @@ class CameraController(private val manager: CameraManager) {
     private var closed: CompletableDeferred<Unit>? = null
     private var session: CameraCaptureSession? = null
     private var highSpeed = false
+
+    /** A sessão de alta velocidade precisa ser desfeita fechando a câmera: trocá-la com a câmera aberta trava o Pura 80 Pro. */
+    private var needsReopen = false
+
+    /** Quem espera a sessão atual ficar sem nenhum quadro a caminho. */
+    private var idle: CompletableDeferred<Unit>? = null
     private var live: List<Surface> = emptyList()
     private var standby: List<Surface> = emptyList()
     private var stream: StreamRequest? = null
@@ -106,16 +112,43 @@ class CameraController(private val manager: CameraManager) {
 
     // ---------- abrir e fechar ----------
 
+    /**
+     * Espera a câmera do sistema responder. Ela é um programa à parte, que pode cair e levar alguns segundos para voltar;
+     * nesse meio-tempo o Android diz que a câmera não existe.
+     */
+    suspend fun awaitService(id: String): CameraCharacteristics {
+        val since = SystemClock.elapsedRealtime()
+        var waited = false
+        while (true) {
+            val found = runCatching { manager.getCameraCharacteristics(id) }
+            found.getOrNull()?.let {
+                // Recém-voltada, ela ainda recusa os primeiros pedidos.
+                if (waited) delay(AFTER_RETURN_MS)
+                return it
+            }
+            if (SystemClock.elapsedRealtime() - since > SERVICE_RETURN_MS) {
+                throw CameraUnavailable("A câmera do sistema parou e não voltou. Reinicie o celular.", found.exceptionOrNull())
+            }
+            if (!waited) Log.w(LOG_TAG, "a câmera do sistema não responde; esperando voltar", found.exceptionOrNull())
+            waited = true
+            delay(RETURN_POLL_MS)
+        }
+    }
+
+    /** A câmera do sistema está de pé agora? */
+    fun serviceAlive(id: String): Boolean = runCatching { manager.getCameraCharacteristics(id) }.isSuccess
+
     /** Abre a câmera, se já não for a que está aberta: trocar de modo na mesma câmera não a fecha. */
     suspend fun open(id: String) = withContext(dispatcher) {
-        if (device?.id == id) return@withContext
+        if (device?.id == id && !needsReopen) return@withContext
         closeDevice()
-        characteristics = manager.getCameraCharacteristics(id)
+        characteristics = awaitService(id)
         var failure: Throwable? = null
         // Outro app pode ainda estar largando a câmera: insiste um pouco antes de desistir.
         for (attempt in 0 until OPEN_ATTEMPTS) {
             if (attempt > 0) delay(OPEN_RETRY_MS * attempt)
             try {
+                if (attempt > 0) awaitService(id)
                 openOnce(id)
                 return@withContext
             } catch (t: CancellationException) {
@@ -124,12 +157,13 @@ class CameraController(private val manager: CameraManager) {
                 failure = t
             }
         }
-        throw IllegalStateException(describe(failure), failure)
+        throw CameraUnavailable(describe(failure), failure)
     }
 
     private fun describe(t: Throwable?): String = when ((t as? CameraAccessException)?.reason) {
         CameraAccessException.CAMERA_IN_USE, CameraAccessException.MAX_CAMERAS_IN_USE -> "Outro app está usando a câmera."
         CameraAccessException.CAMERA_DISABLED -> "A câmera está bloqueada pelo sistema."
+        CameraAccessException.CAMERA_ERROR, CameraAccessException.CAMERA_DISCONNECTED -> "A câmera parou de responder."
         else -> t?.message ?: "A câmera não respondeu."
     }
 
@@ -180,14 +214,32 @@ class CameraController(private val manager: CameraManager) {
     suspend fun close() = withContext(dispatcher) { closeDevice() }
 
     private suspend fun closeDevice() {
+        quiet()
         dropSession()
+        needsReopen = false
         device?.let { runCatching { it.close() } }
         device = null
         closed?.let { withTimeoutOrNull(CLOSE_TIMEOUT_MS) { it.await() } }
         closed = null
     }
 
+    /**
+     * Para de pedir quadros e espera os que estão a caminho. Desfazer uma sessão no meio deles faz a câmera esperar por
+     * conta própria, e a do Pura 80 Pro desiste com erro depois de alguns segundos.
+     */
+    private suspend fun quiet() {
+        val active = session ?: return
+        val done = CompletableDeferred<Unit>()
+        idle = done
+        try {
+            if (runCatching { active.stopRepeating() }.isSuccess) withTimeoutOrNull(IDLE_TIMEOUT_MS) { done.await() }
+        } finally {
+            idle = null
+        }
+    }
+
     private fun dropSession() {
+        if (highSpeed && session != null) needsReopen = true
         session?.let { active ->
             runCatching { active.stopRepeating() }
             runCatching { active.close() }
@@ -208,6 +260,7 @@ class CameraController(private val manager: CameraManager) {
 
     /** Monta a sessão com as saídas pedidas e começa a mandar imagem para as de [SessionSpec.live]. */
     suspend fun configure(spec: SessionSpec) = withContext(dispatcher) {
+        quiet()
         val camera = checkNotNull(device) { "Câmera fechada." }
         dropSession()
         stream = spec.request
@@ -220,11 +273,19 @@ class CameraController(private val manager: CameraManager) {
     }
 
     /** Para de mandar imagem sem fechar a câmera: é o começo de uma troca de modo. */
-    suspend fun stop() = withContext(dispatcher) { dropSession() }
+    suspend fun stop() = withContext(dispatcher) {
+        quiet()
+        dropSession()
+    }
 
     private suspend fun openSession(camera: CameraDevice, outputs: List<Surface>, params: StreamRequest) {
         val configured = CompletableDeferred<CameraCaptureSession>()
         val callback = object : CameraCaptureSession.StateCallback() {
+            // As sessões antigas já fecharam quando alguém espera: só a atual avisa aqui.
+            override fun onReady(s: CameraCaptureSession) {
+                idle?.complete(Unit)
+            }
+
             override fun onConfigured(s: CameraCaptureSession) {
                 if (!configured.complete(s)) s.close()
             }
@@ -479,6 +540,8 @@ class CameraController(private val manager: CameraManager) {
 
     /** @param strict quem chamou está esperando e trata a falha; sem isso, ela só é avisada se a câmera ainda é a mesma. */
     private fun applyRequest(strict: Boolean = false) {
+        // Parando: um ajuste agora religaria os quadros que se está esperando acabarem.
+        if (idle != null && !strict) return
         val camera = device ?: return
         val active = session ?: return
         val params = stream ?: return
@@ -695,6 +758,12 @@ class CameraController(private val manager: CameraManager) {
         const val OPEN_TIMEOUT_MS = 4_000L
         const val SESSION_TIMEOUT_MS = 5_000L
         const val CLOSE_TIMEOUT_MS = 3_000L
+
+        /** Um quadro de luz longa dura até 1 s: a espera cobre um deles. */
+        const val IDLE_TIMEOUT_MS = 1_500L
+        const val SERVICE_RETURN_MS = 25_000L
+        const val RETURN_POLL_MS = 400L
+        const val AFTER_RETURN_MS = 1_500L
         const val FOCUS_TIMEOUT_MS = 1_600L
         const val FOCUS_MIN_FRAMES = 5
         const val FOCUS_REGION_DIVISOR = 6
@@ -708,6 +777,9 @@ class CameraController(private val manager: CameraManager) {
         const val DEFAULT_EXPOSURE_NS = 10_000_000L
     }
 }
+
+/** A câmera não abriu: outro app a usa, o sistema a bloqueou ou ela não responde. Tentar de novo na hora não ajuda. */
+class CameraUnavailable(message: String, cause: Throwable? = null) : IllegalStateException(message, cause)
 
 /** Que parte do sensor uma imagem de outra proporção mostra. */
 object SensorGeometry {

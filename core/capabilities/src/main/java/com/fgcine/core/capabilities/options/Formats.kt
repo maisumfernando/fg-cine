@@ -32,8 +32,11 @@ data class FormatRoute(val kind: RouteKind, val recipe: String = "", val cameraF
     val beyondAnnounced: Boolean get() = kind == RouteKind.DIRETO || bridged
 }
 
-/** O que já se mediu nesta câmera além do que ela anuncia. As chaves são as de [FormatRules.key]. */
-data class FormatKnowledge(val proven: Map<String, FormatRoute> = emptyMap(), val refused: Set<String> = emptySet())
+/**
+ * O que já se mediu nesta câmera além do que ela anuncia. As chaves são as de [FormatRules.key].
+ * @param halved formatos que a câmera anuncia, mas entrega com metade dos quadros quando a imagem passa pela GPU.
+ */
+data class FormatKnowledge(val proven: Map<String, FormatRoute> = emptyMap(), val refused: Set<String> = emptySet(), val halved: Set<String> = emptySet())
 
 enum class RateState {
     PRONTA,
@@ -73,15 +76,23 @@ object FormatRules {
         return camera.hasVideoSize(width, height) && camera.hasFixedRange(fps) && (top == null || top >= fps * 0.98)
     }
 
-    /** O caminho de um formato, ou nulo se ele não é possível (ou ainda não foi comprovado). */
-    fun route(camera: CameraFacts, width: Int, height: Int, fps: Int, known: FormatKnowledge): FormatRoute? {
-        if (announced(camera, width, height, fps)) return FormatRoute(RouteKind.GPU)
-        known.proven[key(width, height, fps)]?.let { return it }
-        // 60 quadros de uma câmera que só anuncia 30, mas tem câmera lenta: ela entrega 120 e o app usa metade.
-        val fast = camera.highSpeed.filter { it.width == width && it.height == height && it.fpsMin == it.fpsMax && it.fpsMax % fps == 0 && it.fpsMax > fps }
-            .minByOrNull { it.fpsMax }
-        if (fps == FAST_RATE && fast != null) return FormatRoute(RouteKind.ALTA_VELOCIDADE, cameraFps = fast.fpsMax)
-        return null
+    /**
+     * O caminho de um formato, ou nulo se ele não é possível (ou ainda não foi comprovado).
+     * @param needsGpu a gravação tem look, log ou proporção: só um caminho que passe pela GPU serve, se houver.
+     */
+    fun route(camera: CameraFacts, width: Int, height: Int, fps: Int, known: FormatKnowledge, needsGpu: Boolean = false): FormatRoute? {
+        val key = key(width, height, fps)
+        // 60 quadros tirados da câmera lenta: ela entrega 120 e o app usa metade. Só da de 120: a 240, a câmera frontal do
+        // Pura 80 Pro para de responder com a imagem passando pela GPU.
+        val fast = camera.highSpeed.firstOrNull { it.width == width && it.height == height && it.fpsMin == it.fpsMax && it.fpsMax == fps * 2 }
+            ?.takeIf { fps == FAST_RATE }?.let { FormatRoute(RouteKind.ALTA_VELOCIDADE, cameraFps = it.fpsMax) }
+        if (announced(camera, width, height, fps)) {
+            if (key !in known.halved) return FormatRoute(RouteKind.GPU)
+            // A câmera só dá a taxa cheia ao codificador. A câmera lenta serve de reserva: não tem estabilização.
+            val refused = key in known.refused
+            return if (fast != null && (needsGpu || refused)) fast else if (refused) null else FormatRoute(RouteKind.DIRETO, DIRECT_RECIPE)
+        }
+        return known.proven[key] ?: fast
     }
 
     /** Vale a pena perguntar à câmera: formatos que aparelhos assim costumam gravar no app do fabricante. */
@@ -90,7 +101,7 @@ object FormatRules {
 
     fun rates(profile: DeviceProfile, camera: CameraFacts, width: Int, height: Int, known: FormatKnowledge, needsGpu: Boolean = false): List<RateOption> =
         rates.mapNotNull { fps ->
-            val route = route(camera, width, height, fps, known)
+            val route = route(camera, width, height, fps, known, needsGpu)
             when {
                 route != null && needsGpu && route.kind == RouteKind.DIRETO -> RateOption(fps, RateState.IMPEDIDA, route)
                 route != null -> RateOption(fps, RateState.PRONTA, route)
@@ -132,7 +143,7 @@ object FormatRules {
         val fps = options.firstOrNull { it.fps == settings.fps }?.fps ?: options.lastOrNull { it.fps < settings.fps }?.fps ?: options.firstOrNull()?.fps ?: settings.fps
         val codecs = VideoOptions.codecs(profile)
         val wanted = settings.mime.takeIf { mime -> codecs.any { it.mime == mime } } ?: codecs.firstOrNull()?.mime ?: settings.mime
-        val mime = route(camera, width, height, fps, known)?.onlyMime ?: wanted
+        val mime = route(camera, width, height, fps, known, gpu)?.onlyMime ?: wanted
         return settings.copy(width = width, height = height, fps = fps, mime = mime)
     }
 
@@ -161,5 +172,8 @@ object FormatRules {
     fun lapseIntervalNs(speed: Int, playback: Int = PLAYBACK_RATE): Long = speed * 1_000_000_000L / playback
 
     const val PLAYBACK_RATE = 30
+
+    /** O pedido de fabricante do caminho direto num formato anunciado: só diz a taxa, para o calor não a baixar. */
+    const val DIRECT_RECIPE = "taxa"
     private const val FAST_RATE = 60
 }

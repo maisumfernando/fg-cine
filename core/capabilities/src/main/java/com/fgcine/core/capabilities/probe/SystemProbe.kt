@@ -57,7 +57,9 @@ internal class SystemProbe(private val context: Context, private val snapshot: D
         "com.huawei.emui.himedia.camera.HwCamera", "com.huawei.hms.mlsdk.common.MLApplication",
         "com.huawei.hiai.vision.common.VisionBase",
     )
-    private val interestingPackage = Regex("camera|hms|huawei|hwid|hisi|kirin|hiai|mindspore|ohos|harmony", RegexOption.IGNORE_CASE)
+
+    /** Os pacotes que o app declara no manifesto (`<queries>`): o Android só deixa perguntar por eles. */
+    private val knownPackages = huaweiEnginePackages + listOf("com.huawei.ohos.camera", "com.huawei.hwid", "com.google.android.gms")
     private val interestingProperty = Regex("emui|hw_sc|hwcamera|camera|kirin|hisi|harmony|ohos|magic", RegexOption.IGNORE_CASE)
     private val privateProperty = Regex("serial|imei|meid|mac|bssid|phone|iccid", RegexOption.IGNORE_CASE)
 
@@ -284,12 +286,8 @@ internal class SystemProbe(private val context: Context, private val snapshot: D
     private fun classExists(name: String): Boolean =
         runCatching { Class.forName(name, false, context.classLoader) }.isSuccess
 
-    /** Só pacotes de câmera e de sistema da Huawei: os apps pessoais não entram no relatório. */
-    private fun filteredPackages(): List<String> =
-        packageManager.getInstalledPackages(0)
-            .map { it.packageName }
-            .filter { interestingPackage.containsMatchIn(it) }
-            .sorted()
+    /** Só estes pacotes, os mesmos do manifesto: o app não tem como ver que outros apps estão instalados. */
+    private fun filteredPackages(): List<String> = knownPackages.filter { isInstalled(it) }
 
     private fun systemProperties(): Map<String, String> {
         val process = ProcessBuilder("getprop").redirectErrorStream(true).start()

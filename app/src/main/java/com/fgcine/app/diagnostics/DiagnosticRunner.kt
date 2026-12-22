@@ -15,8 +15,8 @@ import androidx.core.graphics.get
 import com.fgcine.core.audio.AudioCapture
 import com.fgcine.core.audio.MicKind
 import com.fgcine.core.audio.MicRouter
+import com.fgcine.core.camera.CameraUnavailable
 import com.fgcine.core.camera.StillFlash
-import com.fgcine.core.camera.VendorRecipe
 import com.fgcine.core.capabilities.DeviceOverrides
 import com.fgcine.core.capabilities.DeviceProfileStore
 import com.fgcine.core.capabilities.model.CameraFacts
@@ -24,6 +24,7 @@ import com.fgcine.core.capabilities.model.DeviceProfile
 import com.fgcine.core.capabilities.model.Mime
 import com.fgcine.core.capabilities.options.FormatRules
 import com.fgcine.core.capabilities.options.RateState
+import com.fgcine.core.capabilities.options.RouteKind
 import com.fgcine.core.capabilities.options.VideoOptions
 import com.fgcine.core.capabilities.options.VideoSettings
 import com.fgcine.core.color.BuiltInLooks
@@ -66,7 +67,8 @@ import kotlin.math.sqrt
 
 enum class CheckStatus(val label: String) { OK("certo"), AVISO("atenção"), FALHA("falhou"), INFO("informação") }
 
-data class CheckItem(val area: String, val name: String, val status: CheckStatus, val detail: String)
+/** @param heat o nível de calor do Android (0 a 6) na hora do teste. */
+data class CheckItem(val area: String, val name: String, val status: CheckStatus, val detail: String, val heat: Int = 0)
 
 class DiagnosticReport(val items: List<CheckItem>, val durationMs: Long, val raw: JsonObject, val savedAs: String?, val savedUri: Uri?) {
     val failures: Int get() = items.count { it.status == CheckStatus.FALHA }
@@ -87,8 +89,50 @@ class DiagnosticRunner(private val app: Application, private val crashLog: Crash
     private val memory = FormatMemory(app)
     private var clipNumber = 0
 
+    /** A câmera do sistema caiu e não voltou: o que ainda precisa dela não é testado nem conta como falha. */
+    private var cameraGone = false
+    private var coolingLeftMs = COOLING_MS
+
     private fun add(area: String, name: String, status: CheckStatus, detail: String) {
-        items += CheckItem(area, name, status, detail)
+        items += CheckItem(area, name, status, detail, vitals.read().thermalStatus)
+    }
+
+    /**
+     * Um teste que usa a câmera. A câmera do sistema é um programa à parte: se ela cair, tudo o que vem logo depois falharia
+     * sem ter defeito nenhum. A queda é anotada uma vez, com o nome do teste, e os próximos só começam quando ela voltar.
+     */
+    private suspend fun withCamera(engine: CameraEngine, id: String, area: String, name: String, test: suspend () -> Unit) {
+        if (cameraGone) return add(area, name, CheckStatus.INFO, "Não testado: a câmera do sistema tinha parado.")
+        test()
+        if (engine.controller.serviceAlive(id)) return
+        val since = System.currentTimeMillis()
+        val back = try {
+            engine.close()
+            engine.controller.awaitService(id)
+            true
+        } catch (t: CameraUnavailable) {
+            false
+        }
+        val waited = (System.currentTimeMillis() - since) / 1000
+        cameraGone = !back
+        add(
+            "Câmeras", "Queda da câmera do sistema", CheckStatus.FALHA,
+            "Ela parou durante o teste \"$name\" e " + if (back) "voltou em $waited s." else "não voltou em $waited s. Reinicie o celular antes de testar de novo.",
+        )
+    }
+
+    /**
+     * Quente, a câmera entrega menos quadros por conta própria, e o teste mediria o calor em vez do app. Espera um pouco com
+     * ela fechada; a espera tem um limite para o diagnóstico inteiro.
+     */
+    private suspend fun coolDown(engine: CameraEngine, show: () -> Unit) {
+        if (coolingLeftMs <= 0 || vitals.read().thermalStatus < WARM_STATUS) return
+        engine.close()
+        show()
+        while (coolingLeftMs > 0 && vitals.read().thermalStatus >= WARM_STATUS) {
+            delay(COOLING_STEP_MS)
+            coolingLeftMs -= COOLING_STEP_MS
+        }
     }
 
     suspend fun run(progress: (String, Float) -> Unit): DiagnosticReport {
@@ -112,25 +156,34 @@ class DiagnosticRunner(private val app: Application, private val crashLog: Crash
 
         val engine = CameraEngine(app)
         val developer = PhotoDeveloper(app)
+        // Lidas antes de tudo: se a câmera do sistema cair, não haveria mais de onde ler.
+        val vendorKeys = cameras.associate { it.id to runCatching { engine.controller.vendorCapabilities(it.id) }.getOrDefault(emptyMap()) }
+        // A alta velocidade é o que mais exige da câmera e fica por último: uma queda ali não leva junto o resto.
+        val (common, fast) = plan.partition { it.job is CameraJob.Video && it.job.route.kind != RouteKind.ALTA_VELOCIDADE }
+        suspend fun recordAll(list: List<Planned>) {
+            for (planned in list) {
+                advance(planned.label)
+                coolDown(engine) { progress("Esperando o celular esfriar", (done / total).coerceAtMost(0.99f)) }
+                if (!coolEnough()) {
+                    add("Gravação", planned.label, CheckStatus.INFO, "Não testado: o aparelho chegou ao nível de calor ${vitals.read().thermalStatus} de 6.")
+                    continue
+                }
+                withCamera(engine, planned.camera.id, "Gravação", planned.label) { record(engine, profile, overrides, planned) }
+            }
+        }
         try {
             for (camera in others) {
                 advance("Câmera ${camera.id}")
-                if (coolEnough()) previewCheck(engine, profile, camera)
+                if (coolEnough()) withCamera(engine, camera.id, "Câmeras", "Câmera ${camera.id}") { previewCheck(engine, profile, overrides, camera) }
             }
-            for (planned in plan) {
-                advance(planned.label)
-                if (!coolEnough()) {
-                    add("Gravação", "parada por calor", CheckStatus.AVISO, "O aparelho chegou ao nível de calor ${vitals.read().thermalStatus} de 6. O resto das gravações ficou para depois.")
-                    break
-                }
-                recordCheck(engine, planned)
-            }
+            photoChecks(engine, developer, profile, ::advance)
+            recordAll(common)
             for ((camera, width, height, fps) in wanted) {
                 val label = "${FormatRules.label(width, height)} a $fps na ${place(camera)}"
                 advance("Procurando $label", SEARCH_WEIGHT)
-                if (coolEnough()) search(engine, profile, camera, width, height, fps, label)
+                if (coolEnough()) withCamera(engine, camera.id, "Além do anunciado", label) { search(engine, profile, camera, width, height, fps, label) }
             }
-            photoChecks(engine, developer, profile, ::advance)
+            recordAll(fast)
         } finally {
             withContext(NonCancellable) {
                 runCatching { engine.stopRecording() }
@@ -166,13 +219,14 @@ class DiagnosticRunner(private val app: Application, private val crashLog: Crash
                         put("nome", item.name)
                         put("resultado", item.status.label)
                         put("detalhe", item.detail)
+                        put("calor", item.heat)
                     })
                 }
             })
             put("clipes", buildJsonArray { clipRows.forEach { add(it) } })
             put("buscas", buildJsonArray { searches.forEach { add(it) } })
             put("chaves_do_fabricante", buildJsonObject {
-                cameras.forEach { camera -> put(camera.id, buildJsonObject { runCatching { engine.controller.vendorCapabilities(camera.id) }.getOrDefault(emptyMap()).forEach { (name, value) -> put(name, value.joinToString(",")) } }) }
+                vendorKeys.forEach { (id, keys) -> put(id, buildJsonObject { keys.forEach { (name, value) -> put(name, value.joinToString(",")) } }) }
             })
             put("falhas_do_app", buildJsonArray {
                 crashLog.read().forEach { (name, text) ->
@@ -223,11 +277,12 @@ class DiagnosticRunner(private val app: Application, private val crashLog: Crash
 
     private data class Wanted(val camera: CameraFacts, val width: Int, val height: Int, val fps: Int)
 
-    private fun videoJob(profile: DeviceProfile, camera: CameraFacts, overrides: DeviceOverrides, width: Int, height: Int, fps: Int, mime: String): CameraJob? {
-        val route = FormatRules.route(camera, width, height, fps, memory.of(camera.id, overrides)) ?: return null
+    /** O mesmo pedido que o app faria, inclusive o que segura a taxa com o calor: testar outro não diria nada sobre ele. */
+    private fun videoJob(profile: DeviceProfile, camera: CameraFacts, overrides: DeviceOverrides, width: Int, height: Int, fps: Int, mime: String, needsGpu: Boolean = false): CameraJob.Video? {
+        val route = FormatRules.route(camera, width, height, fps, memory.of(camera.id, overrides), needsGpu) ?: return null
         val codec = route.onlyMime ?: mime
         val settings = VideoSettings(width = width, height = height, fps = fps, mime = codec)
-        val recipe = if (route.beyondAnnounced) VendorRecipe.byId(route.recipe, width, height, fps) ?: VendorRecipe.PLAIN else VendorRecipe.PLAIN
+        val recipe = memory.recipe(route, width, height, fps, overrides)
         return CameraJob.Video(width, height, fps, codec, VideoOptions.bitrateBps(settings, VideoOptions.maxBitrateBps(profile, codec)), route, recipe, stabilization = true, aspect = width.toFloat() / height)
     }
 
@@ -284,15 +339,15 @@ class DiagnosticRunner(private val app: Application, private val crashLog: Crash
         }
     }
 
-    private suspend fun previewCheck(engine: CameraEngine, profile: DeviceProfile, camera: CameraFacts) {
+    private suspend fun previewCheck(engine: CameraEngine, profile: DeviceProfile, overrides: DeviceOverrides, camera: CameraFacts) {
         val name = "Câmera ${camera.id} (${place(camera)})"
         try {
-            val job = videoJob(profile, camera, DeviceOverrides(), 1920, 1080, 30, Mime.HEVC) ?: return add("Câmeras", name, CheckStatus.INFO, "Não anuncia 1080p a 30.")
+            val job = videoJob(profile, camera, overrides, 1920, 1080, 30, Mime.HEVC) ?: return add("Câmeras", name, CheckStatus.INFO, "Não anuncia 1080p a 30.")
             engine.open(camera.id, job, CameraFraming())
             delay(PREVIEW_MS)
             val fps = engine.inputFps
             val status = if (fps <= 0.0) CheckStatus.FALHA else if (fps < 30 * FPS_OK) CheckStatus.AVISO else CheckStatus.OK
-            add("Câmeras", name, status, "%.1f quadros por segundo no visor, de 30 pedidos.".format(Locale.ROOT, fps))
+            add("Câmeras", name, status, "%.1f quadros por segundo no visor, de 30 pedidos%s.".format(Locale.ROOT, fps, if (status == CheckStatus.AVISO) heatNote() else ""))
         } catch (t: CancellationException) {
             throw t
         } catch (t: Throwable) {
@@ -300,7 +355,27 @@ class DiagnosticRunner(private val app: Application, private val crashLog: Crash
         }
     }
 
-    private suspend fun recordCheck(engine: CameraEngine, planned: Planned) {
+    /** Com o celular quente, a câmera reduz a taxa sozinha: o texto diz isso em vez de culpar o formato. */
+    private fun heatNote(): String = vitals.read().thermalStatus.let { if (it >= WARM_STATUS) ", com o celular quente (nível $it de 6)" else "" }
+
+    /** Grava e confere. Um formato de 60 quadros que pela GPU sai pela metade passa a outro caminho, testado em seguida. */
+    private suspend fun record(engine: CameraEngine, profile: DeviceProfile, overrides: DeviceOverrides, planned: Planned) {
+        val share = recordCheck(engine, planned)
+        val job = planned.job as? CameraJob.Video ?: return
+        if (!comesByHalf(job, share)) return
+        memory.halve(planned.camera.id, job.width, job.height, job.fps)
+        for (look in listOf(false, true)) {
+            val other = videoJob(profile, planned.camera, overrides, job.width, job.height, job.fps, job.mime, needsGpu = look) ?: continue
+            if (look && other.route.kind == RouteKind.DIRETO) continue
+            recordCheck(engine, Planned(planned.label + if (look) ", com look" else ", caminho direto", planned.camera, other))
+        }
+    }
+
+    private fun comesByHalf(job: CameraJob, share: Double): Boolean =
+        job is CameraJob.Video && job.fps >= 60 && job.route.kind == RouteKind.GPU && !job.route.bridged && share > 0.0 && share < HALF_SHARE
+
+    /** @return a taxa medida sobre a pedida; zero se não gravou. */
+    private suspend fun recordCheck(engine: CameraEngine, planned: Planned): Double {
         val area = "Gravação"
         var peak = 0f
         val withAudio = granted(Manifest.permission.RECORD_AUDIO) && planned.job is CameraJob.Video && !planned.lapse
@@ -331,12 +406,12 @@ class DiagnosticRunner(private val app: Application, private val crashLog: Crash
         } catch (t: Throwable) {
             runCatching { engine.stopRecording() }
             add(area, planned.label, CheckStatus.FALHA, "Não gravou: ${t.message}")
-            return
+            return 0.0
         }
         val uri = clip?.uri
         if (clip == null || !clip.saved || uri == null) {
             add(area, planned.label, CheckStatus.FALHA, "Não salvou. ${clip?.problem.orEmpty()}".trim())
-            return
+            return 0.0
         }
 
         val problems = ArrayList<String>()
@@ -347,6 +422,7 @@ class DiagnosticRunner(private val app: Application, private val crashLog: Crash
             problems += text
         }
         val plan = clip.plan
+        val ratio = clip.averageFps / plan.fps
         val integrity = if (planned.lapse) null else runCatching { ClipIntegrity.check(app, uri, clip.references) }.getOrNull()
         if (!planned.lapse) {
             if (integrity?.verdict != ImageVerdict.CONFERE) saveEvidence(uri, planned.label)?.let { notes += "quadro salvo em $it" }
@@ -375,12 +451,13 @@ class DiagnosticRunner(private val app: Application, private val crashLog: Crash
         }
         clip.syncProblem?.let { flag(CheckStatus.AVISO, it) }
         if (!planned.lapse) {
-            val ratio = clip.averageFps / plan.fps
             val rate = "%.1f quadros por segundo".format(Locale.ROOT, clip.averageFps)
             when {
-                ratio < 0.8 -> flag(CheckStatus.FALHA, "$rate em vez de ${plan.fps}")
-                ratio < FPS_OK -> flag(CheckStatus.AVISO, "$rate em vez de ${plan.fps}")
-                else -> notes += rate
+                ratio >= FPS_OK -> notes += rate
+                comesByHalf(planned.job, ratio) -> flag(CheckStatus.AVISO, "$rate em vez de ${plan.fps} pela GPU: o app passa a usar outro caminho neste formato")
+                ratio < 0.8 && heatNote().isEmpty() -> flag(CheckStatus.FALHA, "$rate em vez de ${plan.fps}")
+                ratio < HOT_SHARE -> flag(CheckStatus.FALHA, "$rate em vez de ${plan.fps}${heatNote()}")
+                else -> flag(CheckStatus.AVISO, "$rate em vez de ${plan.fps}${heatNote()}")
             }
             if (clip.gaps > 0) flag(CheckStatus.AVISO, "${clip.gaps} saltos de quadro")
         }
@@ -408,8 +485,13 @@ class DiagnosticRunner(private val app: Application, private val crashLog: Crash
             put("correlacoes", buildJsonArray { integrity?.checks?.forEach { add(JsonPrimitive(it.correlation)) } })
             put("pico_de_som", peak.toDouble())
             put("resultado", worst.label)
+            vitals.read().let { now ->
+                put("calor", now.thermalStatus)
+                now.batteryTempC?.let { put("bateria_c", it) }
+            }
         }
         uri.path?.let { path -> File(path).delete() }
+        return ratio
     }
 
     // ---------- foto ----------
@@ -418,17 +500,19 @@ class DiagnosticRunner(private val app: Application, private val crashLog: Crash
         val back = profile.mainBack ?: profile.mainFront ?: return
         val front = profile.mainFront?.takeIf { it.id != back.id }
         fun photo(highRes: Boolean = false, natural: Boolean = false, portrait: Boolean = false) = CameraJob.Photo(highRes, natural, portrait, 4f / 3f)
+        suspend fun check(name: String, camera: CameraFacts, job: CameraJob, softness: Float? = null) =
+            withCamera(engine, camera.id, "Foto", name) { photoCheck(engine, developer, name, camera, job, softness) }
         advance("Fotos", 1)
-        photoCheck(engine, developer, "Foto na traseira", back, photo())
-        if (front != null) photoCheck(engine, developer, "Foto na frontal", front, photo())
+        check("Foto na traseira", back, photo())
+        if (front != null) check("Foto na frontal", front, photo())
         advance("Alta resolução", 1)
-        photoCheck(engine, developer, "Alta resolução", back, photo(highRes = true))
+        check("Alta resolução", back, photo(highRes = true))
         advance("Retrato", 1)
-        photoCheck(engine, developer, "Retrato", back, photo(portrait = true), softness = 0.6f)
+        check("Retrato", back, photo(portrait = true), softness = 0.6f)
         advance("Foto noturna", 1)
-        photoCheck(engine, developer, "Foto noturna", back, CameraJob.Stacked(4f / 3f))
+        check("Foto noturna", back, CameraJob.Stacked(4f / 3f))
         advance("Foto natural", 1)
-        if (coolEnough()) naturalPhotoCheck(engine, back)
+        if (coolEnough()) withCamera(engine, back.id, "Foto", "Foto natural") { naturalPhotoCheck(engine, back) }
     }
 
     /** Tira a foto de verdade, passa pelo acabamento e confere se o arquivo tem imagem, na proporção certa. */
@@ -464,7 +548,7 @@ class DiagnosticRunner(private val app: Application, private val crashLog: Crash
             val ratio = maxOf(bounds.outWidth, bounds.outHeight).toDouble() / minOf(bounds.outWidth, bounds.outHeight)
             val status = if (spread < 2.0) CheckStatus.FALHA else if (abs(ratio - 4.0 / 3.0) > 0.05) CheckStatus.AVISO else CheckStatus.OK
             val text = "%d × %d em %.1f s%s.".format(Locale.ROOT, bounds.outWidth, bounds.outHeight, shotMs / 1000.0, if (spread < 2.0) ", mas a imagem não tem conteúdo" else "")
-            add("Foto", name, status, listOfNotNull(text, done.note).joinToString(" "))
+            add("Foto", name, status, listOfNotNull(text, engine.nightNote.takeIf { job is CameraJob.Stacked }, done.note).joinToString(" "))
         } catch (t: CancellationException) {
             throw t
         } catch (t: Throwable) {
@@ -711,6 +795,15 @@ class DiagnosticRunner(private val app: Application, private val crashLog: Crash
         const val PAUSE_MS = 1_200L
         const val MIC_MS = 1_500L
         const val HOT_LIMIT = 5
+
+        /** Daqui para cima a câmera do Pura 80 Pro já entrega menos quadros: 27 de 30 no nível 2, 24 no nível 3. */
+        const val WARM_STATUS = 2
+        const val HOT_SHARE = 0.75
+        const val HALF_SHARE = 0.7
+
+        /** Quanto o diagnóstico inteiro pode esperar pelo celular esfriar. */
+        const val COOLING_MS = 120_000L
+        const val COOLING_STEP_MS = 2_000L
         const val MIN_FREE = 2_000_000_000L
         const val SILENT_PEAK = 0.0003f
         const val FPS_OK = 0.97
