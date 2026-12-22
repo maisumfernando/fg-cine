@@ -35,7 +35,7 @@ if (-not (Get-Command git -ErrorAction SilentlyContinue)) { Parar 'o Git não fo
 if (-not $Ensaiar) {
     $ramo = (Rodar git @('rev-parse', '--abbrev-ref', 'HEAD')).Texto.Trim()
     if ($ramo -ne 'main') { Parar "a pasta está no ramo '$ramo'. Rode: git checkout main" }
-    if ((Rodar git @('status', '--porcelain')).Texto.Trim()) { Parar 'há arquivos alterados nesta pasta que não estão no GitHub. Rode: git status' }
+    if ((Rodar git @('status', '--porcelain', '--untracked-files=no')).Texto.Trim()) { Parar 'há arquivos alterados nesta pasta que não estão no GitHub. Rode: git status' }
     $puxar = Rodar git @('pull', '--ff-only')
     if ($puxar.Codigo -ne 0) { Parar "não deu para atualizar a pasta com o GitHub:`n$($puxar.Texto)" }
 }
