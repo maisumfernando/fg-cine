@@ -85,14 +85,17 @@ class TvTest : NaTela() {
             talking = meeting
             meetings += meeting
             meeting.wire.patience(60_000)
+            // Como a TV de verdade: um sinal de vida a cada dois segundos, senão o celular desiste da conversa.
+            thread(isDaemon = true) { runCatching { while (talking === meeting) { meeting.wire.send(Note("ping")); Thread.sleep(2_000) } } }
             var decoder: Decoder? = null
             try {
                 while (true) {
                     val packet = meeting.wire.receive()
                     when (packet.type) {
-                        Parcel.NOTE -> notes += packet.note()
+                        Parcel.NOTE -> packet.note().let { if (it.kind != "pong") { Log.i(TAG, "recado: $it".take(160)); notes += it } }
                         Parcel.SETUP -> packet.buffer().let { b ->
                             size = b.short.toInt() to b.short.toInt()
+                            Log.i(TAG, "vídeo de ${size.first} por ${size.second}, cabeçalhos com ${b.remaining()} bytes")
                             decoder?.close()
                             decoder = Decoder(size.first, size.second, b) { picture -> if (!pictures.offer(picture)) { pictures.poll(); pictures.offer(picture) } }
                         }
