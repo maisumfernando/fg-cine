@@ -17,6 +17,15 @@ sleep 6
 adb install -r -g app/build/outputs/apk/debug/app-debug.apk
 adb install -r -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 for permissao in CAMERA RECORD_AUDIO READ_EXTERNAL_STORAGE; do adb shell pm grant $pacote android.permission.$permissao; done
+lancador=$(ls lancador/app/build/outputs/apk/completa/debug/*.apk 2>/dev/null | head -1)
+if [ -n "$lancador" ]; then
+  adb install -r -g "$lancador"
+  adb shell appops set com.fglauncher.app SYSTEM_ALERT_WINDOW allow
+  # Já apresentado, em português, e com a câmera do celular numa janela: em tela cheia, ele cobriria o FG Cine.
+  echo '{"onboarded":true,"language":"pt-BR","cineOpen":"float","cineSize":2,"homeGuard":false}' > /tmp/config.json
+  adb push /tmp/config.json /data/local/tmp/config.json
+  adb shell "run-as com.fglauncher.app mkdir -p files; run-as com.fglauncher.app cp /data/local/tmp/config.json files/config.json; run-as com.fglauncher.app ls -l files"
+fi
 adb logcat -c
 testar() { adb shell am instrument -w -e class "$pacote.$1" "$pacote.test/androidx.test.runner.AndroidJUnitRunner" | tee -a telas/resultado.txt; }
 for teste in ${TESTES:-ImagemTest TelasTest AparelhoTest TvTest DiagnosticoTest}; do testar "$teste"; done
@@ -25,6 +34,8 @@ echo "--- autodiagnóstico ---"
 adb shell cat "/sdcard/Android/data/$pacote/files/diagnostico.txt"
 echo "--- registro do app ---"
 grep -E "[VDIWE]/FGCine" telas/registro.txt | grep -v "FGCineTeste.*\[" | cut -c7-280 | tail -260
+echo "--- registro do FG Launcher ---"
+grep -E "[VDIWE]/FG +\(" telas/registro.txt | cut -c7-280 | tail -60
 echo "--- quedas e câmera ---"
 grep -E "AndroidRuntime|FATAL|E/Camera|E/Emulated|E/ACodec|E/MediaCodec" telas/registro.txt | cut -c7-240 | tail -60
 adb pull "/sdcard/Android/data/$pacote/files/telas" telas/capturas > /dev/null

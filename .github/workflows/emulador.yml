@@ -1,7 +1,7 @@
 # Abre o app num celular emulado com a tela do Pura 80 Pro (1276 x 2848, com recorte no meio), passa por todas as telas e
 # guarda as capturas. Roda só quando pedido, ou quando a mensagem do commit traz [telas]. Com [imagem], confere só as
 # contas da GPU, que é bem mais rápido; com [aparelho], só as telas com o perfil do Pura e as raras; com [vitrine], só
-# as imagens do site; com [tv], só a imagem na TV.
+# as imagens do site; com [tv], só a imagem na TV; com [par], o FG Cine e o FG Launcher de verdade, juntos.
 name: Testar no emulador
 on:
   push:
@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   telas:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[telas]') || contains(github.event.head_commit.message, '[imagem]') || contains(github.event.head_commit.message, '[aparelho]') || contains(github.event.head_commit.message, '[vitrine]') || contains(github.event.head_commit.message, '[tv]')
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[telas]') || contains(github.event.head_commit.message, '[imagem]') || contains(github.event.head_commit.message, '[aparelho]') || contains(github.event.head_commit.message, '[vitrine]') || contains(github.event.head_commit.message, '[tv]') || contains(github.event.head_commit.message, '[par]')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -30,6 +30,17 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" "platform-tools" | tail -3
       - name: Compilar o app e os testes
         run: ./gradlew --no-daemon --stacktrace :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Buscar o FG Launcher
+        if: contains(github.event.head_commit.message, '[par]')
+        uses: actions/checkout@v4
+        with:
+          repository: maisumfernando/fg-launcher
+          ref: ensaio/1.1
+          path: lancador
+      - name: Compilar o FG Launcher
+        if: contains(github.event.head_commit.message, '[par]')
+        working-directory: lancador
+        run: ./gradlew --no-daemon --stacktrace :app:assembleCompletaDebug && find . -name "*.apk"
       - name: Liberar a virtualização
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -38,7 +49,7 @@ jobs:
       - name: Passar por todas as telas
         uses: reactivecircus/android-emulator-runner@v2
         env:
-          TESTES: ${{ contains(github.event.head_commit.message, '[imagem]') && 'ImagemTest' || contains(github.event.head_commit.message, '[vitrine]') && 'VitrineTest' || contains(github.event.head_commit.message, '[aparelho]') && 'AparelhoTest' || contains(github.event.head_commit.message, '[tv]') && 'TvTest' || 'ImagemTest TelasTest AparelhoTest TvTest DiagnosticoTest' }}
+          TESTES: ${{ contains(github.event.head_commit.message, '[imagem]') && 'ImagemTest' || contains(github.event.head_commit.message, '[vitrine]') && 'VitrineTest' || contains(github.event.head_commit.message, '[aparelho]') && 'AparelhoTest' || contains(github.event.head_commit.message, '[par]') && 'ParTest' || contains(github.event.head_commit.message, '[tv]') && 'TvTest' || 'ImagemTest TelasTest AparelhoTest TvTest DiagnosticoTest' }}
         with:
           api-level: 31
           target: google_apis

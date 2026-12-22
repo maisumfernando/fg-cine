@@ -126,7 +126,19 @@ class TvTest : NaTela() {
         }
     }
 
-    class Picture(val bitmap: Bitmap, val colour: Float, val light: Float)
+    class Picture(val bitmap: Bitmap, val colour: Float, val light: Float) {
+        /** A diferença média, ponto a ponto, para outra imagem ou para o espelho dela. */
+        fun unlike(other: Picture, flip: Boolean): Float {
+            if (bitmap.width != other.bitmap.width || bitmap.height != other.bitmap.height) return Float.MAX_VALUE
+            var sum = 0f
+            for (y in 0 until 30) for (x in 0 until 30) {
+                val px = (x + 0.5f) * bitmap.width / 30
+                val py = ((y + 0.5f) * bitmap.height / 30).toInt()
+                sum += abs(Color.green(bitmap.getPixel(px.toInt(), py)) - Color.green(other.bitmap.getPixel((if (flip) bitmap.width - 1 - px else px).toInt(), py)))
+            }
+            return sum / 900
+        }
+    }
 
     /** Decodifica como a TV faria, mas devolve os pontos em vez de mostrá-los. */
     private class Decoder(width: Int, height: Int, headers: ByteBuffer, private val looking: () -> Boolean, private val onPicture: (Picture) -> Unit) {
@@ -253,9 +265,9 @@ class TvTest : NaTela() {
             turn(90)
             until("deitada") { true.takeIf { tv.size == 1920 to 1080 } }
             keep("4_deitado", picture(tv, "deitada"))
+            val straight = picture(tv, "deitada e firme")
             tv.say("mirror", "on" to true)
-            Thread.sleep(900)
-            keep("5_espelhada", picture(tv, "espelhada"))
+            keep("5_espelhada", picture(tv, "espelhada") { it.unlike(straight, flip = true) < it.unlike(straight, flip = false) * 0.5f })
             tv.say("mirror", "on" to false)
             turn(0)
 
