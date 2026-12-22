@@ -122,7 +122,8 @@ private fun FormatChip(state: CameraState, turn: Float, onImage: Boolean, onClic
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Text(top, style = FgType.Tiny.copy(color = FgColors.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp, lineHeight = 14.sp), maxLines = 1, softWrap = false)
+            // "1080p" é o mais comprido: um ponto menor, ele não encosta na borda do selo.
+            Text(top, style = FgType.Tiny.copy(color = FgColors.TextPrimary, fontWeight = FontWeight.Bold, fontSize = if (top.length > 4) 11.sp else 12.sp, lineHeight = 14.sp, letterSpacing = if (top.length > 4) (-0.2).sp else 0.sp), maxLines = 1, softWrap = false)
             Text(bottom, style = FgType.Tiny.copy(fontSize = 11.sp, lineHeight = 13.sp), maxLines = 1, softWrap = false)
         }
     }

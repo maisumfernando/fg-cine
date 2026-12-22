@@ -9,9 +9,18 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Configurator
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
+import com.fgcine.core.capabilities.model.CameraFacts
+import com.fgcine.core.capabilities.model.DeviceProfile
+import com.fgcine.core.capabilities.options.FormatKnowledge
+import com.fgcine.core.capabilities.options.VideoOptions
+import com.fgcine.core.capabilities.options.VideoSettings
 import com.fgcine.feature.teleprompter.TeleprompterViewModel
 import com.fgcine.feature.video.CameraMode
+import com.fgcine.feature.video.CameraState
 import com.fgcine.feature.video.CameraViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.serialization.json.Json
 import org.junit.Before
 import java.io.File
 
@@ -30,6 +39,32 @@ abstract class NaTela {
 
     protected val camera: CameraViewModel by lazy { ViewModelProvider(activity())[CameraViewModel::class.java] }
     protected val prompter: TeleprompterViewModel by lazy { ViewModelProvider(activity())[TeleprompterViewModel::class.java] }
+
+    protected val inner: MutableStateFlow<CameraState> by lazy { hidden(camera, "_state") }
+    protected val pura: DeviceProfile by lazy {
+        val json = Json { ignoreUnknownKeys = true; allowSpecialFloatingPointValues = true }
+        json.decodeFromString(DeviceProfile.serializer(), instrumentation.context.assets.open("perfil_pura80pro.json").bufferedReader().use { it.readText() })
+    }
+    protected val back: CameraFacts get() = checkNotNull(pura.mainBack)
+    protected val front: CameraFacts get() = checkNotNull(pura.mainFront)
+
+    /** Mostra uma câmera do Pura, sem abri-la. */
+    protected fun become(facts: CameraFacts, mode: CameraMode, wanted: VideoSettings, known: FormatKnowledge = FormatKnowledge()) {
+        plant(camera, "profile", pura)
+        plant(camera, "cameraId", facts.id)
+        plant(camera, "knowledge", known)
+        plant(camera, "requested", wanted.copy(mode = mode.name))
+        ui {
+            val settings: VideoSettings = call(camera, "effective", wanted, facts, mode)
+            val job: Any = call(camera, "jobFor", mode, facts, settings)
+            inner.update { it.copy(mode = mode, modes = CameraMode.entries, settings = settings, viewAspect = call(job, "getAspect"), isFront = facts.isFront, macroLens = VideoOptions.macroLens(pura), notice = null) }
+            inner.update { it.copy(offer = call(camera, "offer", facts, settings, job)) }
+            inner.update { it.copy(offer = it.offer.copy(hasFlash = !facts.isFront, evRange = -24..24, evStep = 1f / 6)) }
+            inner.update { it.copy(zoomModel = call(camera, "zoomModel"), zoom = 1f) }
+            inner.update { it.copy(zoomFloor = it.zoomModel.min, zoomCeiling = it.zoomModel.max) }
+        }
+        Thread.sleep(900)
+    }
 
     @Before
     fun open() {
@@ -63,7 +98,7 @@ abstract class NaTela {
 
     @Suppress("UNCHECKED_CAST")
     protected fun <T> call(owner: Any, name: String, vararg with: Any?): T =
-        owner.javaClass.declaredMethods.first { it.name == name && it.parameterCount == with.size }.apply { isAccessible = true }.invoke(owner, *with) as T
+        owner.javaClass.methods.plus(owner.javaClass.declaredMethods).first { it.name == name && it.parameterCount == with.size }.apply { isAccessible = true }.invoke(owner, *with) as T
 
     protected fun waitCamera(limitMs: Long = 12_000) {
         val until = System.currentTimeMillis() + limitMs

@@ -30,7 +30,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
@@ -180,10 +179,13 @@ fun BoxScope.PrompterOverlay(viewModel: TeleprompterViewModel, lens: Dp, control
             if (script == null) {
                 EmptyScript(onOpenScripts, Modifier.align(Alignment.Center))
             } else {
+                // Na contagem, o texto recua: o número não disputa espaço com as linhas que estão atrás dele.
+                val presence by animateFloatAsState(if (state.countdown > 0) 0.22f else 1f, FgMotion.fade(), label = "presença do texto")
                 Box(
                     Modifier
                         .fillMaxSize()
                         .graphicsLayer {
+                            alpha = presence
                             scaleX = if (prefs.mirrorHorizontal) -1f else 1f
                             scaleY = if (prefs.mirrorVertical) -1f else 1f
                         },
@@ -196,7 +198,7 @@ fun BoxScope.PrompterOverlay(viewModel: TeleprompterViewModel, lens: Dp, control
             // A contagem fica no meio do texto, perto da lente: o olhar já começa no lugar certo.
             PrompterCountdown(state.countdown, Modifier.align(Alignment.Center))
         }
-        PrompterNotice(state.message, viewModel::dismissMessage)
+        PrompterNotice(state.message, viewModel::dismissMessage, Modifier.fillMaxWidth(across))
         if (state.script != null) FixedChrome { ControlBar(state, viewModel, Modifier.atLeast(across)) }
     }
 }
@@ -592,7 +594,7 @@ private fun ReadingState(state: PrompterUiState, viewModel: TeleprompterViewMode
 
 /** Problemas (microfone sem permissão, falta de roteiro): entram entre o texto e os botões, sem cobrir nada. */
 @Composable
-private fun PrompterNotice(message: String?, onDismiss: () -> Unit) {
+private fun PrompterNotice(message: String?, onDismiss: () -> Unit, modifier: Modifier) {
     LaunchedEffect(message) {
         if (message != null) {
             delay((2_500L + message.length * 55L).coerceAtMost(9_000L))
@@ -603,7 +605,7 @@ private fun PrompterNotice(message: String?, onDismiss: () -> Unit) {
     if (message != null) last[0] = message
     AnimatedVisibility(message != null, enter = expandVertically(FgMotion.snappy()) + fadeIn(), exit = shrinkVertically(FgMotion.snappy()) + fadeOut()) {
         Row(
-            Modifier.widthIn(max = 420.dp).fgControl(HelpIds.VIDEO_MESSAGE, pressScale = 0.98f, onClick = onDismiss).clip(FgShapes.Medium).background(Color(0xF01C1C20)).padding(horizontal = 14.dp, vertical = 12.dp),
+            modifier.fgControl(HelpIds.VIDEO_MESSAGE, pressScale = 0.98f, onClick = onDismiss).clip(FgShapes.Medium).background(Color(0xF01C1C20)).padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {

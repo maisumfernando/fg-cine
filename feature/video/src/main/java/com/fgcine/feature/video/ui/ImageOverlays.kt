@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -314,6 +315,20 @@ private fun NoticeCard(notice: Notice?, viewModel: CameraViewModel, nav: CameraN
     if (notice != null) last[0] = notice
     AnimatedVisibility(notice != null, enter = fadeIn(FgMotion.fade()) + expandVertically(FgMotion.snappy()), exit = fadeOut(FgMotion.fade()) + shrinkVertically(FgMotion.snappy())) {
         val shown = last[0] ?: return@AnimatedVisibility
+        // Num aviso longo, o botão vai para baixo do texto: ao lado, ele espremeria as linhas.
+        val long = shown.text.length > LONG_NOTICE
+        val action: @Composable () -> Unit = {
+            shown.action?.let { action ->
+                FgButton(
+                    action.label, HelpIds.VIDEO_MESSAGE,
+                    {
+                        viewModel.dismissNotice(shown.id)
+                        act(action, viewModel, nav)
+                    },
+                    style = FgButtonStyle.QUIET, compact = true,
+                )
+            }
+        }
         Row(
             Modifier
                 .widthIn(max = 380.dp)
@@ -331,17 +346,11 @@ private fun NoticeCard(notice: Notice?, viewModel: CameraViewModel, nav: CameraN
                 NoticeKind.WARN -> FgIcons.Warning to FgColors.Amber
             }
             Icon(icon, null, tint = color, modifier = Modifier.size(18.dp))
-            Text(shown.text, style = FgType.Secondary.copy(color = FgColors.TextPrimary), modifier = Modifier.weight(1f, fill = false).padding(vertical = 6.dp))
-            shown.action?.let { action ->
-                FgButton(
-                    action.label, HelpIds.VIDEO_MESSAGE,
-                    {
-                        viewModel.dismissNotice(shown.id)
-                        act(action, viewModel, nav)
-                    },
-                    style = FgButtonStyle.QUIET, compact = true,
-                )
+            Column(Modifier.weight(1f, fill = false)) {
+                Text(shown.text, style = FgType.Secondary.copy(color = FgColors.TextPrimary), modifier = Modifier.padding(vertical = 6.dp))
+                if (long && shown.action != null) Box(Modifier.offset(x = (-14).dp)) { action() }
             }
+            if (!long) action()
             if (shown.sticky) Icon(FgIcons.Close, "Fechar o aviso", tint = FgColors.TextSecondary, modifier = Modifier.size(16.dp))
         }
     }
@@ -470,6 +479,9 @@ private fun OpeningPill(opening: Boolean, modifier: Modifier) {
 }
 
 private val NOTICE_BACK = Color(0xF01C1C20)
+
+/** A partir de quantas letras o botão do aviso vai para baixo do texto. */
+private const val LONG_NOTICE = 90
 private const val HINT_MS = 4_500L
 private const val VOICE_FRESH_MS = 1_500L
 private const val VOICE_MS = 1_800L

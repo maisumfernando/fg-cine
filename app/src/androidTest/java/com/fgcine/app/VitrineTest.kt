@@ -10,19 +10,28 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.util.Log
 import android.view.Surface
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
-import com.fgcine.core.capabilities.model.Mime
+import com.fgcine.app.diagnostics.DiagnosticUiState
+import com.fgcine.app.diagnostics.DiagnosticViewModel
+import com.fgcine.core.camera.ManualControls
+import com.fgcine.core.capabilities.options.FormatKnowledge
+import com.fgcine.core.capabilities.options.FormatRoute
+import com.fgcine.core.capabilities.options.RouteKind
+import com.fgcine.core.capabilities.options.VideoSettings
 import com.fgcine.core.storage.ClipNaming
 import com.fgcine.core.storage.ClipStore
+import com.fgcine.core.thermal.DeviceVitals
 import com.fgcine.feature.teleprompter.engine.ScrollMode
 import com.fgcine.feature.video.CameraEngine
 import com.fgcine.feature.video.CameraMode
 import com.fgcine.feature.video.CameraPanel
-import com.fgcine.feature.video.CameraState
+import com.fgcine.feature.video.CameraTelemetry
 import com.fgcine.feature.video.FocusState
 import com.fgcine.feature.video.LightScene
 import com.fgcine.feature.video.SettingsPage
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
@@ -41,7 +50,7 @@ import java.time.LocalDateTime
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
 class VitrineTest : NaTela() {
     private val engine: CameraEngine by lazy { hidden(camera, "engine") }
-    private val inner: MutableStateFlow<CameraState> by lazy { hidden(camera, "_state") }
+    private val measures: MutableStateFlow<CameraTelemetry> by lazy { hidden(camera, "_telemetry") }
     private var feed: Feed? = null
 
     private class Feed(private val surface: Surface, private val picture: Bitmap) {
@@ -113,34 +122,65 @@ class VitrineTest : NaTela() {
         }
     }
 
+    /** Os mostradores com os valores de uma gravação comum: o emulador não tem som, calor nem a taxa de uma câmera de verdade. */
+    private fun stage(fps: Double, change: (CameraTelemetry) -> CameraTelemetry = { it }) {
+        hidden<Job?>(camera, "ticker")?.cancel()
+        Thread.sleep(200)
+        measures.update {
+            change(it.copy(realFps = fps, fpsIsLow = false, gaps = 0, peakLeft = 0.21f, peakRight = 0.17f, vitals = DeviceVitals(0, 86, 31.4, false), remainingSeconds = 9_360, iso = 100, exposureNs = 8_000_000L))
+        }
+        Thread.sleep(250)
+    }
+
+    private val fourK = VideoSettings(width = 3840, height = 2160, fps = 30)
+
     @Test
     fun a_camera() {
         cleanStatusBar()
-        ui { camera.updateSettings { it.copy(mime = Mime.AVC, width = 1280, height = 720, fps = 30) } }
         mode(CameraMode.VIDEO)
-        show("cidade")
+        become(back, CameraMode.VIDEO, fourK)
+        show("lago")
+        stage(30.0)
         take("01_video")
-        ui { camera.updatePrefs { it.copy(grid = true, histogram = true, peaking = true, zebra = true) } }
+        inner.update { it.copy(recording = true) }
+        stage(30.0) { it.copy(elapsedMs = 84_000) }
+        take("02_gravando", still = false)
+        inner.update { it.copy(recording = false) }
+        ui { camera.updatePrefs { it.copy(grid = true, level = true, histogram = true, technicalData = true, zebra = true) } }
+        stage(30.0)
         take("13_ferramentas")
-        ui { camera.updatePrefs { it.copy(grid = false, histogram = false, peaking = false, zebra = false) } }
-        ui { camera.updatePrefs { it.copy(lookId = "cinema_ambar") } }
+        ui { camera.updatePrefs { it.copy(grid = false, level = false, histogram = false, technicalData = false, zebra = false) } }
+        inner.update { it.copy(settings = it.settings.copy(lookId = "cinema_ambar")) }
+        ui { camera.updatePrefs { it.copy(lookStrength = 0.85f) } }
         ui { camera.open(CameraPanel.LOOKS) }
         Thread.sleep(2_500)
         take("11_looks")
         ui { camera.closePanel() }
-        ui { camera.updatePrefs { it.copy(lookId = null) } }
-        Thread.sleep(500)
-        ui { camera.toggleRecording() }
-        Thread.sleep(8_000)
-        take("02_gravando", still = false)
-        ui { camera.toggleRecording() }
-        waitFree()
-        ui { camera.state.value.notice?.let { camera.dismissNotice(it.id) } }
-        mode(CameraMode.PRO)
-        show("cidade")
+        become(front, CameraMode.VIDEO, fourK, FormatKnowledge(mapOf("3840x2160@30" to FormatRoute(RouteKind.DIRETO, recipe = "comum"))))
+        stage(30.0)
+        ui { camera.open(CameraPanel.FORMATS) }
+        take("15_formatos")
+        ui { camera.closePanel() }
+        become(back, CameraMode.PRO, fourK)
+        show("lago")
+        stage(30.0)
+        inner.update { it.copy(manual = ManualControls(iso = 100, exposureNs = 16_666_666L)) }
+        Thread.sleep(400)
         tap("Obturador")
         take("30_pro")
+        become(back, CameraMode.LENTA, fourK.copy(slowFps = 240))
+        show("cidade")
+        take("61_lenta")
+        become(back, CameraMode.LAPSO, fourK)
+        show("cidade")
+        take("62_lapso")
+    }
+
+    @Test
+    fun a_photo() {
+        cleanStatusBar()
         mode(CameraMode.FOTO)
+        become(back, CameraMode.FOTO, VideoSettings())
         show("lago")
         take("40_foto")
         device.click(device.displayWidth * 55 / 100, device.displayHeight * 38 / 100)
@@ -151,69 +191,67 @@ class VitrineTest : NaTela() {
         ui { camera.open(CameraPanel.QUICK) }
         take("14_painel")
         ui { camera.closePanel() }
-        mode(CameraMode.NOITE)
+        become(back, CameraMode.NOITE, VideoSettings())
         show("cidade")
         take("44_noite")
-        mode(CameraMode.LUZ)
+        become(back, CameraMode.LUZ, VideoSettings(lightScene = LightScene.CARROS.name))
         show("cidade")
-        ui { camera.updatePrefs { it.copy(lightScene = LightScene.CARROS.name) } }
         take("45_luz_longa")
         // Deitado, com os looks ao lado da imagem.
         mode(CameraMode.VIDEO)
+        become(back, CameraMode.VIDEO, fourK)
         show("lago", sideways = true)
         turn(270)
-        ui { camera.updatePrefs { it.copy(lookId = "positivo_vivido") } }
+        inner.update { it.copy(settings = it.settings.copy(lookId = "positivo_vivido")) }
+        ui { camera.updatePrefs { it.copy(lookStrength = 1f) } }
         ui { camera.open(CameraPanel.LOOKS) }
         Thread.sleep(2_500)
+        stage(30.0)
         take("16_looks_deitado")
         ui { camera.closePanel() }
-        ui { camera.updatePrefs { it.copy(lookId = null) } }
         turn(0)
-        ui { camera.open(CameraPanel.SETTINGS) }
-        take("20_ajustes")
-        ui { camera.openSettingsPage(SettingsPage.VIDEO) }
-        take("21_ajustes_video")
         feed?.stop()
     }
 
     @Test
     fun b_prompter() {
         cleanStatusBar()
+        ui {
+            prompter.create("Chamada do canal", "Toda semana sai um teste novo, feito com o aparelho na mão e sem pressa. [OLHE AQUI] Se isso ajuda você a escolher, inscreva-se.", "Canal")
+            prompter.create("Carta de apresentação", "Trabalho com atendimento ao público há mais de dez anos e aprendi a explicar o que é complicado com palavras simples.", "Pessoal")
+            prompter.select(prompter.create("Um mês com a TV nova", "# Abertura\nEsta TV chegou há um mês, e eu já sei o que mudou na minha sala. [PAUSA] O preto é **preto de verdade**, e isso aparece à noite, com a luz apagada.\n\n# Som\nO som surpreende para uma TV tão fina, mas não substitui uma caixa. [OLHE AQUI]\n\n# Encerramento\nSe este vídeo ajudou você a escolher, conte nos comentários.", "Reviews"))
+        }
         mode(CameraMode.PROMPTER)
         ui { prompter.updatePrefs { it.copy(mode = ScrollMode.VOZ, countdown = false) } }
-        show("fala")
+        become(front, CameraMode.PROMPTER, fourK.copy(width = 1920, height = 1080))
+        show("fundo")
         Thread.sleep(2_000)
         take("80_teleprompter")
         ui { prompter.toggleRunning() }
         Thread.sleep(1_500)
         // As palavras chegam como se o reconhecimento as tivesse ouvido.
         val hear = prompter.javaClass.getDeclaredMethod("onHeard", List::class.java, Boolean::class.javaPrimitiveType).apply { isAccessible = true }
-        val words = "olá este é um roteiro de exemplo para você testar o teleprompter do fg cine leia em voz alta e veja".split(" ")
-        for (n in 4..words.size step 4) {
+        val words = "esta tv chegou há um mês e eu já sei".split(" ")
+        for (n in 2..words.size step 2) {
             hear.invoke(prompter, words.take(n), false)
             Thread.sleep(400)
         }
+        inner.update { it.copy(recording = true) }
+        stage(30.0) { it.copy(elapsedMs = 7_000) }
         take("81_teleprompter_seguindo", still = false)
-        // Um vídeo de quem fala, para a galeria.
-        ui { camera.toggleRecording() }
-        Thread.sleep(6_000)
-        ui { camera.toggleRecording() }
-        waitFree()
+        inner.update { it.copy(recording = false) }
+        ui { prompter.toggleRunning() }
         ui { prompter.dismissStats() }
         ui { prompter.setSettingsOpen(true) }
         take("82_teleprompter_ajustes")
         ui { prompter.setSettingsOpen(false) }
         Thread.sleep(500)
-        ui {
-            prompter.create("Review da TV: abertura", "# Abertura\nEsta TV chegou há duas semanas, e eu já sei o que mudou na sala. [PAUSA]\n\n# Imagem\nO preto é **preto de verdade**, e isso aparece à noite.", "Reviews")
-            prompter.create("Chamada do canal", "Toda semana sai um teste novo, feito com o aparelho na mão e sem pressa. [OLHE AQUI] Se isso ajuda você a escolher, inscreva-se.", "Canal")
-            prompter.create("Carta de apresentação", "Trabalho com atendimento ao público há mais de dez anos e aprendi a explicar o que é complicado com palavras simples.", "Pessoal")
-        }
         ui { camera.open(CameraPanel.SETTINGS) }
         Thread.sleep(1_000)
+        take("20_ajustes")
         go("Roteiros", "Buscar no título ou no texto")
         take("50_roteiros")
-        runCatching { device.findObject(By.descStartsWith("Opções de Review"))?.click() }
+        runCatching { device.findObject(By.descStartsWith("Opções de Um mês"))?.click() }
         Thread.sleep(900)
         go("Editar", "Editar roteiro")
         take("51_editor")
@@ -266,6 +304,11 @@ class VitrineTest : NaTela() {
         ui { camera.openSettingsPage(SettingsPage.ABOUT) }
         Thread.sleep(900)
         go("Autodiagnóstico", "Começar")
+        val diagnostics = ViewModelProvider(activity())[DiagnosticViewModel::class.java]
+        val shown: MutableStateFlow<DiagnosticUiState> = hidden(diagnostics, "_state")
+        ui { shown.value = DiagnosticUiState.Running("Procurando 4K a 60 na frontal, pedido 5 de 14", 0.42f) }
+        Thread.sleep(900)
         take("95_autodiagnostico")
+        ui { shown.value = DiagnosticUiState.Idle }
     }
 }

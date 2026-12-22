@@ -340,7 +340,7 @@ fun ScriptEditorScreen(viewModel: TeleprompterViewModel, doc: ScriptDoc?, onDone
             },
         ) {
             AnimatedVisibility(!typing, enter = fadeIn(FgMotion.fade()) + expandVertically(FgMotion.snappy()), exit = fadeOut(FgMotion.fade(120)) + shrinkVertically(FgMotion.snappy())) {
-                Column(Modifier.fillMaxWidth().padding(start = FgSpace.Page, end = FgSpace.Page, top = 10.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.fillMaxWidth().padding(start = FgSpace.Page, end = FgSpace.Page, top = 10.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     FgTextField(title, { title = it }, "Título", HelpIds.SCRIPT_EDIT)
                     FgTextField(folder, { folder = it }, "Pasta (opcional)", HelpIds.SCRIPT_FOLDER, icon = FgIcons.Folder)
                 }

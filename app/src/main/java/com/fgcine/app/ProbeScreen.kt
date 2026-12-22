@@ -129,7 +129,7 @@ private fun ColumnScope.Running(state: ProbeUiState.Running) {
 @Composable
 private fun ColumnScope.Finished(state: ProbeUiState.Finished, onStart: () -> Unit, onShare: (ProbeUiState.Finished) -> Unit, onSummary: () -> Unit) {
     val saved = state.export.downloadsUris.size == 2
-    Heading("Sonda concluída", "Levou ${state.durationMs / 1000} s. " + if (saved) "O relatório está na pasta Downloads, em ${state.export.baseName}." else "O relatório não pôde ser salvo em Downloads, mas pode ser compartilhado.")
+    Heading("Sonda concluída", "Levou ${com.fgcine.feature.video.Clocks.spoken(state.durationMs)}. " + if (saved) "O relatório está na pasta Downloads, em ${state.export.baseName}." else "O relatório não pôde ser salvo em Downloads, mas pode ser compartilhado.")
     state.cameraWarning?.let { warning -> FgCard { Text(warning, style = FgType.Body, modifier = Modifier.padding(vertical = 10.dp)) } }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         FgButton("Compartilhar o relatório", HelpIds.PROBE_SHARE, { onShare(state) }, Modifier.fillMaxWidth(), style = FgButtonStyle.PRIMARY, icon = FgIcons.Share)
