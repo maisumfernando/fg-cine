@@ -81,11 +81,16 @@ class ParTest : NaTela() {
         Thread.sleep(1_500)
         ui { camera.tv.confirm(true) }
         until("autorizada") { camera.tv.state.value.step.takeIf { it == TvStep.READY } }
-        // A TV abre a imagem em tela cheia. Aqui isso cobre o próprio FG Cine, que volta para a frente e é reconhecido.
+        // A TV abre a imagem em tela cheia. Aqui isso cobre o próprio FG Cine; quando ele volta para a frente, ela se fecha.
         Thread.sleep(3_500)
         front()
-        until("a TV mostrando a câmera", 40_000) { true.takeIf { camera.tv.state.value.watching } }
         ui { camera.closePanel() }
+        until("a TV fechou a tela cheia") { true.takeIf { !camera.tv.state.value.watching } }
+        // Fechar e abrir o FG Cine: a TV o reconhece sozinha e abre a janela.
+        ui { camera.tv.onBackground() }
+        Thread.sleep(2_500)
+        ui { camera.tv.onForeground() }
+        until("a TV mostrando a câmera", 40_000) { true.takeIf { camera.tv.state.value.watching } }
         Thread.sleep(6_000)
         shot("p4_a_janela_da_tv", still = false)
         val natural = window()
