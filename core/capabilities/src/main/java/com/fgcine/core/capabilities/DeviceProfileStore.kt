@@ -22,6 +22,8 @@ data class DeviceOverrides(
     @SerialName("chave_de_taxa_de_video") val videoFpsTag: String? = null,
     /** Taxas que a câmera entrega de verdade além do que anuncia: id da câmera, "LxA" e fps. */
     @SerialName("taxas_medidas") val measuredRates: Map<String, Map<String, List<Int>>> = emptyMap(),
+    /** O pedido com que cada uma delas foi medida: id da câmera e "LxA@fps". Sem ele, vale o que só diz a taxa. */
+    @SerialName("pedidos_medidos") val measuredRecipes: Map<String, Map<String, String>> = emptyMap(),
     /** Chaves de sessão do fabricante no caminho direto. Sem elas, 4K a 60 perde quadros no Pura 80 Pro. */
     @SerialName("chaves_do_caminho_direto") val directSessionTags: Map<String, Int> = emptyMap(),
 )

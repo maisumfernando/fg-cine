@@ -53,7 +53,7 @@ internal fun FormatPanel(state: CameraState, viewModel: CameraViewModel, visible
     }
 }
 
-/** Resolução, taxa e proporção do vídeo. O que a câmera não anuncia aparece marcado e é testado quando se toca. */
+/** Resolução, taxa e proporção do vídeo. O que a câmera não anuncia é procurado quando se toca. */
 @Composable
 internal fun VideoFormat(state: CameraState, viewModel: CameraViewModel, title: String?) {
     val s = state.settings
@@ -66,22 +66,12 @@ internal fun VideoFormat(state: CameraState, viewModel: CameraViewModel, title: 
         if (state.lapse) {
             FgInfoRow("Quadros por segundo", "${FormatRules.PLAYBACK_RATE}", HelpIds.VIDEO_FPS)
         } else {
-            val untested = offer.rates.any { it.state == RateState.TESTAR }
-            val refused = offer.rates.any { it.state == RateState.RECUSADA }
             FgChoiceRow(
                 "Quadros por segundo", HelpIds.VIDEO_FPS, offer.rates, { "${it.fps}" }, { it.fps == s.fps },
-                mark = {
-                    when (it.state) {
-                        RateState.TESTAR -> "testar"
-                        RateState.RECUSADA -> "não deu"
-                        RateState.IMPEDIDA -> "sem look"
-                        RateState.PRONTA -> null
-                    }
-                },
-                dimmed = { it.state != RateState.PRONTA },
+                dimmed = { it.state == RateState.IMPEDIDA || it.state == RateState.RECUSADA },
                 note = when {
-                    untested -> "A câmera não anuncia as taxas marcadas com “testar”. Toque numa delas e o app descobre se ela consegue."
-                    refused -> "A taxa marcada com “não deu” já foi testada aqui e a câmera não entregou. Toque para tentar de novo."
+                    offer.rates.any { it.state == RateState.IMPEDIDA } -> "A taxa apagada grava só em 16:9, sem log e sem look. Escolhê-la desliga o que estiver ligado."
+                    offer.rates.any { it.state == RateState.RECUSADA } -> "Esta câmera não entregou a taxa apagada. Toque nela para tentar de novo."
                     else -> null
                 },
                 onSelect = viewModel::chooseRate,

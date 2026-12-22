@@ -34,7 +34,8 @@ class FormatMemory(context: Context) {
     /** O que se sabe de uma câmera, juntando o arquivo do modelo com o que foi comprovado aqui. */
     fun of(cameraId: String, overrides: DeviceOverrides): FormatKnowledge {
         val proven = HashMap<String, FormatRoute>()
-        overrides.measuredRates[cameraId].orEmpty().forEach { (size, rates) -> rates.forEach { proven["$size@$it"] = FormatRoute(RouteKind.DIRETO, RATE_RECIPE) } }
+        val recipes = overrides.measuredRecipes[cameraId].orEmpty()
+        overrides.measuredRates[cameraId].orEmpty().forEach { (size, rates) -> rates.forEach { proven["$size@$it"] = FormatRoute(RouteKind.DIRETO, recipes["$size@$it"] ?: RATE_RECIPE) } }
         val refused = HashSet<String>()
         val halved = HashSet<String>()
         prefs.all.forEach { (key, value) ->

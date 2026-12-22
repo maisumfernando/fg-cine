@@ -39,8 +39,8 @@ versão no aparelho e relatou o que estava errado. O projeto não é afiliado à
 
 **Vídeo**
 - 4K, 2,7K, 1080p e 720p, em HEVC ou H.264, a 24, 25, 30 ou 60 quadros por segundo, conforme a câmera em uso.
-- Formatos que a câmera não anuncia, como 4K a 60 na frontal do Pura 80 Pro: o app pede de vários jeitos, mede, grava um teste e só
-  libera o que tiver a imagem conferida.
+- Formatos que a câmera não anuncia, como 4K a 60 na frontal do Pura 80 Pro: no Pura já vem pronto; nos outros, o app
+  pede de vários jeitos, mede, grava um trecho curto e só libera o que tiver a imagem conferida.
 - Câmera lenta de 4× e 8×, e time-lapse de 5× a 300×.
 - Pausar e continuar no mesmo arquivo, foto sem parar o vídeo e recuperação do que foi gravado se o celular desligar no meio.
 - Conferência de cada vídeo: quadros que entraram no arquivo, imagem comparada com a da câmera e sincronia de som e imagem.
@@ -91,8 +91,9 @@ teste estão no [histórico](CHANGELOG.md).
 
 ### Limitações e problemas conhecidos
 
-- 4K a 60 na câmera frontal funciona no Pura 80 Pro (60,0 quadros por segundo, medidos num clipe de 3 segundos). O app testa o
-  formato na primeira vez que ele é escolhido; numa câmera que recusa, o relatório da busca fica em Documentos/FGCine.
+- 4K a 60 na câmera frontal funciona no Pura 80 Pro (60,0 quadros por segundo, medidos num clipe de 3 segundos) e já
+  vem pronto nele. Em outro celular, o app procura o formato quando ele é escolhido; se a câmera recusa, o relatório da busca
+  fica em Documentos/FGCine.
 - Com o celular quente, a câmera do Pura 80 Pro baixa sozinha de 30 para 27 e depois para 24 quadros por segundo. O app pede para
   segurar a taxa (dá para desligar) e mostra os quadros reais durante a gravação. Em 4K a 60 na traseira, podem faltar alguns.
 - Nos formatos que vão direto da câmera para o arquivo (4K na frontal, 4K e 2,7K a 60 na traseira), o look não entra: escolher um
