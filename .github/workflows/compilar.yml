@@ -1,24 +1,36 @@
-# Só neste ramo temporário: leva o pacote particular da 0.7.0, já montado em outra execução, para o rascunho que só o dono do
-# repositório vê. Rascunho não é publicado: a versão pública continua a mesma.
-name: Levar o pacote particular ao rascunho
+# Só neste ramo temporário: monta o pacote particular e o deixa num rascunho de versão. Rascunho não é
+# publicado: só o dono do repositório o vê, e a versão pública continua a mesma.
+name: Montar o pacote particular
 on:
   push:
     branches: ['melhorias/0.7-pacote']
 permissions:
   contents: write
-  actions: read
+concurrency:
+  group: pacote
+  cancel-in-progress: true
 jobs:
   pacote:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - name: Levar
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Plataforma do Android
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" "platform-tools" | tail -3
+      - name: Montar
+        run: ./gradlew --no-daemon :app:assembleEnsaio
+      - name: Guardar no rascunho
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17551044572/zip" > FGCine-0.7.0.apk
-          S=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$S/aapt2" dump badging FGCine-0.7.0.apk | grep -E "^package|application-label|application-icon-640|native-code|debuggable|uses-permission" || true
+          cp app/build/outputs/apk/ensaio/app-ensaio.apk FGCine-0.7.0.apk
+          "$ANDROID_HOME/build-tools/37.0.0/aapt2" dump badging FGCine-0.7.0.apk | grep -E "^package|application-label:|native-code|debuggable|uses-permission" || true
           sha256sum FGCine-0.7.0.apk | tee SOMAS-0.7.0.txt
           gh release upload rascunho-de-teste FGCine-0.7.0.apk SOMAS-0.7.0.txt --clobber
