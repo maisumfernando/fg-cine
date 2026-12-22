@@ -28,7 +28,7 @@ if [ -n "$lancador" ]; then
 fi
 adb logcat -c
 testar() { adb shell am instrument -w -e class "$pacote.$1" "$pacote.test/androidx.test.runner.AndroidJUnitRunner" | tee -a telas/resultado.txt; }
-for teste in ${TESTES:-ImagemTest TelasTest AparelhoTest TvTest VozTest DiagnosticoTest}; do testar "$teste"; done
+for teste in ${TESTES:-ImagemTest RetratoTest LentesTest TelasTest AparelhoTest TvTest VozTest DiagnosticoTest}; do testar "$teste"; done
 adb logcat -d -v time > telas/registro.txt
 echo "--- autodiagnóstico ---"
 adb shell cat "/sdcard/Android/data/$pacote/files/diagnostico.txt"

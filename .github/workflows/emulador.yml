@@ -2,7 +2,7 @@
 # guarda as capturas. Roda só quando pedido, ou quando a mensagem do commit traz [telas]. Com [imagem], confere só as
 # contas da GPU, que é bem mais rápido; com [aparelho], só as telas com o perfil do Pura e as raras; com [vitrine], só
 # as imagens do site; com [tv], só a imagem na TV; com [par], o FG Cine e o FG Launcher de verdade, juntos;
-# com [voz], o teleprompter ouvindo uma leitura.
+# com [voz], o teleprompter ouvindo uma leitura; com [lentes], o retrato e a troca de lentes.
 name: Testar no emulador
 on:
   push:
@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   telas:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[telas]') || contains(github.event.head_commit.message, '[imagem]') || contains(github.event.head_commit.message, '[aparelho]') || contains(github.event.head_commit.message, '[vitrine]') || contains(github.event.head_commit.message, '[tv]') || contains(github.event.head_commit.message, '[par]') || contains(github.event.head_commit.message, '[voz]')
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[telas]') || contains(github.event.head_commit.message, '[imagem]') || contains(github.event.head_commit.message, '[aparelho]') || contains(github.event.head_commit.message, '[vitrine]') || contains(github.event.head_commit.message, '[tv]') || contains(github.event.head_commit.message, '[par]') || contains(github.event.head_commit.message, '[voz]') || contains(github.event.head_commit.message, '[lentes]')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -50,7 +50,7 @@ jobs:
       - name: Passar por todas as telas
         uses: reactivecircus/android-emulator-runner@v2
         env:
-          TESTES: ${{ contains(github.event.head_commit.message, '[imagem]') && 'ImagemTest' || contains(github.event.head_commit.message, '[vitrine]') && 'VitrineTest' || contains(github.event.head_commit.message, '[aparelho]') && 'AparelhoTest' || contains(github.event.head_commit.message, '[par]') && 'ParTest' || contains(github.event.head_commit.message, '[tv]') && 'TvTest' || contains(github.event.head_commit.message, '[voz]') && 'VozTest' || 'ImagemTest TelasTest AparelhoTest TvTest VozTest DiagnosticoTest' }}
+          TESTES: ${{ contains(github.event.head_commit.message, '[imagem]') && 'ImagemTest' || contains(github.event.head_commit.message, '[vitrine]') && 'VitrineTest' || contains(github.event.head_commit.message, '[aparelho]') && 'AparelhoTest' || contains(github.event.head_commit.message, '[par]') && 'ParTest' || contains(github.event.head_commit.message, '[tv]') && 'TvTest' || contains(github.event.head_commit.message, '[voz]') && 'VozTest' || contains(github.event.head_commit.message, '[lentes]') && 'RetratoTest LentesTest ImagemTest' || 'ImagemTest RetratoTest LentesTest TelasTest AparelhoTest TvTest VozTest DiagnosticoTest' }}
         with:
           api-level: 31
           target: google_apis
