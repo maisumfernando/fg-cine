@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -28,9 +29,10 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -67,6 +69,7 @@ import kotlin.math.roundToInt
  * Ela encosta na borda da tela: só os cantos de cima são redondos.
  * @param fullHeight ocupa quase a tela toda, como uma página de ajustes.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FgSheet(
     visible: Boolean,
@@ -84,7 +87,8 @@ fun FgSheet(
         enter = slideInVertically(FgMotion.sheetOffset) { it },
         exit = slideOutVertically(FgMotion.sheetOffset) { it } + fadeOut(FgMotion.fade()),
     ) {
-        // Girada com o celular deitado, as barras do sistema ficam em outros lados: a folha usa margens próprias.
+        // Girada com o celular deitado, as barras do sistema ficam em outros lados: a folha usa margens próprias. Em pé, ela
+        // para abaixo do furo da câmera mesmo com a barra de status escondida, como na tela da câmera.
         val turned = LocalTurn.current != 0
         val scope = rememberCoroutineScope()
         val dismiss by rememberUpdatedState(onDismiss)
@@ -125,7 +129,7 @@ fun FgSheet(
             Orientation.Vertical,
             onDragStopped = { velocity -> settle(velocity) },
         )
-        Box(Modifier.fillMaxSize().then(if (turned) Modifier.padding(top = 12.dp) else Modifier.statusBarsPadding().padding(top = 8.dp)), contentAlignment = Alignment.BottomCenter) {
+        Box(Modifier.fillMaxSize().then(if (turned) Modifier.padding(top = 12.dp) else Modifier.windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).padding(top = 8.dp)), contentAlignment = Alignment.BottomCenter) {
             Column(
                 Modifier
                     .widthIn(max = 640.dp)

@@ -1,8 +1,11 @@
 package com.fgcine.feature.video.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -12,8 +15,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,6 +57,10 @@ internal fun TopBand(state: CameraState, turn: Float, frames: CameraFrames, view
     val (left, right) = cutoutMargins()
     Row(modifier.padding(start = left, end = right), verticalAlignment = Alignment.CenterVertically) {
         FlashButton(state, turn, viewModel::cycleFlash)
+        // Sem o botão de luz, o selo seria o primeiro e ficaria no canto redondo da tela, que o corta: ele entra até a
+        // margem dos ícones.
+        val inset by animateDpAsState(if (state.hasLightButton) 0.dp else 12.dp, FgMotion.snappy(), label = "margem do selo")
+        Spacer(Modifier.width(inset.coerceAtLeast(0.dp)))
         FormatChip(state, turn, onImage = frames.image.top < 1f) {
             if (state.busy) viewModel.showNotice(state.busyText("mudar o formato")) else viewModel.open(CameraPanel.FORMATS)
         }
@@ -88,12 +97,13 @@ private fun cutoutMargins(): Pair<androidx.compose.ui.unit.Dp, androidx.compose.
     }
 }
 
+/** A câmera da frente não tem flash, mas a tela serve de luz para a foto. */
+private val CameraState.hasLightButton: Boolean get() = usesFlash && (offer.hasFlash || photoCapture && isFront)
+
 /** A luz: no vídeo, acende e apaga; na foto, passa por desligado, automático e ligado. */
 @Composable
 private fun FlashButton(state: CameraState, turn: Float, onClick: () -> Unit) {
-    // A câmera da frente não tem flash, mas a tela serve de luz para a foto.
-    val available = state.usesFlash && (state.offer.hasFlash || state.photoCapture && state.isFront)
-    AnimatedVisibility(available, enter = fadeIn(FgMotion.fade()), exit = fadeOut(FgMotion.fade())) {
+    AnimatedVisibility(state.hasLightButton, enter = fadeIn(FgMotion.fade()) + expandHorizontally(FgMotion.snappy()), exit = fadeOut(FgMotion.fade()) + shrinkHorizontally(FgMotion.snappy())) {
         val (icon, on, name) = when {
             !state.photoCapture -> Triple(FgIcons.Torch, state.torch, if (state.torch) "Apagar a luz" else "Acender a luz")
             state.flash == PhotoFlash.AUTO -> Triple(FgIcons.FlashAuto, true, "Flash automático")
