@@ -280,7 +280,8 @@ class TvDesk(
             runInterruptible(Dispatchers.IO) { meeting.wire.send(Note(if (agreed) "accept" else "refuse")) }
             if (agreed) _state.update { it.copy(code = null) } else meeting.wire.close()
         }
-        val there = runCatching { runInterruptible { meeting.wire.receive() }.note().kind }.getOrNull()
+        // Um sinal de vida não é resposta: continua esperando o sim ou o não.
+        val there = runCatching { runInterruptible { generateSequence { meeting.wire.receive().note().kind }.first { it != "ping" } } }.getOrNull()
         val agreed = there == "accept" && withTimeoutOrNull(PAIR_MS.toLong()) { mine.await() } == true
         if (agreed) here.join() else here.cancel()
         yes = null
