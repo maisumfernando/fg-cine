@@ -162,10 +162,19 @@ class LentesTest {
             pipeline.setPreview(screen.surface)
             return block(pipeline, screen)
         } finally {
-            Log.i(TAG, "última falha da GPU: ${pipeline.lastError}")
+            Log.i(TAG, "última falha da GPU: ${pipeline.lastError}; travadas ${pipeline.stalls}")
             pipeline.release()
             screen.close()
         }
+    }
+
+    /** O emulador leva segundos para montar cada programa da GPU. O app faz isso com a imagem parada, antes da primeira troca. */
+    private fun GlVideoPipeline.awaitReady() {
+        val until = System.currentTimeMillis() + 40_000
+        while (!lensReady && System.currentTimeMillis() < until) Thread.sleep(100)
+        assertTrue("a troca não ficou pronta: $stalls", lensReady)
+        Thread.sleep(600)
+        stalls.clear()
     }
 
     private fun GlVideoPipeline.follow(camera: Camera, factor: Float) {
@@ -179,7 +188,7 @@ class LentesTest {
         val camera = Camera(pipeline.configureInput(WIDTH, HEIGHT, 30), view = 1f, factor = 1f).start()
         try {
             pipeline.follow(camera, 1f)
-            Thread.sleep(1_500)
+            pipeline.awaitReady()
             for ((name, to) in listOf("fecha" to 3f, "abre" to 1f)) {
                 val since = System.nanoTime()
                 screen.recording = true
@@ -210,7 +219,7 @@ class LentesTest {
         try {
             pipeline.follow(main, 1f)
             pipeline.onLensFit = { fits += it }
-            Thread.sleep(1_500)
+            pipeline.awaitReady()
             val since = System.nanoTime()
             screen.recording = true
             pipeline.zoomTo(0.65f, ZoomMove.GLIDE)
@@ -245,7 +254,7 @@ class LentesTest {
         try {
             pipeline.follow(camera, 1f)
             pipeline.watchLensFrom = 1.6f
-            Thread.sleep(1_500)
+            pipeline.awaitReady()
             val since = System.nanoTime()
             screen.recording = true
             pipeline.zoomTo(3.2f, ZoomMove.GLIDE)

@@ -97,10 +97,16 @@ internal class LensHandover(private val screen: Screen, private val post: (() ->
         oldSmall = null
     }
 
-    /** @return verdadeiro se havia algo a preparar para a primeira troca, e foi feito agora. */
-    fun prepare(): Boolean {
+    /** Ensaia a primeira troca num alvo escondido. @return verdadeiro se havia o que ensaiar, e foi feito agora. */
+    fun rehearse(): Boolean {
         if (program != null) return false
-        program = GlProgram(Shaders.VERTEX, Shaders.GHOST)
+        val source = pool.get("ensaio_a", 16, 16, reduced = true).also { it.reduce() }
+        val target = pool.get("ensaio_b", 16, 16)
+        for (alpha in listOf(1f, 0.5f)) {
+            target.bind()
+            blend(source, alpha, 1f)
+        }
+        target.read()
         return true
     }
 
@@ -242,12 +248,15 @@ internal class LensHandover(private val screen: Screen, private val post: (() ->
             Phase.WAITING, Phase.FITTING -> 1f
             Phase.JOINING -> 1f - Fields.smooth(0f, 1f, (nowNs - joinedAtNs) / BLEND_NS.toFloat())
         }
-        if (alpha <= 0.002f) return
+        if (alpha > 0.002f) blend(image, alpha, ghostZoom / zoom)
+    }
+
+    private fun blend(image: RenderTarget, alpha: Float, span: Float) {
         val p = (program ?: GlProgram(Shaders.VERTEX, Shaders.GHOST).also { program = it }).use()
         p.set("uTransform", IDENTITY)
         p.texture("uTex", 0, GLES30.GL_TEXTURE_2D, image.texture)
         p.set("uAlpha", alpha)
-        p.set("uSpan", ghostZoom / zoom)
+        p.set("uSpan", span)
         if (alpha < 1f) {
             GLES30.glEnable(GLES30.GL_BLEND)
             GLES30.glBlendEquation(GLES30.GL_FUNC_ADD)

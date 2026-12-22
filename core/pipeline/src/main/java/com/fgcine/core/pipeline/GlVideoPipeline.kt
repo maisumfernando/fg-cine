@@ -21,6 +21,7 @@ import com.fgcine.core.pipeline.gl.TargetPool
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.EnumSet
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -292,6 +293,7 @@ class GlVideoPipeline {
         input.width = width
         input.height = height
         input.frames = 0
+        awaitsNewCamera = false
         input.texture?.setDefaultBufferSize(width, height)
         return input.surface
     }
@@ -365,7 +367,7 @@ class GlVideoPipeline {
         val wasMoving = glide.moving
         val shown = glide.advance(seconds)
         if (wasMoving) onZoom?.invoke(shown, glide.lowestWithin(CAMERA_LAG_S), glide.moving)
-        runCatching { redraw() }.onFailure { fail(it) }
+        timed("zoom") { runCatching { redraw() }.onFailure { fail(it) } }
         if (glide.moving || handover.covering) {
             ticking = true
             Choreographer.getInstance().postFrameCallback(::onVsync)
@@ -430,6 +432,9 @@ class GlVideoPipeline {
         )
     }
 
+    /** A câmera antiga está fechando, e a imagem da nova ainda não foi pedida. */
+    private var awaitsNewCamera = false
+
     /**
      * Antes de trocar para outra lente traseira: a última imagem continua na tela, respondendo ao zoom, e a nova entra encaixada
      * nela.
@@ -441,6 +446,7 @@ class GlVideoPipeline {
         aim()
         keepImage(input, portrait.readyFor(lastFrameNs, softness))
         handover.begin(System.nanoTime())
+        awaitsNewCamera = true
         frameLens = null
         tick()
         true
@@ -716,12 +722,14 @@ class GlVideoPipeline {
     }
 
     private fun handle(input: Input, timestamp: Long) {
+        // A câmera antiga ainda entrega um ou dois quadros depois que a troca começou: não são da lente nova.
+        if (awaitsNewCamera) return
         try {
             val first = input.frames == 0L
             input.frames++
             current = input
             inputMeter.add(timestamp, expectedFps)
-            readFacts(input, timestamp)
+            timed("troca de lente") { readFacts(input, timestamp) }
             lastFrameNs = timestamp
             if (thumbnailRequests.isNotEmpty()) answerThumbnails(input, timestamp)
             // O arquivo vem primeiro: se o visor atrasar, a gravação não sente. Só quadros do fluxo grande vão para ele.
@@ -732,12 +740,12 @@ class GlVideoPipeline {
             }
             stack?.let { addToStack(it, input, timestamp) }
             light?.let { addLight(it, input) }
-            if (portrait.active) preparePortrait(input, timestamp)
-            toPreview(input, first, timestamp)
+            if (portrait.active) timed("retrato") { preparePortrait(input, timestamp) }
+            timed("visor") { toPreview(input, first, timestamp) }
             answerSnapshots(input)
             toMonitor(input, timestamp)
             measure(input, timestamp)
-            warmUp(input)
+            timed("ensaio") { warmUp(input) }
         } catch (t: Throwable) {
             fail(t)
         }
@@ -848,8 +856,9 @@ class GlVideoPipeline {
         grade: Boolean = true,
         viewAsFile: Boolean = !file && flatFile && !flatViewCorrected,
         matched: Boolean = true,
+        rehearsal: Boolean = false,
     ) {
-        val balance = matching(gains, if (matched && handover.covering) handover.colorNow(System.nanoTime()) else null)
+        val balance = if (rehearsal) PLAIN else matching(gains, if (matched && handover.covering) handover.colorNow(System.nanoTime()) else null)
         val features = featuresFor(tools, file, softBackground, grade, viewAsFile, balance != null)
         val withLut = Feature.LUT in features
         val program = frameProgram(features).use()
@@ -886,20 +895,47 @@ class GlVideoPipeline {
     private fun frameProgram(features: EnumSet<Feature>): GlProgram = programs.getOrPut(features) { GlProgram(Shaders.VERTEX, Shaders.frame(features)) }
 
     /**
-     * Deixa prontos os programas da GPU que a próxima troca de lente vai usar, um por vez e com a imagem parada. Preparar um leva
-     * dezenas de milésimos de segundo: feito no meio da troca, seria um tranco bem na hora em que ela tem de ser invisível.
+     * Ensaia a próxima troca de lente num alvo escondido, um passo por vez e com a imagem parada. A primeira vez que a GPU usa um
+     * programa leva dezenas de milésimos de segundo: no meio da troca, seria um tranco bem na hora em que ela tem de ser invisível.
      */
     private fun warmUp(input: Input) {
         if (book == null || input.frames % WARM_EVERY != 0L || glide.moving || handover.covering) return
-        if (handover.prepare()) return
-        val asFile = flatFile && !flatViewCorrected
-        val soon = listOf(
-            featuresFor(tools = true, file = false, softBackground = portrait.active, grade = true, viewAsFile = asFile, balanced = true),
-            featuresFor(tools = false, file = false, softBackground = false, grade = false, viewAsFile = asFile, balanced = gains != null),
-            featuresFor(tools = false, file = false, softBackground = portrait.active, grade = true, viewAsFile = asFile, balanced = gains != null),
-            featuresFor(tools = false, file = true, softBackground = false, grade = true, viewAsFile = false, balanced = true),
-        )
-        soon.firstOrNull { it !in programs }?.let { frameProgram(it) }
+        if (handover.rehearse()) return
+        val soft = portrait.active
+        val ready = !soft || portrait.readyFor(lastFrameNs, softness)
+        fun step(tools: Boolean, file: Boolean, softBackground: Boolean, grade: Boolean, balanced: Boolean): Boolean {
+            val features = featuresFor(tools, file, softBackground, grade, viewAsFile = !file && flatFile && !flatViewCorrected, balanced)
+            if (softBackground && !ready || !rehearsed.add(features)) return false
+            pool.get("ensaio", 16, 16).bind()
+            drawFrame(input, previewMatrix, tools, file, softBackground, grade, matched = false, rehearsal = balanced)
+            // Só a leitura garante que a GPU desenhou mesmo.
+            pool.get("ensaio", 16, 16).read()
+            return true
+        }
+        val tinted = gains != null
+        val busy = step(tools = true, file = false, softBackground = soft, grade = true, balanced = true) ||
+            step(tools = false, file = false, softBackground = false, grade = false, balanced = tinted) ||
+            step(tools = false, file = false, softBackground = soft, grade = true, balanced = tinted) ||
+            step(tools = false, file = true, softBackground = false, grade = true, balanced = true)
+        lensReady = !busy && ready
+    }
+
+    private val rehearsed = HashSet<Set<Feature>>()
+
+    /** Tudo o que a próxima troca de lente usa já foi ensaiado. */
+    @Volatile var lensReady = false
+        private set
+
+    /** Os momentos em que a imagem do visor travou, com o que estava sendo feito: para o diagnóstico. */
+    val stalls = ConcurrentLinkedQueue<String>()
+
+    private inline fun timed(what: String, block: () -> Unit) {
+        val since = System.nanoTime()
+        block()
+        val ms = (System.nanoTime() - since) / 1_000_000
+        if (ms < STALL_MS) return
+        stalls += "$what $ms ms"
+        while (stalls.size > 40) stalls.poll()
     }
 
     private fun matching(a: FloatArray?, b: FloatArray?): FloatArray? = when {
@@ -1193,6 +1229,8 @@ class GlVideoPipeline {
 
         /** De quantos em quantos quadros um programa da GPU pode ser preparado. */
         private const val WARM_EVERY = 6L
+        private const val STALL_MS = 60L
+        private val PLAIN = floatArrayOf(1f, 1f, 1f)
 
         /** Um quadro da câmera que saiu há menos que isto ainda vale para esta passada da tela. */
         private const val REDRAW_AFTER_NS = 11_000_000L
