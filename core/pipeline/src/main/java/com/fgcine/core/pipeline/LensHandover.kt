@@ -98,7 +98,7 @@ internal class LensHandover(private val screen: Screen, private val post: (() ->
     }
 
     /** A câmera vai fechar para outra abrir. */
-    fun wait(nowNs: Long) {
+    fun begin(nowNs: Long) {
         if (ghost == null) return
         ticket++
         phase = Phase.WAITING

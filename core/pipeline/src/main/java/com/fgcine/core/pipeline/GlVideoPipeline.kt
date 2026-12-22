@@ -440,7 +440,7 @@ class GlVideoPipeline {
         val input = current?.takeIf { it.frames > 0 && preview != null } ?: return@onGlThread false
         aim()
         keepImage(input, portrait.readyFor(lastFrameNs, softness))
-        handover.wait(System.nanoTime())
+        handover.begin(System.nanoTime())
         frameLens = null
         tick()
         true
