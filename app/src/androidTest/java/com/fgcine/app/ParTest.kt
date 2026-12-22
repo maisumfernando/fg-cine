@@ -8,7 +8,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.fgcine.feature.video.CameraMode
 import com.fgcine.feature.video.CameraPanel
 import com.fgcine.feature.video.TvStep
-import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -91,17 +90,17 @@ class ParTest : NaTela() {
         Thread.sleep(2_500)
         ui { camera.tv.onForeground() }
         until("a TV mostrando a câmera", 40_000) { true.takeIf { camera.tv.state.value.watching } }
+        // Sem placa de vídeo, o emulador leva segundos por quadro: espera a imagem, e depois a mudança nela.
         Thread.sleep(6_000)
+        val natural = until("a imagem na janela", 60_000) { window().takeIf { it.first > 6f && it.second > 60f } }
         shot("p4_a_janela_da_tv", still = false)
-        val natural = window()
+        val changed = System.currentTimeMillis()
         ui { camera.updatePrefs { it.copy(lookId = "pb_classico", lookStrength = 1f) } }
-        Thread.sleep(6_000)
+        val gray = until("o look na janela", 60_000) { window().takeIf { it.first < natural.first * 0.3f && it.second > 60f } }
+        Log.i(TAG, "janela da TV: natural cor=${natural.first} variação=${natural.second}; preto e branco cor=${gray.first} variação=${gray.second}, ${System.currentTimeMillis() - changed} ms depois")
         shot("p5_o_look_tambem", still = false)
-        val gray = window()
-        Log.i(TAG, "janela da TV: natural cor=${natural.first} variação=${natural.second}; preto e branco cor=${gray.first} variação=${gray.second}")
         ui { camera.updatePrefs { it.copy(lookId = null) } }
-        assertTrue("a janela da TV tem imagem", natural.second > 60f)
-        assertTrue("a cor acompanha o look", gray.first < natural.first * 0.4f + 2f)
+        until("a cor de volta", 60_000) { window().takeIf { it.first > natural.first * 0.6f } }
         ui { camera.tv.disconnect() }
     }
 
