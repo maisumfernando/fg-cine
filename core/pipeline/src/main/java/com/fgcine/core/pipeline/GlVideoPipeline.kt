@@ -932,7 +932,7 @@ class GlVideoPipeline {
             step(tools = false, file = false, softBackground = false, grade = false, balanced = tinted) ||
             step(tools = false, file = false, softBackground = soft, grade = true, balanced = tinted) ||
             step(tools = false, file = true, softBackground = false, grade = true, balanced = true)
-        lensReady = !busy && ready
+        lensReady = !busy && ready && handover.practiced
     }
 
     private val rehearsed = HashSet<Set<Feature>>()

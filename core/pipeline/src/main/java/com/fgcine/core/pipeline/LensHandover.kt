@@ -107,8 +107,21 @@ internal class LensHandover(private val screen: Screen, private val post: (() ->
             blend(source, alpha, 1f)
         }
         target.read()
+        // A conta do encaixe também fica muito mais rápida depois de feita algumas vezes: o Android só a compila com o uso.
+        val random = java.util.Random(1)
+        val drill = GrayImage(SMALL, SMALL * 3 / 4, FloatArray(SMALL * SMALL * 3 / 4) { random.nextInt(255).toFloat() }).half().let { half ->
+            GrayImage(SMALL, SMALL * 3 / 4, FloatArray(SMALL * SMALL * 3 / 4) { half.luma[(it / SMALL / 2) * half.width + it % SMALL / 2] })
+        }
+        thinker.execute {
+            runCatching { repeat(DRILLS) { LensMatch.fit(drill, drill) } }
+            practiced = true
+        }
         return true
     }
+
+    /** O encaixe já foi ensaiado. */
+    @Volatile var practiced = false
+        private set
 
     /** A câmera vai fechar para outra abrir. */
     fun begin(nowNs: Long) {
@@ -295,7 +308,8 @@ internal class LensHandover(private val screen: Screen, private val post: (() ->
         val IDENTITY = floatArrayOf(1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f)
 
         /** Uma imagem guardada há mais tempo que isto já não é a que estava na tela. */
-        const val STALE_NS = 160_000_000L
+        const val STALE_NS = 260_000_000L
+        const val DRILLS = 8
         const val BLEND_NS = 240_000_000L
         const val SETTLE_NS = 620_000_000L
 

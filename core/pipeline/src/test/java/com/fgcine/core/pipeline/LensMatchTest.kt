@@ -36,6 +36,17 @@ class LensMatchTest {
     }
 
     @Test
+    fun everySizeAndPlaceIsFound() {
+        for ((scale, dx, dy) in listOf(Triple(0.92f, -0.05f, 0.02f), Triple(1f, 0f, 0f), Triple(1.03f, 0.06f, 0.03f), Triple(1.09f, -0.02f, -0.04f), Triple(0.97f, 0.01f, -0.06f))) {
+            val fit = LensMatch.fit(view(), view(scale = scale, dx = dx, dy = dy, turn = -0.01f, light = 1.2f, seed = 4))
+            assertTrue("$scale $dx $dy: $fit", fit.trusted)
+            assertEquals("tamanho em $scale $dx $dy: $fit", scale.toDouble(), fit.scale.toDouble(), 0.006)
+            assertEquals("lugar em $scale $dx $dy: $fit", dx.toDouble(), (fit.dx * fit.scale).toDouble(), 0.006)
+            assertEquals("altura em $scale $dx $dy: $fit", dy.toDouble(), (fit.dy * fit.scale).toDouble(), 0.008)
+        }
+    }
+
+    @Test
     fun anotherSceneIsNotForcedToFit() {
         val noise = Random(3)
         val other = GrayImage(w, h, FloatArray(w * h) { noise.nextInt(0, 255).toFloat() })

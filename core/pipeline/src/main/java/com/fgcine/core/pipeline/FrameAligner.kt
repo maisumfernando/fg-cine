@@ -6,8 +6,9 @@ import kotlin.math.sqrt
 /**
  * O quanto um quadro andou em relação a outro: [dx] e [dy] em frações da imagem, [turn] em radianos.
  * @param agreement de 0 a 1, quantas partes da imagem concordam com esse movimento.
+ * @param growth quanto o quadro está maior que a referência, quando se pediu para medir.
  */
-data class FrameShift(val dx: Float, val dy: Float, val turn: Float, val agreement: Float) {
+data class FrameShift(val dx: Float, val dy: Float, val turn: Float, val agreement: Float, val growth: Float = 0f) {
     companion object {
         val NONE = FrameShift(0f, 0f, 0f, 1f)
     }
@@ -54,6 +55,12 @@ class FrameAligner(reference: GrayImage) {
         }
         return refine(levels[0], frames[0], dx, dy)
     }
+
+    /**
+     * O mesmo, quando já se sabe por alto quanto andou: [baseX] e [baseY], em pontos. Mede também se o quadro está maior ou menor, o que
+     * só acontece entre lentes diferentes.
+     */
+    fun around(frame: GrayImage, baseX: Int, baseY: Int): FrameShift = refine(levels[0], frame, baseX, baseY, resized = true)
 
     /** O deslocamento inteiro com a menor diferença, comparado sem o brilho médio (a luz pode mudar entre quadros). */
     private fun search(ref: GrayImage, cur: GrayImage, aroundX: Int, aroundY: Int, range: Int): Pair<Int, Int> {
@@ -113,7 +120,7 @@ class FrameAligner(reference: GrayImage) {
 
     private class Vote(val x: Float, val y: Float, val u: Float, val v: Float, var weight: Float)
 
-    private fun refine(ref: GrayImage, cur: GrayImage, baseX: Int, baseY: Int): FrameShift {
+    private fun refine(ref: GrayImage, cur: GrayImage, baseX: Int, baseY: Int, resized: Boolean = false): FrameShift {
         val block = ref.width / 8
         val votes = ArrayList<Vote>()
         var tried = 0
@@ -131,29 +138,32 @@ class FrameAligner(reference: GrayImage) {
         var dx = 0f
         var dy = 0f
         var turn = 0f
+        var growth = 0f
         repeat(4) { round ->
-            // Mínimos quadrados para u = dx - giro*y e v = dy + giro*x, com x e y contados do centro.
-            var w = 0f; var sx = 0f; var sy = 0f; var su = 0f; var sv = 0f; var srr = 0f; var sc = 0f
+            // Mínimos quadrados para u = dx + aumento*x - giro*y e v = dy + aumento*y + giro*x, com x e y contados do centro.
+            var w = 0f; var sx = 0f; var sy = 0f; var su = 0f; var sv = 0f; var srr = 0f; var sc = 0f; var sd = 0f
             for (p in votes) {
                 w += p.weight; sx += p.weight * p.x; sy += p.weight * p.y; su += p.weight * p.u; sv += p.weight * p.v
                 srr += p.weight * (p.x * p.x + p.y * p.y)
                 sc += p.weight * (p.x * p.v - p.y * p.u)
+                sd += p.weight * (p.x * p.u + p.y * p.v)
             }
             if (w <= 0f) return@repeat
             val spread = srr - (sx * sx + sy * sy) / w
             turn = if (spread > 1f) (sc - (sx * sv - sy * su) / w) / spread else 0f
-            dx = (su + turn * sy) / w
-            dy = (sv - turn * sx) / w
+            if (resized) growth = if (spread > 1f) (sd - (sx * su + sy * sv) / w) / spread else 0f
+            dx = (su - growth * sx + turn * sy) / w
+            dy = (sv - growth * sy - turn * sx) / w
             // Quem discorda demais perde o voto: ali algo se mexeu, não a câmera.
             val limit = if (round == 0) 1.5f else 0.7f
             for (p in votes) {
-                val eu = p.u - (dx - turn * p.y)
-                val ev = p.v - (dy + turn * p.x)
+                val eu = p.u - (dx + growth * p.x - turn * p.y)
+                val ev = p.v - (dy + growth * p.y + turn * p.x)
                 p.weight = if (sqrt(eu * eu + ev * ev) <= limit) 1f else 0f
             }
         }
         val agreement = votes.count { it.weight > 0f }.toFloat() / votes.size
-        return FrameShift(dx / ref.width, dy / ref.height, turn, agreement)
+        return FrameShift(dx / ref.width, dy / ref.height, turn, agreement, growth)
     }
 
     private fun vote(ref: GrayImage, cur: GrayImage, left: Int, top: Int, block: Int, baseX: Int, baseY: Int): Vote? {

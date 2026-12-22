@@ -2,6 +2,7 @@ package com.fgcine.core.pipeline
 
 import kotlin.math.abs
 import kotlin.math.pow
+import kotlin.math.roundToInt
 
 /**
  * Como encaixar a imagem de uma lente na de outra que via a mesma cena com o mesmo zoom. As lentes ficam a centímetros uma da
@@ -20,35 +21,43 @@ data class LensFit(val scale: Float, val dx: Float, val dy: Float, val turn: Flo
 }
 
 object LensMatch {
-    /** @param old o que se via, [new] o que a outra lente vê, do mesmo tamanho. */
+    /**
+     * Do grosso para o fino, para levar poucos milésimos de segundo: quem espera é a imagem na tela.
+     * @param old o que se via, [new] o que a outra lente vê, do mesmo tamanho.
+     */
     fun fit(old: GrayImage, new: GrayImage): LensFit {
+        val halfOld = old.half()
+        val halfNew = new.half()
+        val quarterOld = halfOld.half()
+        val quarterNew = halfNew.half()
+        // Numa imagem de poucos pontos, qualquer tamanho e lugar possíveis; na dobro dela, só em volta do melhor.
+        var place = Place(1f, 0, 0, Float.MAX_VALUE)
+        for (i in -3..3) place = better(place, quarterOld, scaled(quarterNew, 1f + i * 0.04f), 1f + i * 0.04f, 0, 0, REACH, 1f + 0.006f * abs(i))
+        val rough = place
+        place = Place(rough.scale, 0, 0, Float.MAX_VALUE)
+        for (i in -1..1) {
+            val scale = rough.scale + i * 0.02f
+            place = better(place, halfOld, scaled(halfNew, scale), scale, rough.dx * 2, rough.dy * 2, 1, 1f + 0.003f * abs(i))
+        }
+        // Os pedaços da imagem dizem o resto: para onde cada um andou mostra o tamanho, o lugar e o giro de uma vez só.
         val aligner = FrameAligner(old)
-        val smallOld = old.half().let { if (it.width > 100) it.half() else it }
-        val smallNew = new.half().let { if (it.width > 100) it.half() else it }
-        // Primeiro a escala por alto, com a imagem pequena; depois a fina, só em volta da melhor.
-        var best = 1f
-        var lowest = Float.MAX_VALUE
-        for (i in -6..6) {
-            val scale = 1f + i * 0.02f
-            val cost = cheapest(smallOld, scaled(smallNew, scale)) * (1f + 0.003f * abs(i))
-            if (cost < lowest) {
-                lowest = cost
-                best = scale
-            }
+        val first = aligner.around(scaled(new, place.scale), place.dx * 2, place.dy * 2)
+        val scale = place.scale * (1f + first.growth.coerceIn(-0.03f, 0.03f))
+        val last = aligner.around(scaled(new, scale), (first.dx * old.width).roundToInt(), (first.dy * old.height).roundToInt())
+        return LensFit(scale, last.dx, last.dy, last.turn, last.agreement)
+    }
+
+    /** Um encaixe por alto: o recorte, e quantos pontos andar. */
+    private class Place(val scale: Float, val dx: Int, val dy: Int, val cost: Float)
+
+    /** O melhor entre [best] e os lugares até [reach] pontos em volta de [aroundX] e [aroundY]. */
+    private fun better(best: Place, a: GrayImage, b: GrayImage, scale: Float, aroundX: Int, aroundY: Int, reach: Int, handicap: Float): Place {
+        var found = best
+        for (dy in aroundY - reach..aroundY + reach) for (dx in aroundX - reach..aroundX + reach) {
+            val cost = difference(a, b, dx, dy) * handicap
+            if (cost < found.cost) found = Place(scale, dx, dy, cost)
         }
-        var result = LensFit.NONE
-        lowest = Float.MAX_VALUE
-        for (i in -2..2) {
-            val scale = best + i * 0.006f
-            val moved = scaled(new, scale)
-            val shift = aligner.shiftOf(moved)
-            val cost = residual(old, moved, shift)
-            if (cost < lowest) {
-                lowest = cost
-                result = LensFit(scale, shift.dx, shift.dy, shift.turn, shift.agreement)
-            }
-        }
-        return result
+        return found
     }
 
     /** A imagem vista com um recorte [scale] vezes maior, pelo centro. */
@@ -74,42 +83,30 @@ object LensMatch {
         return top + (bottom - top) * fy
     }
 
-    /** A menor diferença entre as duas, andando até [REACH] pontos, sem contar o brilho médio. */
-    private fun cheapest(a: GrayImage, b: GrayImage): Float {
-        var best = Float.MAX_VALUE
-        for (dy in -REACH..REACH) for (dx in -REACH..REACH) best = minOf(best, difference(a, b, dx, dy))
-        return best
-    }
-
+    /** A diferença entre as duas com a segunda [dx] e [dy] pontos ao lado, sem contar o brilho médio. */
     private fun difference(a: GrayImage, b: GrayImage, dx: Int, dy: Int): Float {
+        val left = maxOf(0, -dx)
+        val right = minOf(a.width, a.width - dx)
+        val top = maxOf(0, -dy)
+        val bottom = minOf(a.height, a.height - dy)
+        val count = (right - left) * (bottom - top)
+        if (count < a.width * a.height / 2) return Float.MAX_VALUE
+        val one = a.luma
+        val two = b.luma
         var bias = 0f
-        var n = 0
-        for (y in REACH until a.height - REACH) for (x in REACH until a.width - REACH) {
-            bias += b.luma[(y + dy) * b.width + x + dx] - a.luma[y * a.width + x]
-            n++
+        for (y in top until bottom) {
+            var i = y * a.width + left
+            var j = (y + dy) * b.width + left + dx
+            for (x in left until right) bias += two[j++] - one[i++]
         }
-        bias /= n.coerceAtLeast(1)
+        bias /= count
         var sum = 0f
-        for (y in REACH until a.height - REACH) for (x in REACH until a.width - REACH) sum += abs(b.luma[(y + dy) * b.width + x + dx] - a.luma[y * a.width + x] - bias)
-        return sum / n.coerceAtLeast(1)
-    }
-
-    private fun residual(a: GrayImage, b: GrayImage, shift: FrameShift): Float {
-        val aspect = a.width.toFloat() / a.height
-        val margin = a.width / 12
-        var bias = 0f
-        val values = ArrayList<Float>()
-        for (y in margin until a.height - margin step 2) for (x in margin until a.width - margin step 2) {
-            val u = ((x + 0.5f) / a.width - 0.5f) * aspect
-            val v = (y + 0.5f) / a.height - 0.5f
-            val bx = ((u - shift.turn * v) / aspect + 0.5f + shift.dx) * a.width - 0.5f
-            val by = (v + shift.turn * u + 0.5f + shift.dy) * a.height - 0.5f
-            val d = at(b, bx, by) - a.luma[y * a.width + x]
-            values += d
-            bias += d
+        for (y in top until bottom) {
+            var i = y * a.width + left
+            var j = (y + dy) * b.width + left + dx
+            for (x in left until right) sum += abs(two[j++] - one[i++] - bias)
         }
-        bias /= values.size.coerceAtLeast(1)
-        return values.sumOf { abs(it - bias).toDouble() }.toFloat() / values.size.coerceAtLeast(1)
+        return sum / count
     }
 
     /**
@@ -120,5 +117,6 @@ object LensMatch {
         ((old[i] + 2f) / (new[i] + 2f)).pow(2.2f).coerceIn(0.45f, 2.2f)
     }
 
+    /** Até um décimo da largura para cada lado. */
     private const val REACH = 4
 }

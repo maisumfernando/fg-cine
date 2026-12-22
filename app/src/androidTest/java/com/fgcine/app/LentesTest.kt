@@ -90,7 +90,7 @@ class LentesTest {
             canvas.save()
             canvas.translate(WIDTH / 2f + dx * WIDTH, HEIGHT / 2f)
             canvas.scale(zoom, zoom)
-            canvas.drawBitmap(scene, -SCENE / 2f, -SCENE / 2f, Paint(Paint.FILTER_BITMAP_FLAG).apply { if (light != 1f) colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setScale(light, light, light, 1f) }) })
+            canvas.drawBitmap(scene, -SCENE / 2f, -SCENE / 2f, Paint().apply { if (light != 1f) colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setScale(light, light, light, 1f) }) })
             canvas.restore()
         }
 
@@ -236,7 +236,7 @@ class LentesTest {
             val frames = screen.take()
             keep("abre", frames)
             val list = frames.mapNotNull { measure(it, since) }
-            val text = report("para a mais aberta, encaixe $fits", list)
+            val text = report("para a mais aberta, encaixe $fits, travadas ${pipeline.stalls}", list)
             assertEquals("um quadro sem a cena. $text", frames.size, list.size)
             assertEquals(text, 0.65f * 1.04f, list.last().size, 0.02f)
             // Até a lente chegar, a imagem não abre além da borda dela: uma moldura em volta denunciaria a troca.
@@ -259,6 +259,8 @@ class LentesTest {
         try {
             pipeline.follow(camera, 1f)
             pipeline.watchLensFrom = 1.6f
+            val fits = ArrayList<LensFit>()
+            pipeline.onLensFit = { fits += it }
             pipeline.awaitReady()
             val since = System.nanoTime()
             screen.recording = true
@@ -268,7 +270,7 @@ class LentesTest {
             val frames = screen.take()
             keep("tele", frames)
             val list = frames.mapNotNull { measure(it, since) }
-            val text = report("para a tele", list)
+            val text = report("para a tele, encaixe $fits, travadas ${pipeline.stalls}", list)
             assertEquals(text, 3.2f * 1.03f, list.last().size, 0.12f)
             assertEquals("o lugar de verdade da lente. $text", 0.03f, list.last().x, 0.008f)
             assertTrue("pulou de lugar. $text", list.zipWithNext { a, b -> abs(b.x - a.x) }.max() < 0.018f)
@@ -280,8 +282,8 @@ class LentesTest {
 
     private companion object {
         const val TAG = "FGCineTeste"
-        const val WIDTH = 960
-        const val HEIGHT = 720
+        const val WIDTH = 640
+        const val HEIGHT = 480
         const val SHOWN_W = 480
         const val SHOWN_H = 360
         const val SCENE = 1_600
