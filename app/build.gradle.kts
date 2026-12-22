@@ -80,6 +80,7 @@ dependencies {
 
     testImplementation(libs.junit)
 
+    androidTestImplementation(project(":core:ml"))
     androidTestImplementation(project(":core:encoder"))
     androidTestImplementation(project(":core:monitor"))
     androidTestImplementation(libs.androidx.test.runner)
