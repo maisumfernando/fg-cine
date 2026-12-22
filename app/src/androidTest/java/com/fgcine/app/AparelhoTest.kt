@@ -77,7 +77,7 @@ class AparelhoTest : NaTela() {
         become(back, CameraMode.VIDEO, VideoSettings(width = 3840, height = 2160, fps = 30))
         around("q0_lentes")
         tap("Zoom 1×")
-        shot("q1_regua_do_zoom", 250, still = false)
+        shot("q1_regua_do_zoom", 900, still = false)
         become(back, CameraMode.FOTO, VideoSettings())
         around("q2_foto")
         become(back, CameraMode.LENTA, VideoSettings(slowFps = 240))
