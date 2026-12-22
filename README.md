@@ -32,7 +32,7 @@ verdade, ajuda a controlar o calor do celular, confere cada gravação e traz um
 
 O FG Cine é um projeto independente de Fernando Godinho. O código foi escrito por inteligência artificial, no
 [Claude Code](https://www.anthropic.com/claude-code), principalmente com o modelo Claude Opus 5.5 e, nas versões 0.5.1 a 0.5.5,
-também com o Claude Fable 5.2; a 0.6.0 e a 0.7.0 foram escritas com o Claude Opus 5.6. Fernando definiu o que o app deveria fazer, testou cada
+também com o Claude Fable 5.2; a 0.6.0, a 0.7.0 e a 0.7.1 foram escritas com o Claude Opus 5.6. Fernando definiu o que o app deveria fazer, testou cada
 versão no aparelho e relatou o que estava errado. O projeto não é afiliado à Huawei nem à Anthropic.
 
 ## Recursos
@@ -84,7 +84,7 @@ versão no aparelho e relatou o que estava errado. O projeto não é afiliado à
 
 | | |
 |---|---|
-| Versão do código | **0.7.0** |
+| Versão do código | **0.7.1** |
 | APK publicado | 0.5.5-beta, a última versão assinada |
 | Android | 10 ou mais novo (API 29) |
 | Processador | 64 bits ARM (`arm64-v8a`) |
@@ -94,7 +94,7 @@ versão no aparelho e relatou o que estava errado. O projeto não é afiliado à
 | Internet | Não usa. A permissão existe só para mostrar a câmera numa TV da mesma rede |
 
 A 0.6.0 foi testada com os testes automáticos, no emulador e, num pacote de teste, no Pura 80 Pro. As correções feitas a partir desse
-teste estão no [histórico](CHANGELOG.md). Ver na TV, da 0.7.0, passou nos testes automáticos e no emulador; no aparelho, ainda não.
+teste estão no [histórico](CHANGELOG.md). Ver na TV, da 0.7.0, e o teleprompter da 0.7.1 passaram nos testes automáticos e no emulador; no aparelho, ainda não.
 
 ### Limitações e problemas conhecidos
 
@@ -126,7 +126,7 @@ teste estão no [histórico](CHANGELOG.md). Ver na TV, da 0.7.0, passou nos test
 > cima uma cópia assinada por outra pessoa.
 
 <!-- aviso-versao -->
-> O código e esta página já são da 0.7.0. O APK para baixar ainda é o da 0.5.5, até a versão nova ser assinada.
+> O código e esta página já são da 0.7.1. O APK para baixar ainda é o da 0.5.5, até a versão nova ser assinada.
 <!-- /aviso-versao -->
 
 1. Baixe o `FGCine-<versão>.apk` na [página de versões](../../releases) (ou pela [página do app](https://maisumfernando.github.io/fg-cine/)).

@@ -4,6 +4,27 @@ As versões até a 0.5.5 foram de testes. Datas em 2026. "Testada no aparelho" s
 em que o app foi usado. Numeração: `0.x.0` traz uma etapa com recursos novos; `0.x.y` é a rodada depois de um teste no aparelho,
 na maioria correções.
 
+## 0.7.1 — 22 de dezembro
+
+O teleprompter anda junto com a voz. Testada com os testes automáticos, no emulador e em leituras sintéticas em português; no
+aparelho, ainda não.
+
+**Teleprompter**
+- O texto não espera mais o reconhecedor entregar cada palavra. Ele anda no ritmo de quem lê enquanto há voz, para quando a voz para
+  e usa as palavras reconhecidas para acertar o lugar. Nas leituras de teste, o atraso típico caiu de meio segundo para perto de
+  zero, e o texto ficou a no máximo uma palavra da voz em 81% do tempo; antes eram 37%.
+- O ritmo é aprendido durante a leitura e guardado para a próxima.
+- Numa pausa de verdade, o texto espera na palavra de onde a leitura vai continuar.
+- Quem erra, para e volta ao começo da frase é entendido em duas ou três palavras, mesmo em frases compridas.
+- O texto não entra sozinho na frase seguinte: espera ali se a pessoa improvisar.
+- Um ventilador ou ar-condicionado ligado passava por voz, e o app achava que a pessoa nunca parava de falar.
+- O reconhecedor é o mesmo, sem internet, mas entrega as palavras em passos menores.
+
+**Ver na TV**
+- Se for a TV que faz a gravação perder quadros, ela para, como antes. Quando a causa é o calor, que faz a própria câmera entregar
+  menos, a imagem continua na TV.
+- O Wi-Fi não entra em economia enquanto a imagem está na TV. Gravando, o app não varre a rede atrás dela, e longe do Wi-Fi nem tenta.
+
 ## 0.7.0 — 22 de dezembro
 
 Ver na TV. Testada com os testes automáticos e no emulador; no aparelho, ainda não.
@@ -13,9 +34,7 @@ Ver na TV. Testada com os testes automáticos e no emulador; no aparelho, ainda 
 - Depois da primeira vez, a TV reconhece o celular sozinha quando o app abre e oferece a imagem.
 - Pelo controle da TV: gravar e parar, fotografar, trocar o look, espelhar, ouvir o som num fone e passar para uma janela pequena.
 - A imagem gira com o celular e chega em pé. Deitado, ela enche a TV.
-- A gravação tem prioridade. A TV recebe uma cópia menor, feita à parte; se for ela que faz a gravação perder quadros, a TV para
-  sozinha. Quando a causa é o calor, que faz a própria câmera entregar menos, a imagem continua na TV.
-- Durante uma gravação o app não varre a rede atrás da TV, e longe do Wi-Fi ele nem tenta.
+- A gravação tem prioridade. A TV recebe uma cópia menor, feita à parte; se a gravação começar a perder quadros, a TV para sozinha.
 - A primeira conexão pede para conferir um número nas duas telas, e tudo viaja cifrado. O app passa a declarar a permissão de internet,
   que o Android exige até para a rede da casa, e recusa endereços de fora dela. A [política de privacidade](PRIVACIDADE.md) explica.
 - Com a TV mostrando a imagem, a câmera não entra em descanso.

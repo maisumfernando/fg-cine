@@ -24,15 +24,17 @@ class VoskSpeech(private val context: Context) {
     private var model: Model? = null
     private var recognizer: Recognizer? = null
     private var worker: Thread? = null
-    private val queue = ArrayBlockingQueue<ShortArray>(QUEUE_BLOCKS)
+    private class Block(val samples: ShortArray, val atMs: Long)
+
+    private val queue = ArrayBlockingQueue<Block>(QUEUE_BLOCKS)
     @Volatile private var running = false
 
     /** Cada começo de escuta tem um número: um trabalhador antigo que demorou a sair nunca disputa o som com o novo. */
     @Volatile private var generation = 0
     private var lastPartial: List<String> = emptyList()
 
-    /** Palavras da fala atual: parciais enquanto a pessoa fala, e a final quando a frase fecha. */
-    @Volatile var onWords: ((words: List<String>, final: Boolean) -> Unit)? = null
+    /** Palavras da fala atual: parciais enquanto a pessoa fala, e a final quando a frase fecha. O instante é o do som que as trouxe. */
+    @Volatile var onWords: ((words: List<String>, final: Boolean, soundMs: Long) -> Unit)? = null
 
     @Volatile var droppedBlocks = 0
         private set
@@ -62,8 +64,11 @@ class VoskSpeech(private val context: Context) {
         val ready = File(folder, "pronto")
         if (!ready.exists()) {
             folder.deleteRecursively()
-            copyAssets(ASSET_FOLDER, folder)
+            for ((from, to) in LAYOUT) copyAssets("$ASSET_FOLDER/$from", File(folder, to))
+            File(folder, "conf/model.conf").writeText(TUNING)
             ready.writeText("vosk-model-small-pt-0.3")
+            // A arrumação de versões antigas do app não serve mais e ocupa o mesmo tanto.
+            File(context.filesDir, OLD_FOLDER).deleteRecursively()
         }
         return Model(folder.absolutePath)
     }
@@ -133,7 +138,7 @@ class VoskSpeech(private val context: Context) {
     /** Chamado na thread de áudio: só copia e enfileira. Se o reconhecedor atrasar, descarta o mais antigo. */
     fun accept(samples: ShortArray, count: Int) {
         if (!running || count <= 0) return
-        val copy = samples.copyOf(count)
+        val copy = Block(samples.copyOf(count), System.currentTimeMillis())
         if (!queue.offer(copy)) {
             queue.poll()
             droppedBlocks++
@@ -153,16 +158,16 @@ class VoskSpeech(private val context: Context) {
     private fun listen(rec: Recognizer, mine: Int) {
         while (running && mine == generation) {
             val chunk = queue.poll(POLL_MS, TimeUnit.MILLISECONDS) ?: continue
-            val final = runCatching { rec.acceptWaveForm(chunk, chunk.size) }.getOrDefault(false)
+            val final = runCatching { rec.acceptWaveForm(chunk.samples, chunk.samples.size) }.getOrDefault(false)
             if (final) {
                 val words = words(rec.result, "text")
                 lastPartial = emptyList()
-                if (words.isNotEmpty()) onWords?.invoke(words, true)
+                if (words.isNotEmpty()) onWords?.invoke(words, true, chunk.atMs)
             } else {
                 val words = words(rec.partialResult, "partial")
                 if (words != lastPartial) {
                     lastPartial = words
-                    if (words.isNotEmpty()) onWords?.invoke(words, false)
+                    if (words.isNotEmpty()) onWords?.invoke(words, false, chunk.atMs)
                 }
             }
         }
@@ -193,8 +198,35 @@ class VoskSpeech(private val context: Context) {
 
     companion object {
         const val SAMPLE_RATE = 16_000f
-        private const val MODEL_FOLDER = "vosk-pt-0.3"
+        private const val MODEL_FOLDER = "vosk-pt-0.3-ligeiro"
+        private const val OLD_FOLDER = "vosk-pt-0.3"
         private const val ASSET_FOLDER = "vosk-pt"
+
+        /**
+         * O modelo vem na arrumação antiga do Vosk, em que nada se ajusta. Nesta, que é a de hoje, ele lê um arquivo de
+         * ajustes ([TUNING]).
+         */
+        private val LAYOUT = listOf(
+            "final.mdl" to "am/final.mdl",
+            "mfcc.conf" to "conf/mfcc.conf",
+            "HCLr.fst" to "graph/HCLr.fst",
+            "Gr.fst" to "graph/Gr.fst",
+            "disambig_tid.int" to "graph/disambig_tid.int",
+            "phones.txt" to "graph/phones.txt",
+            "word_boundary.int" to "graph/phones/word_boundary.int",
+            "ivector" to "ivector",
+        )
+
+        /**
+         * Os valores que o Vosk usa por conta própria na arrumação antiga, com uma diferença: `frames-per-chunk`. Em vez de
+         * juntar um quarto de segundo de som para pensar, o reconhecedor pensa a cada nove centésimos, e as palavras saem antes.
+         */
+        private val TUNING = listOf(
+            "--max-active=7000", "--beam=13.0", "--lattice-beam=6.0", "--acoustic-scale=1.0", "--frame-subsampling-factor=3",
+            "--endpoint.silence-phones=1:2:3:4:5:6:7:8:9:10",
+            "--endpoint.rule2.min-trailing-silence=0.5", "--endpoint.rule3.min-trailing-silence=1.0", "--endpoint.rule4.min-trailing-silence=2.0",
+            "--frames-per-chunk=9",
+        ).joinToString("\n", postfix = "\n")
         private const val QUEUE_BLOCKS = 48
         private const val POLL_MS = 100L
         private const val JOIN_MS = 1_500L

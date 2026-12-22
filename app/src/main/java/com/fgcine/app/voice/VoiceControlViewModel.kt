@@ -53,7 +53,7 @@ class VoiceControlViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         // Só a frase fechada (depois de uma pausa) vale: a parcial pode ser o começo de outra coisa.
-        speech.onWords = { words, final ->
+        speech.onWords = { words, final, _ ->
             if (final) VoiceCommands.match(words)?.let { command -> viewModelScope.launch(Dispatchers.Main) { deliver(command) } }
         }
     }

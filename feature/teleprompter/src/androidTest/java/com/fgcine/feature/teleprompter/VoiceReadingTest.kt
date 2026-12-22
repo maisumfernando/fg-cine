@@ -49,7 +49,7 @@ class VoiceReadingTest {
         assertEquals(null, speech.prepare())
         val heard = java.util.Collections.synchronizedList(ArrayList<Heard>())
         val fedMs = AtomicLong(0)
-        speech.onWords = { words, final -> heard += Heard(fedMs.get(), words, final) }
+        speech.onWords = { words, final, _ -> heard += Heard(fedMs.get(), words, final) }
         speech.start(script.vocabulary)
 
         val bytes = pcmFile.readBytes()

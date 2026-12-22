@@ -98,6 +98,12 @@ class Aligner(private val script: Script, var config: AlignerConfig = AlignerCon
     private var streak = 0
     private var lastTail: List<String> = emptyList()
 
+    /** Quantas palavras já tinham sido ouvidas quando a pessoa parou para respirar pela última vez. */
+    private var breathAt = Int.MAX_VALUE
+
+    /** O começo de um recomeço: a pessoa se calou por um instante. O que vier agora pode ser a frase de novo, do início. */
+    fun breath() { breathAt = history.size + utterance.size }
+
     /** Até onde o que foi ouvido já serviu para confirmar a posição. O resto é recente. */
     private var confirmedUpTo = 0
 
@@ -129,6 +135,7 @@ class Aligner(private val script: Script, var config: AlignerConfig = AlignerCon
                 dropped++
             }
             confirmedUpTo = (confirmedUpTo - dropped).coerceAtLeast(0)
+            if (breathAt != Int.MAX_VALUE) breathAt = (breathAt - dropped).coerceAtLeast(0)
             seen = history.size
             utterance = emptyList()
             lastUtterance = emptyList()
@@ -164,23 +171,36 @@ class Aligner(private val script: Script, var config: AlignerConfig = AlignerCon
         seen = 0
         streak = 0
         confirmedUpTo = 0
+        breathAt = Int.MAX_VALUE
         status = AlignStatus.TRACKING
     }
 
     private fun decide(tail: List<String>, tailFirst: List<Int>, fresh: Int, recentFrom: Int, heardSize: Int): AlignState {
-        val lo = (pointer - config.back).coerceAtLeast(0)
+        // A janela sempre alcança o começo da frase de agora e o da anterior: é para lá que se volta depois de um erro.
+        val top = script.sentenceStarts.lastOrNull { it < pointer } ?: 0
+        val before = script.sentenceStarts.lastOrNull { it < top } ?: 0
+        val lo = minOf(pointer - config.back, maxOf(before, pointer - BACK_MAX)).coerceAtLeast(0)
         val hi = (pointer + config.ahead).coerceAtMost(script.size)
+        startedOver(tail, tailFirst, lo, hi, heardSize)?.let { end ->
+            val from = pointer
+            pointer = end + 1
+            confirmedUpTo = heardSize
+            breathAt = Int.MAX_VALUE
+            streak = 0
+            status = AlignStatus.TRACKING
+            return AlignState(pointer, status, AlignEvent.RETAKE, from)
+        }
         val local = align(tail, tailFirst, lo, hi, expectedEnd = pointer - 1 + fresh, unread = pointer, recentFrom = recentFrom)
         lastCandidate = local?.let {
             "fim ${it.end}, início ${it.runStart}, fortes ${it.strong}/${it.content}, novos ${it.fresh}/${it.freshContent}, " +
                 "recentes ${it.recent}/${it.recentContent} desde $recentFrom, relidos ${it.reread}/${it.rereadContent}, margem ${"%.2f".format(java.util.Locale.ROOT, it.margin)}"
         } ?: "nenhum"
         if (local != null) {
-            val before = pointer
-            val accepted = acceptLocal(local)
+            val from = pointer
+            val accepted = acceptLocal(local, atTip = local.lastHeard == tail.size - 1)
             if (accepted != null) {
                 // Só um movimento de verdade gasta o que foi ouvido; confirmar o lugar não gasta.
-                if (pointer != before) confirmedUpTo = heardSize
+                if (pointer != from) confirmedUpTo = heardSize
                 return accepted
             }
         }
@@ -205,7 +225,26 @@ class Aligner(private val script: Script, var config: AlignerConfig = AlignerCon
         return AlignState(pointer, status)
     }
 
-    private fun acceptLocal(c: Candidate): AlignState? {
+    /**
+     * Quem erra costuma parar e voltar ao começo da frase. Olhando só para o que foi dito depois da parada, sem o peso do que
+     * veio antes, duas palavras seguidas já mostram isso.
+     * @return a última palavra relida, ou nulo se não é um recomeço.
+     */
+    private fun startedOver(tail: List<String>, tailFirst: List<Int>, lo: Int, hi: Int, heardSize: Int): Int? {
+        val since = heardSize - breathAt
+        if (since !in 2..RESTART_WORDS + LATE_WORDS) return null
+        // As últimas palavras de antes da parada chegam do reconhecedor um pouco depois dela: podem estar no meio destas.
+        for (count in minOf(since, RESTART_WORDS, tail.size) downTo maxOf(2, since - LATE_WORDS)) {
+            val c = align(tail.takeLast(count), tailFirst.takeLast(count), lo, hi, expectedEnd = -1, unread = pointer, recentFrom = 0) ?: continue
+            val top = script.sentenceStarts.lastOrNull { it <= c.runStart } ?: 0
+            val clear = c.reread == count && c.content >= 1 && c.lastHeard == count - 1 && c.lastSim >= STRONG && c.margin >= LOOSE_MARGIN
+            if (clear && c.runStart - top <= TOP_WORDS && c.runStart <= pointer - RETAKE_DISTANCE && c.end < pointer - 1) return c.end
+        }
+        return null
+    }
+
+    /** @param atTip a última palavra ouvida é a que bateu; não veio nada estranho depois dela. */
+    private fun acceptLocal(c: Candidate, atTip: Boolean): AlignState? {
         val target = c.end + 1
         val delta = target - pointer
         val wasLost = status != AlignStatus.TRACKING
@@ -228,9 +267,11 @@ class Aligner(private val script: Script, var config: AlignerConfig = AlignerCon
         // sintomas"), e única por perto: anda sem esperar a segunda palavra. É o que faz o texto voltar
         // logo depois de uma pausa.
         val nextStrong = delta in 1..SHORT_SKIP && onlyShortWordsBefore(c.end) && c.freshContent >= 1 && c.lastSim >= STRONG && c.margin >= LOOSE_MARGIN
+        // A próxima palavra é curta ("muito", "não"), mas foi ouvida inteira, em seguida de outras que já batiam: não há dúvida.
+        val nextInLine = delta == 1 && atTip && connected && c.strong >= NEXT_STRONG && c.fresh >= 1 && c.lastSim >= STRONG
         when {
             retake -> event = AlignEvent.RETAKE
-            closing -> event = forwardEvent
+            closing || nextInLine && !wasLost -> event = forwardEvent
             nextStrong -> event = forwardEvent
             delta in 1..2 -> {
                 val ok = when {
@@ -410,6 +451,15 @@ class Aligner(private val script: Script, var config: AlignerConfig = AlignerCon
         const val UNIQUE_DISTANCE = 2
         const val LOOSE_STEP = 6
         const val SHORT_SKIP = 4
+        const val NEXT_STRONG = 3
+        const val BACK_MAX = 45
+
+        /** O reconhecedor pode perder o artigo que abre a frase. */
+        const val TOP_WORDS = 2
+
+        /** Passado isto, o recomeço já aparece pela conta comum. */
+        const val RESTART_WORDS = 5
+        const val LATE_WORDS = 3
         const val DISTANCE_PENALTY = 0.02
     }
 }

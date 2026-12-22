@@ -51,7 +51,7 @@ class VoiceCommandRecognitionTest {
         assertEquals(null, speech.prepare())
         val heard = java.util.Collections.synchronizedList(ArrayList<Heard>())
         val fedMs = AtomicLong(0)
-        speech.onWords = { words, final -> if (final) heard += Heard(fedMs.get(), words, VoiceCommands.match(words)) }
+        speech.onWords = { words, final, _ -> if (final) heard += Heard(fedMs.get(), words, VoiceCommands.match(words)) }
         speech.start(VoiceCommands.grammar)
 
         val bytes = pcmFile.readBytes()

@@ -61,6 +61,26 @@ class SpeechAudioTest {
     }
 
     @Test
+    fun aFanThatTurnsOnIsNotSpeech() {
+        val vad = VoiceActivity()
+        val random = Random(2)
+        var bass = 0.0
+        /** Ventilador: quase só graves, com um pouco de chiado. */
+        fun fan(ms: Int, voice: Double = 0.0) = ShortArray(16 * ms) { i ->
+            bass = 0.94 * bass + 0.06 * random.nextDouble(-1.0, 1.0)
+            val spoken = voice * sin(2 * PI * 500 * i / 16_000.0) * (0.6 + 0.4 * sin(2 * PI * 4 * i / 16_000.0))
+            ((bass * 0.25 + random.nextDouble(-0.004, 0.004) + spoken) * 32767).toInt().toShort()
+        }
+        fan(4_000).let { vad.feed(it, it.size) }
+        assertFalse("o ventilador passou por voz", vad.speaking)
+        fan(600, voice = 0.2).let { vad.feed(it, it.size) }
+        assertTrue("não ouviu a voz por cima do ventilador", vad.voiced)
+        // Quem para de falar é notado em menos de dois décimos de segundo, mesmo com o ventilador ligado.
+        fan(180).let { vad.feed(it, it.size) }
+        assertFalse(vad.voiced)
+    }
+
+    @Test
     fun theFilterIsNormalized() {
         assertEquals(1.0, SpeechDownsampler.lowPass(31, 0.15f).sum().toDouble(), 1e-4)
         assertTrue(abs(SpeechDownsampler.lowPass(31, 0.15f)[15]) > 0.1f)

@@ -43,6 +43,7 @@ data class ReadingStats(
  */
 class PrompterEngine(val script: Script) {
     private val aligner = Aligner(script)
+    private val pacer = SpeechPacer(script)
 
     var mode = ScrollMode.VOZ
     var wordsPerMinute = 130f
@@ -63,6 +64,10 @@ class PrompterEngine(val script: Script) {
 
     private var lastTickMs = -1L
 
+    /** Até onde o reconhecedor já confirmou. A posição na tela pode estar um pouco à frente. */
+    private var confirmed = 0
+    private var breathed = false
+
     /** Quanto o texto já correu nesta leitura: o tempo parado não conta. */
     private var runningMs = 0L
     private var speakingMs = 0L
@@ -79,9 +84,13 @@ class PrompterEngine(val script: Script) {
         })
     }
 
+    /** O ritmo de leituras anteriores: o texto já começa no passo de quem lê. */
+    fun expectPace(wordsPerMinute: Float) = pacer.expect(wordsPerMinute)
+
     fun start(nowMs: Long) {
         running = true
         lastTickMs = nowMs
+        pacer.restart(pointer)
         status = when {
             mode.listens -> PrompterStatus.OUVINDO
             mode == ScrollMode.MANUAL -> PrompterStatus.MANUAL
@@ -94,17 +103,27 @@ class PrompterEngine(val script: Script) {
         status = PrompterStatus.PAUSADO
     }
 
-    /** O que o reconhecedor ouviu. Só conta nos modos de voz e com o teleprompter seguindo. */
-    fun hear(words: List<String>, final: Boolean, nowMs: Long): AlignState? {
+    /**
+     * O que o reconhecedor ouviu. Só conta nos modos de voz e com o teleprompter seguindo.
+     * @param soundMs quando entrou o som que deu neste resultado: num celular ocupado, bem antes de [nowMs].
+     */
+    fun hear(words: List<String>, final: Boolean, nowMs: Long, soundMs: Long = nowMs): AlignState? {
         if (!running || !mode.listens) return null
         val state = aligner.hear(words, final)
         val target = state.pointer.toFloat()
         val before = position
+        val moved = state.event == AlignEvent.RETAKE || state.event == AlignEvent.RELOCATED || state.event == AlignEvent.SKIP
+        when {
+            moved -> pacer.restart(state.pointer)
+            state.event == AlignEvent.OFF_SCRIPT -> pacer.hold()
+            state.pointer != confirmed || state.event == AlignEvent.BACK_ON_SCRIPT -> pacer.confirm(state.pointer, soundMs)
+        }
+        confirmed = state.pointer
         position = when {
-            state.event == AlignEvent.RETAKE || state.event == AlignEvent.RELOCATED || state.event == AlignEvent.SKIP -> target
-            // No modo com ritmo, a rolagem pode ter andado um pouco à frente na pausa: a voz não puxa para trás.
-            mode == ScrollMode.VOZ_RITMO -> maxOf(position, target)
-            else -> target
+            // Improviso: o texto volta para a palavra que falta ler, de onde a pessoa vai retomar.
+            moved || state.event == AlignEvent.OFF_SCRIPT -> target
+            // O texto pode ter andado um pouco à frente do que foi reconhecido: a voz não o puxa para trás.
+            else -> maxOf(position, target)
         }
         // Um salto no texto não é leitura.
         if (state.event != AlignEvent.SKIP && state.event != AlignEvent.RELOCATED) wordsRead += (position - before).coerceAtLeast(0f)
@@ -121,14 +140,26 @@ class PrompterEngine(val script: Script) {
      * O relógio do teleprompter.
      * @param speaking se a pessoa está falando agora (detector de voz).
      * @param silenceMs há quanto tempo está em silêncio.
+     * @param voiced há som de voz neste instante, sem a folga que [speaking] dá entre as sílabas.
      */
-    fun tick(nowMs: Long, speaking: Boolean, silenceMs: Int) {
+    fun tick(nowMs: Long, speaking: Boolean, silenceMs: Int, voiced: Boolean = speaking) {
         val dt = if (lastTickMs < 0) 0L else (nowMs - lastTickMs).coerceIn(0, MAX_TICK_MS)
         lastTickMs = nowMs
         if (!running) return
         runningMs += dt
         if (speaking) speakingMs += dt
         val before = position
+        if (mode.listens) {
+            pacer.advance(nowMs, dt, voiced)
+            if (silenceMs >= BREATH_MS && !breathed) aligner.breath()
+            breathed = silenceMs >= BREATH_MS
+            if (status == PrompterStatus.SEGUINDO || status == PrompterStatus.OUVINDO) position = maxOf(position, pacer.estimate())
+            // Parada de verdade: o texto espera exatamente na palavra de onde a leitura vai continuar.
+            if (mode == ScrollMode.VOZ && !speaking && silenceMs in SETTLE_MS until SETTLE_MS + 400 && position > confirmed + 1) {
+                position = confirmed.toFloat()
+                pacer.restart(confirmed)
+            }
+        }
         when (mode) {
             ScrollMode.VELOCIDADE -> position += wordsPerMinute / 60_000f * dt
             ScrollMode.VOZ_RITMO -> {
@@ -166,6 +197,8 @@ class PrompterEngine(val script: Script) {
         if (running && mode == ScrollMode.MANUAL) wordsRead += (target - position).coerceAtLeast(0f)
         position = target.toFloat()
         aligner.moveTo(target)
+        confirmed = target
+        pacer.restart(target)
     }
 
     fun nextSentence() = jumpTo(script.nextStart(script.sentenceStarts, pointer))
@@ -220,5 +253,9 @@ class PrompterEngine(val script: Script) {
         const val RHYTHM_AHEAD = 3
         const val RHYTHM_SHARE = 0.35f
         const val LONG_PAUSE_MS = 2_000
+
+        /** O reconhecedor fecha a frase depois de meio segundo de silêncio: aí se sabe a última palavra dita. */
+        const val SETTLE_MS = 650
+        const val BREATH_MS = 350
     }
 }

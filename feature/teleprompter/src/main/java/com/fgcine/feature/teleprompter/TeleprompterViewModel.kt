@@ -131,7 +131,7 @@ class TeleprompterViewModel(app: Application) : AndroidViewModel(app) {
         refreshScripts()
         val first = prefs.currentScriptId?.let { store.get(it) } ?: _state.value.scripts.firstOrNull()
         first?.let { select(it) }
-        speech.onWords = { words, final -> onHeard(words, final) }
+        speech.onWords = { words, final, soundMs -> onHeard(words, final, soundMs) }
     }
 
     /** Liga o teleprompter à câmera: a captura de som dela e os marcadores no clipe. */
@@ -148,7 +148,10 @@ class TeleprompterViewModel(app: Application) : AndroidViewModel(app) {
     fun select(doc: ScriptDoc) {
         viewModelScope.launch(engineThread) {
             val parsed = ScriptParser.parse(doc.text)
-            val created = PrompterEngine(parsed).also { applyPrefs(it, _state.value.prefs) }
+            val created = PrompterEngine(parsed).also {
+                applyPrefs(it, _state.value.prefs)
+                it.expectPace((_state.value.prefs.learnedWpm.takeIf { wpm -> wpm > 40 } ?: DEFAULT_WPM).toFloat())
+            }
             engine = created
             _position.value = 0f
             _state.update { it.copy(current = doc, script = parsed, pointer = 0, running = false, status = PrompterStatus.PAUSADO, stats = null) }
@@ -354,10 +357,10 @@ class TeleprompterViewModel(app: Application) : AndroidViewModel(app) {
         speech.accept(speechBuffer, n)
     }
 
-    private fun onHeard(words: List<String>, final: Boolean) {
+    private fun onHeard(words: List<String>, final: Boolean, soundMs: Long) {
         viewModelScope.launch(engineThread) {
             val e = engine ?: return@launch
-            val result = e.hear(words, final, System.currentTimeMillis()) ?: return@launch
+            val result = e.hear(words, final, System.currentTimeMillis(), soundMs) ?: return@launch
             val event = result.event
             if (event == AlignEvent.RETAKE) onMarker("retomada")
             if (event == AlignEvent.SKIP) onMarker("salto no roteiro")
@@ -381,7 +384,7 @@ class TeleprompterViewModel(app: Application) : AndroidViewModel(app) {
                 val e = engine
                 if (e != null) {
                     val wasRunning = e.running
-                    e.tick(System.currentTimeMillis(), vad.speaking, vad.silenceMs)
+                    e.tick(System.currentTimeMillis(), vad.speaking, vad.silenceMs, vad.voiced)
                     val finished = wasRunning && e.pointer >= e.script.size && e.script.size > 0
                     _position.value = e.position
                     _level.value = if (listening) levelFromDb(vad.levelDb) else 0f
