@@ -47,13 +47,15 @@ import com.fgcine.feature.video.CameraPanel
 import com.fgcine.feature.video.CameraState
 import com.fgcine.feature.video.CameraViewModel
 import com.fgcine.feature.video.PhotoFlash
+import com.fgcine.feature.video.TvState
+import com.fgcine.feature.video.TvStep
 
 /**
  * A faixa de cima, dos dois lados do furo da câmera: à esquerda, a luz e o formato; à direita, os looks e o painel
  * rápido. Nada no meio, onde está a lente.
  */
 @Composable
-internal fun TopBand(state: CameraState, turn: Float, frames: CameraFrames, viewModel: CameraViewModel, nav: CameraNav, modifier: Modifier) {
+internal fun TopBand(state: CameraState, tv: TvState, turn: Float, frames: CameraFrames, viewModel: CameraViewModel, modifier: Modifier) {
     val (left, right) = cutoutMargins()
     Row(modifier.padding(start = left, end = right), verticalAlignment = Alignment.CenterVertically) {
         FlashButton(state, turn, viewModel::cycleFlash)
@@ -65,6 +67,10 @@ internal fun TopBand(state: CameraState, turn: Float, frames: CameraFrames, view
             if (state.busy) viewModel.showNotice(state.busyText("mudar o formato")) else viewModel.open(CameraPanel.FORMATS)
         }
         Spacer(Modifier.weight(1f))
+        // Enquanto a imagem está indo para a TV, isto fica à vista: a pessoa sempre sabe que a câmera aparece em outro lugar.
+        AnimatedVisibility(tv.step == TvStep.READY, enter = fadeIn(FgMotion.fade()), exit = fadeOut(FgMotion.fade())) {
+            FgIconButton(FgIcons.Tv, HelpIds.TV_VIEW, if (tv.watching) "A TV está mostrando a câmera" else "TV conectada", { viewModel.open(CameraPanel.TV) }, active = tv.watching, rotation = turn)
+        }
         AnimatedVisibility(state.mode.acceptsLook, enter = fadeIn(FgMotion.fade()), exit = fadeOut(FgMotion.fade())) {
             FgIconButton(
                 FgIcons.Looks, HelpIds.VIDEO_LOOKS, "Looks",

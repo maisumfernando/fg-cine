@@ -15,8 +15,8 @@ android {
 
     defaultConfig {
         applicationId = "com.fgcine.app"
-        versionCode = 17
-        versionName = "0.6.0"
+        versionCode = 18
+        versionName = "0.7.0"
     }
 
     signingConfigs {
@@ -83,6 +83,7 @@ dependencies {
     testImplementation(libs.junit)
 
     androidTestImplementation(project(":core:encoder"))
+    androidTestImplementation(project(":core:monitor"))
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.rules)
     androidTestImplementation(libs.androidx.test.ext.junit)

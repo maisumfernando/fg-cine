@@ -39,6 +39,8 @@ import com.fgcine.feature.video.CameraMode
 import com.fgcine.feature.video.CameraPanel
 import com.fgcine.feature.video.CameraState
 import com.fgcine.feature.video.CameraViewModel
+import com.fgcine.feature.video.TvState
+import com.fgcine.feature.video.TvStep
 
 /**
  * Um atalho do painel.
@@ -48,9 +50,9 @@ private class Tile(val icon: ImageVector, val label: String, val helpId: String,
 
 /** O que mais se liga e desliga com a câmera na mão. Só aparece o que serve no modo de agora. */
 @Composable
-internal fun QuickPanel(state: CameraState, viewModel: CameraViewModel, nav: CameraNav, helpMode: Boolean, visible: Boolean) {
+internal fun QuickPanel(state: CameraState, tv: TvState, viewModel: CameraViewModel, nav: CameraNav, helpMode: Boolean, visible: Boolean) {
     FgSheet(visible, viewModel::closePanel, title = "Painel rápido") {
-        val tiles = tiles(state, viewModel, nav, helpMode)
+        val tiles = tiles(state, tv, viewModel, nav, helpMode)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val columns = if (maxWidth > 480.dp) 6 else 4
             Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -66,7 +68,7 @@ internal fun QuickPanel(state: CameraState, viewModel: CameraViewModel, nav: Cam
     }
 }
 
-private fun tiles(state: CameraState, viewModel: CameraViewModel, nav: CameraNav, helpMode: Boolean): List<Tile> = buildList {
+private fun tiles(state: CameraState, tv: TvState, viewModel: CameraViewModel, nav: CameraNav, helpMode: Boolean): List<Tile> = buildList {
     val s = state.settings
     val photo = state.photoCapture
     val free = !state.busy
@@ -100,6 +102,7 @@ private fun tiles(state: CameraState, viewModel: CameraViewModel, nav: CameraNav
         })
         if (!state.lapse && !state.slow) add(Tile(FgIcons.Mic, "Som", HelpIds.VIDEO_MIC, false, state.mic?.kind?.shortLabel) { viewModel.open(CameraPanel.SOUND) })
     }
+    add(Tile(FgIcons.Tv, "Ver na TV", HelpIds.TV_VIEW, tv.step == TvStep.READY, if (tv.watching) "mostrando" else if (tv.step == TvStep.READY) "conectada" else null) { viewModel.open(CameraPanel.TV) })
     add(Tile(FgIcons.Grid, "Grade", HelpIds.VIDEO_GRID, s.grid) { viewModel.updatePrefs { it.copy(grid = !it.grid) } })
     add(Tile(FgIcons.Level, "Nível", HelpIds.CAMERA_LEVEL, s.level) { viewModel.updatePrefs { it.copy(level = !it.level) } })
     add(Tile(FgIcons.Peaking, "Realce de foco", HelpIds.VIDEO_PEAKING, s.peaking) { viewModel.updatePrefs { it.copy(peaking = !it.peaking) } })

@@ -61,6 +61,7 @@ import com.fgcine.feature.video.CameraViewModel
 import com.fgcine.feature.video.DisplayModes
 import com.fgcine.feature.video.NoticeAction
 import com.fgcine.feature.video.ProParam
+import com.fgcine.feature.video.TvState
 
 /** O que a câmera abre fora dela. Quem monta o app decide para onde cada uma leva. */
 class CameraNav(
@@ -74,6 +75,8 @@ class CameraNav(
     val toggleHelp: () -> Unit,
     /** Os ajustes do teleprompter, que são de outro módulo. */
     val openPrompterSettings: () -> Unit,
+    /** A partir do Android 17, falar com aparelhos da casa pede uma permissão. Com ela dada, faz o que foi pedido. */
+    val useLocalNetwork: (then: () -> Unit) -> Unit,
 )
 
 /** Coloca algo num retângulo calculado pelo [CameraLayout]. */
@@ -90,6 +93,7 @@ class PrompterSpace(val image: Area, val band: Float, val visibleBottom: Float)
 fun CameraScreen(viewModel: CameraViewModel, helpMode: Boolean, nav: CameraNav, prompter: @Composable BoxScope.(PrompterSpace) -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val orientation by viewModel.orientation.collectAsStateWithLifecycle()
+    val tv by viewModel.tv.state.collectAsStateWithLifecycle()
     KeepCameraAlive(viewModel, resting = state.standby)
     MatchDisplayToCamera(state)
     StopHaptics(state.recording)
@@ -132,7 +136,7 @@ fun CameraScreen(viewModel: CameraViewModel, helpMode: Boolean, nav: CameraNav, 
             ControlsBackdrop(frames, width, state)
             val looksOpen = state.panel == CameraPanel.LOOKS
             FixedChrome {
-                TopBand(state, turn, frames, viewModel, nav, Modifier.fillMaxWidth().height(frames.band.dp))
+                TopBand(state, tv, turn, frames, viewModel, Modifier.fillMaxWidth().height(frames.band.dp))
                 AdjustZone(state, viewModel, frames, turn, param, zoomRuler, visible = !looksOpen, onZoomRuler = { zoomRuler = if (it) zoomRuler + 1 else 0 })
                 if (strip) ModeStrip(state, viewModel, turn, param, { param = if (param == it) null else it }, Modifier.at(Area(0f, frames.stripTop, width, CameraLayout.STRIP)))
                 ModeCarousel(
@@ -157,7 +161,7 @@ fun CameraScreen(viewModel: CameraViewModel, helpMode: Boolean, nav: CameraNav, 
             }
 
             RotatedFrame(orientation, Modifier.fillMaxSize()) {
-                Panels(state, viewModel, nav, helpMode)
+                Panels(state, tv, viewModel, nav, helpMode)
                 FgAsk(
                     erasing != null, "Apagar “${erasing?.name.orEmpty()}”?", "O look importado sai do app. As fotos e os vídeos já feitos com ele não mudam.", "Apagar",
                     onConfirm = {
@@ -222,10 +226,11 @@ private fun ControlsBackdrop(frames: com.fgcine.feature.video.CameraFrames, widt
 
 /** Os painéis que cobrem a tela, cada um no quadro girado com o celular. */
 @Composable
-private fun BoxScope.Panels(state: CameraState, viewModel: CameraViewModel, nav: CameraNav, helpMode: Boolean) {
-    QuickPanel(state, viewModel, nav, helpMode, visible = state.panel == CameraPanel.QUICK)
+private fun BoxScope.Panels(state: CameraState, tv: TvState, viewModel: CameraViewModel, nav: CameraNav, helpMode: Boolean) {
+    QuickPanel(state, tv, viewModel, nav, helpMode, visible = state.panel == CameraPanel.QUICK)
     FormatPanel(state, viewModel, visible = state.panel == CameraPanel.FORMATS)
     SoundPanel(state, viewModel, visible = state.panel == CameraPanel.SOUND)
+    TvPanel(tv, viewModel, nav, visible = state.panel == CameraPanel.TV)
     AnimatedVisibility(
         state.panel == CameraPanel.SETTINGS,
         enter = slideInVertically(FgMotion.sheetOffset) { it / 8 } + fadeIn(FgMotion.fade()),

@@ -538,6 +538,9 @@ class CameraEngine(private val context: Context, val audioHub: AudioHub = AudioH
 
     // ---------- fotos ----------
 
+    /** Quanto girar a imagem do sensor, no sentido do relógio, para ela ficar em pé com o celular nesta posição. */
+    fun uprightTurn(deviceOrientation: Int): Int = turnFor(deviceOrientation)
+
     private fun turnFor(deviceOrientation: Int) = TextureMath.recordingRotation(sensorOrientation, deviceOrientation, isFront)
 
     private fun raw(jpeg: ByteArray?, frame: StillFrame?, turn: Int) = RawPhoto(jpeg, frame, turn, isFront, framing.crop, currentGains(), camera.lastCapture)

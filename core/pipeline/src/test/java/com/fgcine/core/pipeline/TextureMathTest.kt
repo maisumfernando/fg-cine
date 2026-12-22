@@ -75,4 +75,15 @@ class TextureMathTest {
             assertEquals("$rotation $mirror y", y, vy, 1e-4f)
         }
     }
+
+    @Test
+    fun anImageAlreadyDrawnForTheViewTurnsIntoTheOneForTheTv() {
+        for (view in listOf(0, 90, 180, 270)) for (tv in listOf(0, 90, 180, 270)) for (viewMirror in listOf(false, true)) for (tvMirror in listOf(false, true)) {
+            val m = TextureMath.between(TextureMath.transform(tv, tvMirror, 0.8f, 0.5f), TextureMath.transform(view, viewMirror, 0.8f, 0.5f))
+            for ((u, v) in listOf(0.2f to 0.7f, 0.5f to 0.5f, 0.9f to 0.1f)) {
+                val inView = m[0] * u + m[4] * v + m[12] to m[1] * u + m[5] * v + m[13]
+                assertPoint(TextureMath.map(tv, tvMirror, u, v), TextureMath.map(view, viewMirror, inView.first, inView.second))
+            }
+        }
+    }
 }

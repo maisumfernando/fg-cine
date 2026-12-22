@@ -1170,5 +1170,59 @@
     "quando_usar": "Quando você grava sozinho e lê desde o começo.",
     "quando_evitar": "Se você fala de improviso antes do texto: aí comece a leitura pelo botão dela.",
     "nivel": "basico"
+  },
+  {
+    "id": "tv.view",
+    "nome": "Ver na TV",
+    "resumo": "Mostra a imagem da câmera numa TV com o FG Launcher.",
+    "para_que_serve": "A TV recebe a imagem limpa, com o look e o recorte escolhidos, sem grade, foco pintado ou avisos. Pelo controle dela dá para gravar, trocar o look e abrir uma janela pequena por cima de outros aplicativos.",
+    "quando_usar": "Quando você se grava com a câmera traseira e precisa conferir o enquadramento e a cor.",
+    "quando_evitar": "No limite do celular, como 4K a 60 com pouca bateria: mandar a imagem gasta um pouco mais. Se a gravação começar a perder quadros, a TV para sozinha.",
+    "nivel": "basico"
+  },
+  {
+    "id": "tv.confirm",
+    "nome": "Conferir o número",
+    "resumo": "Garante que a TV do outro lado é a sua.",
+    "para_que_serve": "O celular e a TV fazem a mesma conta e mostram o mesmo número. Se alguém estivesse no meio do caminho, os números seriam diferentes.",
+    "quando_usar": "Na primeira vez com cada TV.",
+    "quando_evitar": "Nunca confirme sem olhar para a TV.",
+    "nivel": "basico"
+  },
+  {
+    "id": "tv.show",
+    "nome": "Mostrar na TV agora",
+    "resumo": "Abre a imagem da câmera na TV, em tela cheia.",
+    "para_que_serve": "Faz pelo celular o mesmo que aceitar o convite que aparece na TV.",
+    "quando_usar": "Quando o controle da TV está longe.",
+    "quando_evitar": "Se alguém está assistindo a alguma coisa: a imagem ocupa a tela.",
+    "nivel": "basico"
+  },
+  {
+    "id": "tv.automatic",
+    "nome": "Avisar a TV ao abrir",
+    "resumo": "A TV autorizada fica sabendo que a câmera abriu.",
+    "para_que_serve": "Ao abrir, o app procura a TV pelo Wi-Fi da casa e ela oferece a imagem. Fora de casa, ele não encontra nada e desiste.",
+    "quando_usar": "Se você usa a TV como monitor com frequência.",
+    "quando_evitar": "Desligue para o app não usar a rede, a não ser quando você pedir.",
+    "nivel": "basico"
+  },
+  {
+    "id": "tv.mirror",
+    "nome": "Espelhar na TV",
+    "resumo": "Vira a imagem da TV como num espelho.",
+    "para_que_serve": "Quando você vai para a esquerda, a imagem também vai. Só a TV muda: o vídeo sai do jeito certo.",
+    "quando_usar": "Para se enquadrar olhando para a TV.",
+    "quando_evitar": "Para conferir textos e logotipos: espelhados, eles aparecem ao contrário.",
+    "nivel": "basico"
+  },
+  {
+    "id": "tv.forget",
+    "nome": "Esquecer a TV",
+    "resumo": "Tira a autorização desta TV.",
+    "para_que_serve": "O segredo combinado com ela é apagado do celular. Para usá-la de novo, é preciso conferir o número outra vez.",
+    "quando_usar": "Ao vender ou emprestar a TV.",
+    "quando_evitar": "Se foi só uma queda de Wi-Fi: a conexão volta sozinha.",
+    "nivel": "basico"
   }
 ]

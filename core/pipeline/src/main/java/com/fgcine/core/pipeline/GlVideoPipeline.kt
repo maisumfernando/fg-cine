@@ -74,6 +74,20 @@ class GlVideoPipeline {
 
     private var preview: EGLSurface? = null
     private var encoder: EGLSurface? = null
+
+    /** A imagem limpa que vai para a TV: o que o visor mostra, sem as ferramentas de medir. */
+    private var monitor: EGLSurface? = null
+    private var monitorWidth = 0
+    private var monitorHeight = 0
+    private var monitorRotation = 0
+    private var monitorMirror = false
+    private var monitorMatrix = TextureMath.transform(0, false)
+    private var monitorGapNs = 0L
+    private var lastMonitorNs = 0L
+    private var monitorAccepts: () -> Boolean = { false }
+
+    /** O quadro para o qual o fundo do retrato já foi desfocado. */
+    private var softFor = -1L
     private var encoderWidth = 0
     private var encoderHeight = 0
     private var encoderNotBeforeNs = 0L
@@ -277,6 +291,7 @@ class GlVideoPipeline {
     private fun rebuildMatrices() {
         previewMatrix = TextureMath.transform(previewRotation, previewMirror, cropS, cropT)
         fileMatrix = TextureMath.transform(0, false, cropS, cropT)
+        monitorMatrix = TextureMath.transform(monitorRotation, monitorMirror, cropS, cropT)
     }
 
     /**
@@ -397,6 +412,40 @@ class GlVideoPipeline {
         egl.makeIdle()
     }
 
+    // ---------- monitor ----------
+
+    /**
+     * Liga uma terceira saída, para ver a imagem em outra tela: igual ao visor (look, retrato, recorte), sem realce de
+     * foco nem zebra, e já em pé. Ela é a última da fila: se quem recebe se atrasa, o quadro dela é pulado e nem o arquivo
+     * nem o visor sentem.
+     * @param rotationDegrees quanto girar a imagem do sensor, no sentido do relógio, para ela ficar em pé.
+     * @param accepts chamado antes de cada quadro: falso pula este.
+     * @return falso se a superfície não serviu.
+     */
+    fun setMonitor(surface: Surface?, width: Int = 0, height: Int = 0, rotationDegrees: Int = 0, mirror: Boolean = false, fps: Int = 30, accepts: () -> Boolean = { true }): Boolean = onGlThread {
+        egl.destroy(monitor)
+        monitor = surface?.let { egl.window(it) }
+        monitorWidth = width
+        monitorHeight = height
+        monitorAccepts = accepts
+        // Um quarto de quadro de folga: o carimbo da câmera nunca cai exatamente na conta.
+        monitorGapNs = 750_000_000L / fps.coerceAtLeast(1)
+        lastMonitorNs = 0L
+        turnMonitor(rotationDegrees, mirror)
+        egl.makeIdle()
+        if (surface == null) pool.drop("tv")
+        surface == null || monitor != null
+    }
+
+    /** O celular girou sem mudar de forma (de um lado deitado para o outro), ou a pessoa pediu a imagem espelhada. */
+    fun setMonitorTransform(rotationDegrees: Int, mirror: Boolean) = handler.post { turnMonitor(rotationDegrees, mirror) }.let { }
+
+    private fun turnMonitor(rotationDegrees: Int, mirror: Boolean) {
+        monitorRotation = rotationDegrees
+        monitorMirror = mirror
+        rebuildMatrices()
+    }
+
     /**
      * Pede uma miniatura do próximo quadro, como vai para o arquivo. É a referência para conferir depois se o arquivo
      * gravado mostra a mesma cena. A resposta chega na thread da GPU.
@@ -514,8 +563,9 @@ class GlVideoPipeline {
             stack?.let { addToStack(it, input, timestamp) }
             light?.let { addLight(it, input) }
             askForMask(input, timestamp)
-            toPreview(input, first)
+            toPreview(input, first, timestamp)
             answerSnapshots(input)
+            toMonitor(input, timestamp)
             measure(input, timestamp)
         } catch (t: Throwable) {
             fail(t)
@@ -545,7 +595,7 @@ class GlVideoPipeline {
         onEncoderFrame?.invoke(stamp)
     }
 
-    private fun toPreview(input: Input, first: Boolean) {
+    private fun toPreview(input: Input, first: Boolean, timestamp: Long) {
         val surface = preview ?: return
         if (first) {
             if (hasVeil) fadeStartNs = System.nanoTime()
@@ -554,7 +604,7 @@ class GlVideoPipeline {
         previewCounter++
         if (!previewEnabled || previewCounter % previewDivisor.coerceAtLeast(1) != 0) return
         val blurred = onMaskFrame != null && maskReady
-        if (blurred) prepareSoftBackground(input)
+        if (blurred) prepareSoftBackground(input, timestamp)
         val accumulated = light?.takeIf { it.frames > 0 }?.let { lightView(it) }
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
         egl.makeCurrent(surface)
@@ -570,6 +620,38 @@ class GlVideoPipeline {
             if (progress >= 1f) hasVeil = false else showVeil(surface, 1f - progress)
         }
         egl.present(surface)
+    }
+
+    private fun toMonitor(input: Input, timestamp: Long) {
+        val surface = monitor ?: return
+        if (timestamp - lastMonitorNs in 0 until monitorGapNs || !monitorAccepts()) return
+        lastMonitorNs = timestamp
+        val accumulated = light?.takeIf { it.frames > 0 }?.let { lightView(it) }
+        // O fundo do retrato é calculado com a imagem como está no visor: ela é montada assim e só depois girada.
+        val portrait = if (accumulated == null && onMaskFrame != null && maskReady) {
+            prepareSoftBackground(input, timestamp)
+            pool.get("tv", MONITOR_PORTRAIT_WIDTH, MONITOR_PORTRAIT_HEIGHT).also {
+                it.bind()
+                drawFrame(input, previewMatrix, tools = false, file = false, softBackground = true)
+            }
+        } else {
+            null
+        }
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        egl.makeCurrent(surface)
+        GLES30.glViewport(0, 0, monitorWidth, monitorHeight)
+        when {
+            accumulated != null -> drawTexture(accumulated, monitorMatrix)
+            portrait != null -> {
+                val program = effect("passagem", Shaders.FADE).use()
+                program.set("uTransform", TextureMath.between(monitorMatrix, previewMatrix))
+                program.texture("uTex", 0, GLES30.GL_TEXTURE_2D, portrait.texture)
+                program.set("uAlpha", 1f)
+                screen.draw()
+            }
+            else -> drawFrame(input, monitorMatrix, tools = false, file = false)
+        }
+        egl.present(surface, timestamp)
     }
 
     /**
@@ -731,7 +813,9 @@ class GlVideoPipeline {
         listener(target.read(pixels))
     }
 
-    private fun prepareSoftBackground(input: Input) {
+    private fun prepareSoftBackground(input: Input, timestamp: Long) {
+        if (softFor == timestamp) return
+        softFor = timestamp
         val sharp = pool.get("nitido", SOFT_WIDTH, SOFT_HEIGHT)
         sharp.bind()
         drawFrame(input, previewMatrix, tools = false, file = false, grade = false)
@@ -903,6 +987,7 @@ class GlVideoPipeline {
                 stillRequest = null
                 egl.destroy(preview)
                 egl.destroy(encoder)
+                egl.destroy(monitor)
                 egl.makeIdle()
                 programs.values.forEach { it.release() }
                 effects.values.forEach { it.release() }
@@ -949,6 +1034,8 @@ class GlVideoPipeline {
         private const val VEIL_HEIGHT = 128
         private const val SOFT_WIDTH = 360
         private const val SOFT_HEIGHT = 480
+        private const val MONITOR_PORTRAIT_WIDTH = 1_080
+        private const val MONITOR_PORTRAIT_HEIGHT = 1_440
         private const val FADE_NS = 220_000_000L
         private const val TIMEOUT_S = 4L
     }

@@ -60,6 +60,12 @@ object FgIcons {
             line(4f, 17f, 12.6f, 17f); line(17.4f, 17f, 20f, 17f); circle(15f, 17f, 2.4f)
         }
     }
+    val Tv by lazy {
+        icon("tv") {
+            roundRect(3f, 5f, 21f, 17f, 2.6f)
+            line(8.5f, 20.5f, 15.5f, 20.5f)
+        }
+    }
     val Help by lazy {
         icon("ajuda") {
             circle(12f, 12f, 9f)

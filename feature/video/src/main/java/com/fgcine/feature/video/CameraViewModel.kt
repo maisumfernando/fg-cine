@@ -140,6 +140,23 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
             _orientation.value = if (snapped == 270) -90 else snapped
         }
 
+    /** A imagem da câmera numa TV com o FG Launcher. */
+    val tv = TvDesk(
+        app, viewModelScope, engine, audioHub, state, telemetry, orientation,
+        object : TvDesk.Orders {
+            // Pelo controle da TV, o disparador é o mesmo da tela, com as mesmas esperas e os mesmos avisos.
+            override fun record() {
+                touch()
+                shutter()
+            }
+
+            override fun look(id: String?) {
+                touch()
+                if (id == null || _state.value.looks.any { it.id == id }) updatePrefs { it.copy(lookId = id) }
+            }
+        },
+    )
+
     /** O relógio de carimbos da câmera atual, para quem ouve pelo [audioHub] ficar em sincronia. */
     val clockIsBootTime: Boolean get() = engine.clockIsBootTime
 
@@ -318,6 +335,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         lastInteractionMs = System.currentTimeMillis()
         foreground = true
         _state.update { it.copy(standby = false) }
+        tv.onForeground()
         viewModelScope.launch(clock) {
             operations.withLock {
                 loadSettings()
@@ -387,6 +405,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     fun onBackground() {
         foreground = false
         burstHeld = false
+        tv.onBackground()
         waitingShots.set(0)
         // Uma foto que a câmera já está entregando termina antes de ela fechar; a contagem e a foto noturna param.
         if (_state.value.countdown > 0 || _state.value.nightProgress != null) photoJob?.cancel()
@@ -1476,11 +1495,12 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * Parada há minutos, sem gravar e sem ninguém mexer, a câmera entra em espera. O teleprompter não entra: quem lê
-     * não toca na tela. Nem a foto no sorriso: ela existe para ninguém precisar tocar.
+     * não toca na tela. Nem a foto no sorriso: ela existe para ninguém precisar tocar. Nem com a TV mostrando a imagem:
+     * quem se enquadra por ela está longe do celular.
      */
     private fun maybeStandby(recording: Boolean) {
         val s = _state.value
-        if (recording || s.standby || !s.settings.standbyEnabled || !s.ready || s.busy || s.mode == CameraMode.PROMPTER || s.settings.smileShutter) return
+        if (recording || s.standby || !s.settings.standbyEnabled || !s.ready || s.busy || s.mode == CameraMode.PROMPTER || s.settings.smileShutter || tv.state.value.watching) return
         if (System.currentTimeMillis() - lastInteractionMs < STANDBY_MS) return
         viewModelScope.launch(clock) {
             operations.withLock {
@@ -1850,6 +1870,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         levels.stop()
         mics.stopWatching()
         mics.closeBluetooth()
+        tv.release()
         engine.release()
         runCatching { audioHub.detach(METER_KEY) }
         darkroom.close()

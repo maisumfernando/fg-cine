@@ -99,6 +99,13 @@ class MainActivity : ComponentActivity() {
     /** Sem microfone o vídeo grava mudo e o teleprompter não ouve; sem câmera, a tela explica o que falta. */
     private val cameraPermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { camera.onForeground() }
 
+    /** O que fazer quando a pessoa deixar o app falar com aparelhos da rede. */
+    private var afterNetwork: (() -> Unit)? = null
+    private val networkPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) afterNetwork?.invoke() else camera.showNotice("Sem essa permissão, o Android não deixa o app encontrar a TV.")
+        afterNetwork = null
+    }
+
     /** Ler a galeria inteira só serve para ver clipes de uma instalação anterior do app. */
     private val mediaPermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { gallery.refresh() }
 
@@ -254,6 +261,7 @@ class MainActivity : ComponentActivity() {
                 requestPermissions = ::requestCameraPermissions,
                 toggleHelp = onToggleHelp,
                 openPrompterSettings = { prompter.setSettingsOpen(true) },
+                useLocalNetwork = ::useLocalNetwork,
             )
         }
         Box(Modifier.fillMaxSize()) {
@@ -300,6 +308,12 @@ class MainActivity : ComponentActivity() {
             missing.any { androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(this, it) } -> cameraPermissions.launch(missing)
             else -> runCatching { startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))) }
         }
+    }
+
+    private fun useLocalNetwork(then: () -> Unit) {
+        if (Build.VERSION.SDK_INT < 37 || missing(LOCAL_NETWORK).isEmpty()) return then()
+        afterNetwork = then
+        networkPermission.launch(LOCAL_NETWORK)
     }
 
     private fun openPrompter() {
@@ -428,6 +442,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private companion object {
+        const val LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
+
         /** Quanto dura a troca de tela. */
         const val PAGE_MS = 320
         val FORWARD_KEYS = setOf(

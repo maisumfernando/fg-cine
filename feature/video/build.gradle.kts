@@ -21,6 +21,7 @@ dependencies {
     implementation(project(":core:storage"))
     implementation(project(":core:ml"))
     implementation(project(":core:thermal"))
+    api(project(":core:monitor"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

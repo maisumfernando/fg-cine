@@ -54,6 +54,19 @@ object TextureMath {
         it[5] = -matrix[5]
     }
 
+    /**
+     * As duas matrizes levam um ponto da saída à mesma textura, cada uma do seu jeito. Esta leva um ponto da saída de
+     * [target] ao ponto da saída de [base] que mostra a mesma coisa: serve para girar uma imagem já desenhada com [base].
+     */
+    fun between(target: FloatArray, base: FloatArray): FloatArray {
+        val det = base[0] * base[5] - base[4] * base[1]
+        fun back(s: Float, t: Float): Pair<Float, Float> = (base[5] * s - base[4] * t) / det to (base[0] * t - base[1] * s) / det
+        val (ux, uy) = back(target[0], target[1])
+        val (vx, vy) = back(target[4], target[5])
+        val (ox, oy) = back(target[12] - base[12], target[13] - base[13])
+        return floatArrayOf(ux, uy, 0f, 0f, vx, vy, 0f, 0f, 0f, 0f, 1f, 0f, ox, oy, 0f, 1f)
+    }
+
     /** De um toque no visor (x para a direita, y para baixo, de 0 a 1) ao ponto no quadro do sensor. */
     fun viewToSensor(rotationDegrees: Int, mirror: Boolean, x: Float, y: Float, cropS: Float = 1f, cropT: Float = 1f): Pair<Float, Float> =
         mapCropped(rotationDegrees, mirror, cropS, cropT, x, 1f - y)

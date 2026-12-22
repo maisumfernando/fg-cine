@@ -19,7 +19,7 @@ adb install -r -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.
 for permissao in CAMERA RECORD_AUDIO READ_EXTERNAL_STORAGE; do adb shell pm grant $pacote android.permission.$permissao; done
 adb logcat -c
 testar() { adb shell am instrument -w -e class "$pacote.$1" "$pacote.test/androidx.test.runner.AndroidJUnitRunner" | tee -a telas/resultado.txt; }
-for teste in ${TESTES:-ImagemTest TelasTest AparelhoTest DiagnosticoTest}; do testar "$teste"; done
+for teste in ${TESTES:-ImagemTest TelasTest AparelhoTest TvTest DiagnosticoTest}; do testar "$teste"; done
 adb logcat -d -v time > telas/registro.txt
 echo "--- autodiagnóstico ---"
 adb shell cat "/sdcard/Android/data/$pacote/files/diagnostico.txt"

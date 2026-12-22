@@ -29,6 +29,7 @@ include(":core:ml")
 include(":core:storage")
 include(":core:thermal")
 include(":core:help")
+include(":core:monitor")
 
 include(":feature:video")
 include(":feature:teleprompter")

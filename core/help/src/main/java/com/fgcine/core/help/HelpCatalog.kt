@@ -160,6 +160,12 @@ object HelpIds {
     const val SOUND_WIND = "sound.wind"
     const val SETTINGS_RESET = "settings.reset"
     const val PROMPTER_TOGETHER = "prompter.together"
+    const val TV_VIEW = "tv.view"
+    const val TV_CONFIRM = "tv.confirm"
+    const val TV_SHOW = "tv.show"
+    const val TV_AUTOMATIC = "tv.automatic"
+    const val TV_MIRROR = "tv.mirror"
+    const val TV_FORGET = "tv.forget"
 
     val all = listOf(
         PROBE_RUN, PROBE_SHARE, PROBE_SUMMARY, PROBE_PARTIAL, PROBE_CLEAR_SKIPS, PROBE_BACK,
@@ -181,6 +187,6 @@ object HelpIds {
         VIDEO_FLASH, VIDEO_EXPOSURE, CAMERA_PERMISSION, GALLERY_VIDEO,
         CAMERA_PANEL, CAMERA_ZOOM, CAMERA_LEVEL, CAMERA_DATA, VIDEO_PAUSE, VIDEO_SNAPSHOT, VIDEO_SEARCH, PHOTO_HIGH_RES, PHOTO_SMILE,
         PHOTO_MIRROR, PHOTO_SOUND, PHOTO_STAMP, PORTRAIT_BLUR, LIGHT_SCENE, SLOW_SPEED, LAPSE_SPEED, SOUND_METER, SOUND_GAIN,
-        SOUND_WIND, SETTINGS_RESET, PROMPTER_TOGETHER,
+        SOUND_WIND, SETTINGS_RESET, PROMPTER_TOGETHER, TV_VIEW, TV_CONFIRM, TV_SHOW, TV_AUTOMATIC, TV_MIRROR, TV_FORGET,
     )
 }

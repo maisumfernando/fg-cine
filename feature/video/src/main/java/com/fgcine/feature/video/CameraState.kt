@@ -16,7 +16,7 @@ import com.fgcine.core.color.Look
 import com.fgcine.core.thermal.DeviceVitals
 
 /** O que está aberto por cima da câmera. Só uma coisa por vez. */
-enum class CameraPanel { NONE, QUICK, FORMATS, SOUND, LOOKS, SETTINGS }
+enum class CameraPanel { NONE, QUICK, FORMATS, SOUND, LOOKS, TV, SETTINGS }
 
 /** As páginas dos ajustes. Cada uma cabe numa ideia só. */
 enum class SettingsPage(val title: String) {

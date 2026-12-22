@@ -40,6 +40,7 @@ import com.fgcine.designsystem.FgPage
 import com.fgcine.designsystem.FgTextField
 import com.fgcine.designsystem.FgToggleRow
 import com.fgcine.designsystem.FgType
+import com.fgcine.feature.video.CameraPanel
 import com.fgcine.feature.video.CameraState
 import com.fgcine.feature.video.CameraViewModel
 import com.fgcine.feature.video.SettingsPage
@@ -109,6 +110,8 @@ private fun Root(state: CameraState, viewModel: CameraViewModel, nav: CameraNav,
         FgListRow("Comportamento", HelpIds.VIDEO_SETTINGS, { open(SettingsPage.BEHAVIOR) }, icon = FgIcons.Settings)
         FgDivider()
         FgListRow("Projeto e arquivos", HelpIds.PROJECT_NAME, { open(SettingsPage.FILES) }, icon = FgIcons.Folder, value = s.projectName.ifBlank { if (s.privateCapture) "álbum privado" else null })
+        FgDivider()
+        FgListRow("Ver na TV", HelpIds.TV_VIEW, { viewModel.open(CameraPanel.TV) }, icon = FgIcons.Tv)
         FgDivider()
         FgListRow("Comandos de voz", HelpIds.VOICE_COMMANDS, { open(SettingsPage.VOICE) }, icon = FgIcons.Waveform, value = if (s.voiceCommands) "ligados" else "desligados")
     }
@@ -237,5 +240,5 @@ private fun About(nav: CameraNav) {
         FgDivider()
         FgListRow("Sonda do aparelho", HelpIds.VIDEO_OPEN_PROBE, nav.openProbe, icon = FgIcons.Search, subtitle = "Lista tudo o que as câmeras deste celular declaram.")
     }
-    Text("O FG Cine é gratuito e de código aberto. Não usa internet, não mostra anúncios e não envia nada para fora do celular.", style = FgType.Secondary.copy(color = FgColors.TextTertiary), modifier = Modifier.padding(horizontal = 4.dp))
+    Text("O FG Cine é gratuito e de código aberto. Não mostra anúncios, não tem conta e não usa a internet. A imagem só sai do celular se você a mostrar na sua TV, direto pelo Wi-Fi da casa.", style = FgType.Secondary.copy(color = FgColors.TextTertiary), modifier = Modifier.padding(horizontal = 4.dp))
 }
