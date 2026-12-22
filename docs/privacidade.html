@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Privacidade — FG Cine</title>
-  <meta name="description" content="Política de privacidade do FG Cine: o app não declara a permissão de internet e não coleta dados.">
+  <meta name="description" content="Política de privacidade do FG Cine: o app não coleta dados. A imagem da câmera só sai do celular para uma TV da sua rede, quando você pede.">
   <meta name="theme-color" content="#0b0b0d">
   <link rel="icon" href="assets/icone.svg" type="image/svg+xml">
   <link rel="stylesheet" href="estilo.css">
@@ -28,10 +28,22 @@
 </header>
 <main class="conteiner texto">
   <h1>Privacidade</h1>
-  <p class="data">Última atualização: 22 de dezembro de 2026. Vale para a versão 0.6.0 e seguintes, até ser alterada aqui.</p>
+  <p class="data">Última atualização: 22 de dezembro de 2026. Vale para a versão 0.7.0 e seguintes, até ser alterada aqui.</p>
 
   <h2>Resumo</h2>
-  <p>O FG Cine não coleta, não envia e não vende dados. Ele não declara a permissão de internet, e sem ela o Android não deixa o app abrir conexões de rede. Tudo o que o app cria fica no celular.</p>
+  <p>O FG Cine não coleta dados, não tem servidor, não tem conta e não vende nada. Tudo o que o app cria fica no celular. A única coisa que pode sair dele é a imagem da câmera, para uma TV da sua casa, quando você usa Ver na TV.</p>
+
+  <h2>Ver na TV</h2>
+  <p>Até a 0.6.0, o app não declarava a permissão de internet. A partir da 0.7.0 ele declara, porque o Android exige essa permissão também para falar com um aparelho da mesma rede. O que muda na prática:</p>
+  <ul class="lista">
+    <li><strong>Quem nunca usa Ver na TV</strong> não abre nenhuma conexão: o app não procura nada na rede.</li>
+    <li><strong>Só aparelhos da rede local.</strong> O código recusa qualquer endereço de fora dela.</li>
+    <li><strong>Só TVs autorizadas por você.</strong> Na primeira vez, o celular e a TV mostram um número, e os dois precisam do seu sim.</li>
+    <li><strong>Cifrada.</strong> Imagem, som e comandos viajam com criptografia, com chaves novas a cada conexão.</li>
+    <li><strong>Só quando alguém está vendo.</strong> A câmera só transmite enquanto a TV mostra a imagem, com um ícone aceso na tela do celular. O som só vai se for pedido na TV.</li>
+    <li><strong>Nada é guardado na TV.</strong> Ela mostra a imagem e a descarta.</li>
+  </ul>
+  <p>Depois de autorizar uma TV, o app avisa a ela, pela rede local, sempre que é aberto. Dá para desligar isso em "Avisar a TV ao abrir o app".</p>
 
   <h2>O que o app guarda no celular</h2>
   <ul class="lista">
@@ -56,11 +68,12 @@
       <tr><td>Fotos e vídeos</td><td>Mostrar na galeria do app o que ele mesmo gravou, inclusive numa instalação anterior.</td></tr>
       <tr><td>Sensores</td><td>A sonda mede a frequência do giroscópio para o relatório.</td></tr>
       <tr><td>Vibrar</td><td>Confirmar toques e comandos de voz.</td></tr>
+      <tr><td>Internet, Wi-Fi e rede local</td><td>Mostrar a imagem da câmera numa TV da mesma rede, quando você usa Ver na TV. O app não se conecta a nada fora dela.</td></tr>
     </tbody>
   </table>
 
   <h2>Compartilhamento</h2>
-  <p>O app só envia algo para fora quando você usa o botão Compartilhar. O Android abre a lista de apps e o arquivo vai para o app que você escolher, sob as regras dele. Os relatórios do autodiagnóstico e da sonda descrevem o aparelho; confira o conteúdo antes de publicar um relatório.</p>
+  <p>Fora Ver na TV, o app só envia algo quando você usa o botão Compartilhar. O Android abre a lista de apps e o arquivo vai para o app que você escolher, sob as regras dele. Os relatórios do autodiagnóstico e da sonda descrevem o aparelho; confira o conteúdo antes de publicar um relatório.</p>
 
   <h2>Contato e mudanças</h2>
   <p>Dúvidas e relatos: pelas <a data-campo="issues" href="https://github.com/maisumfernando/fg-cine/issues">issues do repositório no GitHub</a>. Mudanças nesta política aparecem nesta página, com a data no topo.</p>

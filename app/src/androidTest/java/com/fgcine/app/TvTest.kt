@@ -55,7 +55,10 @@ class TvTest : NaTela() {
         val sounds = AtomicInteger()
         @Volatile var size = 0 to 0
         @Volatile var talking: Meeting? = null
-        private val server = ServerSocket().apply { reuseAddress = true; bind(InetSocketAddress(0)) }
+
+        /** Ler os pontos de um quadro demora no emulador; fora das conferências, eles só são decodificados. */
+        @Volatile var looking = false
+        private val server = ServerSocket().apply { reuseAddress = true; receiveBufferSize = TvLink.RECEIVE_ROOM; bind(InetSocketAddress(0)) }
         private val ear = DatagramSocket(null).apply { reuseAddress = true; bind(InetSocketAddress(TvLink.PORT)) }
         private val services = context.getSystemService(NsdManager::class.java)
         private val sign = object : NsdManager.RegistrationListener {
@@ -97,7 +100,7 @@ class TvTest : NaTela() {
                             size = b.short.toInt() to b.short.toInt()
                             Log.i(TAG, "vídeo de ${size.first} por ${size.second}, cabeçalhos com ${b.remaining()} bytes")
                             decoder?.close()
-                            decoder = Decoder(size.first, size.second, b) { picture -> if (!pictures.offer(picture)) { pictures.poll(); pictures.offer(picture) } }
+                            decoder = Decoder(size.first, size.second, b, { looking }) { picture -> if (!pictures.offer(picture)) { pictures.poll(); pictures.offer(picture) } }
                         }
                         Parcel.FRAME -> packet.buffer().let { b ->
                             frames.incrementAndGet().let { if (it == 1 || it % 60 == 0) Log.i(TAG, "quadro $it, ${packet.size / 1024} kB") }
@@ -126,7 +129,7 @@ class TvTest : NaTela() {
     class Picture(val bitmap: Bitmap, val colour: Float, val light: Float)
 
     /** Decodifica como a TV faria, mas devolve os pontos em vez de mostrá-los. */
-    private class Decoder(width: Int, height: Int, headers: ByteBuffer, private val onPicture: (Picture) -> Unit) {
+    private class Decoder(width: Int, height: Int, headers: ByteBuffer, private val looking: () -> Boolean, private val onPicture: (Picture) -> Unit) {
         // O decodificador do emulador que usa a placa de vídeo do computador não devolve os pontos: serve o do próprio Android.
         private val codec = runCatching { MediaCodec.createByCodecName("c2.android.avc.decoder") }.getOrElse { MediaCodec.createDecoderByType("video/avc") }.apply {
             configure(MediaFormat.createVideoFormat("video/avc", width, height).apply { setByteBuffer("csd-0", ByteBuffer.allocateDirect(headers.remaining()).apply { put(headers); flip() }); setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible) }, null, null, 0)
@@ -144,7 +147,7 @@ class TvTest : NaTela() {
             while (true) {
                 val out = codec.dequeueOutputBuffer(info, 0)
                 if (out < 0) { if (out == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) continue else break }
-                codec.getOutputImage(out)?.use { onPicture(picture(it)) }
+                if (looking()) codec.getOutputImage(out)?.use { onPicture(picture(it)) }
                 codec.releaseOutputBuffer(out, false)
             }
         }
@@ -156,7 +159,11 @@ class TvTest : NaTela() {
             val pixels = IntArray(w * h)
             var colour = 0f
             var light = 0f
-            fun plane(i: Int, x: Int, y: Int) = image.planes[i].let { it.buffer.get(y * it.rowStride + x * it.pixelStride).toInt() and 0xFF }
+            val planes = image.planes
+            val bytes = Array(3) { i -> planes[i].buffer.let { b -> ByteArray(b.remaining()).also { b.duplicate().get(it) } } }
+            val rows = IntArray(3) { planes[it].rowStride }
+            val steps = IntArray(3) { planes[it].pixelStride }
+            fun plane(i: Int, x: Int, y: Int) = bytes[i][y * rows[i] + x * steps[i]].toInt() and 0xFF
             for (y in 0 until h) for (x in 0 until w) {
                 val l = (plane(0, x * 4, y * 4) - 16) * 1.164f
                 val u = plane(1, x * 2, y * 2) - 128
@@ -183,7 +190,12 @@ class TvTest : NaTela() {
 
     private fun picture(tv: FakeTv, what: String, accepts: (Picture) -> Boolean = { true }): Picture {
         tv.pictures.clear()
-        return until("imagem $what", 20_000) { tv.pictures.poll(200, TimeUnit.MILLISECONDS)?.takeIf(accepts) }
+        tv.looking = true
+        try {
+            return until("imagem $what", 20_000) { tv.pictures.poll(200, TimeUnit.MILLISECONDS)?.takeIf(accepts) }
+        } finally {
+            tv.looking = false
+        }
     }
 
     private fun keep(name: String, picture: Picture) = File(folder, "tv_$name.png").outputStream().use { picture.bitmap.compress(Bitmap.CompressFormat.PNG, 90, it) }

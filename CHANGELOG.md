@@ -4,6 +4,20 @@ As versões até a 0.5.5 foram de testes. Datas em 2026. "Testada no aparelho" s
 em que o app foi usado. Numeração: `0.x.0` traz uma etapa com recursos novos; `0.x.y` é a rodada depois de um teste no aparelho,
 na maioria correções.
 
+## 0.7.0 — 22 de dezembro
+
+Ver na TV. Testada com os testes automáticos e no emulador; no aparelho, ainda não.
+
+- A imagem limpa da câmera aparece numa TV com o FG Launcher 1.1, pelo Wi-Fi da casa: com o look, o retrato e o recorte, sem grade,
+  zebra, foco pintado nem avisos. Fica no painel rápido, em "Ver na TV".
+- Depois da primeira vez, a TV reconhece o celular sozinha quando o app abre e oferece a imagem.
+- Pelo controle da TV: gravar e parar, fotografar, trocar o look, espelhar, ouvir o som num fone e passar para uma janela pequena.
+- A imagem gira com o celular e chega em pé. Deitado, ela enche a TV.
+- A gravação tem prioridade. A TV recebe uma cópia menor, feita à parte; se a gravação começar a perder quadros, a TV para sozinha.
+- A primeira conexão pede para conferir um número nas duas telas, e tudo viaja cifrado. O app passa a declarar a permissão de internet,
+  que o Android exige até para a rede da casa, e recusa endereços de fora dela. A [política de privacidade](PRIVACIDADE.md) explica.
+- Com a TV mostrando a imagem, a câmera não entra em descanso.
+
 ## 0.6.0 — 22 de dezembro
 
 Câmera, gravação e interface refeitas. Testada no emulador, com os testes automáticos e, num pacote de teste, no aparelho: o

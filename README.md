@@ -32,7 +32,7 @@ verdade, ajuda a controlar o calor do celular, confere cada gravação e traz um
 
 O FG Cine é um projeto independente de Fernando Godinho. O código foi escrito por inteligência artificial, no
 [Claude Code](https://www.anthropic.com/claude-code), principalmente com o modelo Claude Opus 5.5 e, nas versões 0.5.1 a 0.5.5,
-também com o Claude Fable 5.2; a 0.6.0 foi escrita com o Claude Opus 5.6. Fernando definiu o que o app deveria fazer, testou cada
+também com o Claude Fable 5.2; a 0.6.0 e a 0.7.0 foram escritas com o Claude Opus 5.6. Fernando definiu o que o app deveria fazer, testou cada
 versão no aparelho e relatou o que estava errado. O projeto não é afiliado à Huawei nem à Anthropic.
 
 ## Recursos
@@ -68,6 +68,13 @@ versão no aparelho e relatou o que estava errado. O projeto não é afiliado à
 - Modos Voz, Voz e ritmo, Velocidade e Manual. Começa junto com a gravação. Roteiros com busca, pastas, favoritos e versões
   anteriores; importa texto, Markdown, Word (.docx) e PDF.
 
+**Ver na TV**
+- A imagem limpa da câmera numa TV com o [FG Launcher](https://maisumfernando.github.io/fg-launcher/), pelo Wi-Fi: com o look e o
+  recorte, sem grade nem avisos. Serve para se enquadrar gravando com a câmera traseira.
+- Em tela cheia ou numa janela pequena por cima de outros aplicativos da TV. Pelo controle remoto dá para gravar, parar, trocar o
+  look e espelhar a imagem.
+- O som do microfone, só para quem está de fone na TV. A gravação não muda em nada.
+
 **Organização e ajuda**
 - Projetos (nome nos arquivos e um álbum por projeto), galeria própria e álbum privado fora da galeria do celular.
 - Comandos de voz sem internet ("gravar vídeo", "parar gravação", "tirar foto" e outros).
@@ -77,17 +84,17 @@ versão no aparelho e relatou o que estava errado. O projeto não é afiliado à
 
 | | |
 |---|---|
-| Versão do código | **0.6.0** |
+| Versão do código | **0.7.0** |
 | APK publicado | 0.5.5-beta, a última versão assinada |
 | Android | 10 ou mais novo (API 29) |
 | Processador | 64 bits ARM (`arm64-v8a`) |
 | Testado em | Huawei Pura 80 Pro (LMR-LX9), Android 12 |
 | Não testado | Qualquer outro aparelho |
 | Serviços do Google | Não usa |
-| Internet | O app não declara a permissão de internet |
+| Internet | Não usa. A permissão existe só para mostrar a câmera numa TV da mesma rede |
 
 A 0.6.0 foi testada com os testes automáticos, no emulador e, num pacote de teste, no Pura 80 Pro. As correções feitas a partir desse
-teste estão no [histórico](CHANGELOG.md).
+teste estão no [histórico](CHANGELOG.md). Ver na TV, da 0.7.0, passou nos testes automáticos e no emulador; no aparelho, ainda não.
 
 ### Limitações e problemas conhecidos
 
@@ -119,7 +126,7 @@ teste estão no [histórico](CHANGELOG.md).
 > cima uma cópia assinada por outra pessoa.
 
 <!-- aviso-versao -->
-> O código e esta página já são da 0.6.0. O APK para baixar ainda é o da 0.5.5, até a versão nova ser assinada.
+> O código e esta página já são da 0.7.0. O APK para baixar ainda é o da 0.5.5, até a versão nova ser assinada.
 <!-- /aviso-versao -->
 
 1. Baixe o `FGCine-<versão>.apk` na [página de versões](../../releases) (ou pela [página do app](https://maisumfernando.github.io/fg-cine/)).
@@ -167,6 +174,7 @@ como asset. O arquivo `device_overrides/huawei_lmr-lx9.json` guarda o que foi me
 | `core/color` | Looks e LUTs |
 | `core/capabilities` | Sonda de capacidades e perfil do aparelho |
 | `core/ml` | Recorte de pessoas e sorriso (TensorFlow Lite) |
+| `core/monitor` | Conexão cifrada com a TV e o codificador da imagem que vai para ela |
 | `core/storage`, `core/thermal`, `core/help` | Arquivos, calor e bateria, catálogo de ajuda |
 | `designsystem` | Cores, fontes, componentes e ícones |
 
@@ -183,8 +191,8 @@ problemas e sugestões são bem-vindos nas issues. Detalhes em [CONTRIBUTING.md]
 
 ## Privacidade
 
-O app não declara a permissão de internet: o Android não o deixa abrir conexões de rede. Fotos, vídeos, roteiros e relatórios
-ficam no celular. Detalhes em [PRIVACIDADE.md](PRIVACIDADE.md).
+Sem conta, sem servidor e sem coleta. Fotos, vídeos, roteiros e relatórios ficam no celular. Só sai dele a imagem da câmera, cifrada,
+para uma TV da sua rede que você autorizou. Detalhes em [PRIVACIDADE.md](PRIVACIDADE.md).
 
 ## Licença
 

@@ -41,6 +41,10 @@ object TvLink {
     const val PORT = 8767
     const val SERVICE = "_fglauncher._tcp"
 
+    /** Quanto pode ficar guardado na saída do celular e na entrada da TV: juntos, uns dois décimos de segundo de imagem. */
+    const val SEND_ROOM = 64 * 1024
+    const val RECEIVE_ROOM = 128 * 1024
+
     /** A pergunta que o celular grita na rede e o começo da resposta da TV. */
     const val CALL = "FGCINE1?"
     const val ANSWER = "FGTV1"
@@ -262,6 +266,8 @@ object Greeting {
     private fun prepare(socket: Socket) {
         socket.tcpNoDelay = true
         socket.soTimeout = PATIENCE_MS
+        // O sistema guardaria megabytes à espera da rede, que chegariam atrasados. O que não cabe aqui, a fila do celular descarta.
+        runCatching { socket.sendBufferSize = TvLink.SEND_ROOM }
     }
 
     private fun newKeys(): KeyPair = KeyPairGenerator.getInstance("EC").run { initialize(ECGenParameterSpec("secp256r1")); generateKeyPair() }
