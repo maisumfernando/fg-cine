@@ -12,7 +12,9 @@ Bibliotecas, fontes e modelos de código aberto no APK.
 | JNA 5.18.1 (vem com o Vosk) | Ponte para a biblioteca nativa do Vosk | Apache 2.0 (o JNA também é oferecido sob LGPL 2.1; o app usa a opção Apache) |
 | Modelo `vosk-model-small-pt-0.3` (Alpha Cephei) | Português falado, dentro do APK | Apache 2.0 (`modelos/vosk/LEIA-ME.txt`) |
 | PdfBox-Android 2.0.27.0 (`com.tom-roush:pdfbox-android`) | Ler o texto de roteiros em PDF | Apache 2.0 |
+| TensorFlow Lite 2.16.1 (Google) | Rodar os modelos de imagem no celular | Apache 2.0 |
+| Modelos `selfie_segmentation` e `face_landmark` do MediaPipe 0.8.9 (Google) | Desfoque do retrato e foto no sorriso, dentro do APK | Apache 2.0 (`core/ml/README.md`) |
 | Inter | Fonte dos textos | SIL Open Font License 1.1 (`designsystem/fonts-licencas/OFL-inter.txt`) |
-| JetBrains Mono | Fonte dos números do HUD | SIL Open Font License 1.1 (`designsystem/fonts-licencas/OFL-jetbrains.txt`) |
+| JetBrains Mono | Fonte do tempo de gravação e das medidas | SIL Open Font License 1.1 (`designsystem/fonts-licencas/OFL-jetbrains.txt`) |
 
 Os looks de cor embutidos foram feitos para o FG Cine, com nomes próprios. Nenhuma LUT de terceiros, nome ou logotipo de marca está incluído: tabelas `.cube` de outras fontes entram só por importação feita por quem usa o app. Nada depende dos serviços Google, e o reconhecimento de voz funciona sem internet.

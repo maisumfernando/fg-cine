@@ -43,9 +43,33 @@ object TextureMath {
         )
     }
 
+    /**
+     * A mesma imagem com a primeira linha embaixo. A GPU lê os pixels de baixo para cima: desenhada assim, a leitura
+     * já sai na ordem de um arquivo de imagem.
+     */
+    fun upsideDown(matrix: FloatArray): FloatArray = matrix.copyOf().also {
+        it[12] = matrix[12] + matrix[4]
+        it[13] = matrix[13] + matrix[5]
+        it[4] = -matrix[4]
+        it[5] = -matrix[5]
+    }
+
     /** De um toque no visor (x para a direita, y para baixo, de 0 a 1) ao ponto no quadro do sensor. */
     fun viewToSensor(rotationDegrees: Int, mirror: Boolean, x: Float, y: Float, cropS: Float = 1f, cropT: Float = 1f): Pair<Float, Float> =
         mapCropped(rotationDegrees, mirror, cropS, cropT, x, 1f - y)
+
+    /** O caminho inverso de [viewToSensor]: de um ponto do quadro do sensor ao lugar dele no visor. */
+    fun sensorToView(rotationDegrees: Int, mirror: Boolean, sx: Float, sy: Float, cropS: Float = 1f, cropT: Float = 1f): Pair<Float, Float> {
+        val s = 0.5f + (sx - 0.5f) / cropS
+        val t = 0.5f + (sy - 0.5f) / cropT
+        val (dx, dy) = when (((rotationDegrees % 360) + 360) % 360) {
+            90 -> 1f - t to s
+            180 -> 1f - s to 1f - t
+            270 -> t to 1f - s
+            else -> s to t
+        }
+        return (if (mirror) 1f - dx else dx) to dy
+    }
 
     /** Rotação gravada no arquivo, conforme a documentação de SENSOR_ORIENTATION. */
     fun recordingRotation(sensorOrientation: Int, deviceOrientation: Int, isFront: Boolean): Int {

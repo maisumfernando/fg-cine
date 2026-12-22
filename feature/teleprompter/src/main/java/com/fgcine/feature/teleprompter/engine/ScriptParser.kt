@@ -191,6 +191,22 @@ object ScriptParser {
         return Script(tokens, reweightFrequent(words), sections)
     }
 
+    /** O começo do que vai ser lido, sem títulos, comentários nem marcações: é por ele que se reconhece um roteiro na lista. */
+    fun preview(text: String, max: Int = 160): String {
+        val out = StringBuilder()
+        for (line in text.lineSequence()) {
+            val trimmed = line.trim()
+            if (trimmed.startsWith("#")) continue
+            val at = commentStart(trimmed)
+            val spoken = markers.replace(if (at >= 0) trimmed.substring(0, at) else trimmed, " ").replace("**", "").replace(Regex("\\s+"), " ").trim()
+            if (spoken.isEmpty()) continue
+            if (out.isNotEmpty()) out.append(' ')
+            out.append(spoken)
+            if (out.length >= max) break
+        }
+        return out.toString().ifEmpty { text.replace(Regex("\\s+"), " ").trim() }.take(max)
+    }
+
     private val stopwordKeys = stopwords.map { PtNormalizer.stripAccents(it) }.toSet()
 
     /** "//" que começa um comentário: no início ou depois de espaço, e não num endereço como https://. */

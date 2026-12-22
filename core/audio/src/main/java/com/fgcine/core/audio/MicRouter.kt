@@ -11,10 +11,10 @@ import android.os.Looper
 import kotlinx.coroutines.delay
 
 enum class MicKind(val shortLabel: String, val label: String) {
-    INTERNAL("INT", "microfone do celular"),
+    INTERNAL("Celular", "microfone do celular"),
     USB("USB", "microfone USB"),
-    WIRED("FIO", "microfone com fio"),
-    BLUETOOTH("BT", "microfone Bluetooth"),
+    WIRED("Com fio", "microfone com fio"),
+    BLUETOOTH("Bluetooth", "microfone Bluetooth"),
 }
 
 /** Uma entrada de som ligada ao aparelho. */

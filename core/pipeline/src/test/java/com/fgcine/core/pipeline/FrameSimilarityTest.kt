@@ -57,4 +57,28 @@ class FrameSimilarityTest {
         val noisy = FloatArray(n * n) { random.nextFloat() * 255f }
         assertEquals(ImageVerdict.CORROMPIDA, FrameSimilarity.judge(0, flat, noisy, n).verdict)
     }
+
+    @Test
+    fun aTighterFrameIsStillTheSameScene() {
+        val wide = scene()
+        for (zoom in listOf(1.12, 1.35, 1.7)) {
+            val file = FrameSimilarity.closer(wide, n, zoom)
+            val check = FrameSimilarity.judge(0, wide, file, n)
+            assertEquals("zoom $zoom", ImageVerdict.CONFERE, check.verdict)
+            assertEquals(zoom, check.zoom, 0.06)
+        }
+        // O contrário também: o arquivo mostra mais do que o visor.
+        val check = FrameSimilarity.judge(0, FrameSimilarity.closer(wide, n, 1.5), wide, n)
+        assertEquals(ImageVerdict.CONFERE, check.verdict)
+        assertEquals(1 / 1.5, check.zoom, 0.04)
+    }
+
+    @Test
+    fun aDifferentSceneIsNotSavedByTheZoom() {
+        val other = FloatArray(n * n) { i -> if ((i / n / 3 + i % n / 5) % 2 == 0) 30f else 210f }
+        assertTrue(FrameSimilarity.judge(0, scene(), other, n).verdict != ImageVerdict.CONFERE)
+        // Meia imagem certa e meia estragada: é assim que um quadro corrompido costuma sair.
+        val half = scene().also { values -> for (i in n * n / 2 until n * n) values[i] = if (i % 2 == 0) 240f else 10f }
+        assertTrue(FrameSimilarity.judge(0, scene(), half, n).verdict != ImageVerdict.CONFERE)
+    }
 }

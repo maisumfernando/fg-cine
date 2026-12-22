@@ -48,6 +48,26 @@ object VideoClock {
     }
 
     /**
+     * Em que relógio os carimbos da câmera estão de verdade: no que conta o sono do aparelho ou no que não conta. Há
+     * câmeras que declaram um e usam o outro. Acreditar na declaração faria a gravação esperar quadros que parecem do
+     * passado, ou deixaria o som longe da imagem pelo tempo que o aparelho dormiu.
+     * @param latestNs o carimbo do último quadro que a câmera entregou; zero se ainda não houve nenhum.
+     * @return verdadeiro para o relógio que conta o sono.
+     */
+    fun isBootTime(latestNs: Long, nowBootNs: Long, nowMonoNs: Long, declared: Boolean): Boolean {
+        // Aparelho que quase não dormiu: os dois relógios marcam o mesmo, e tanto faz.
+        if (latestNs <= 0L || nowBootNs - nowMonoNs < CLOCKS_APART_NS) return declared
+        // Um quadro acabou de chegar: no relógio dele, ele é de há pouco.
+        val boot = nowBootNs - latestNs in -FUTURE_SLACK_NS..RECENT_NS
+        val mono = nowMonoNs - latestNs in -FUTURE_SLACK_NS..RECENT_NS
+        return if (boot == mono) declared else boot
+    }
+
+    private const val CLOCKS_APART_NS = 100_000_000L
+    private const val FUTURE_SLACK_NS = 50_000_000L
+    private const val RECENT_NS = 2_000_000_000L
+
+    /**
      * O que se mediu de um clipe pronto, em microssegundos. -1 = não medido.
      * @param videoUs do primeiro ao último quadro no arquivo.
      * @param stampUs do primeiro ao último quadro mandado ao codificador, pelos carimbos da câmera.
@@ -77,19 +97,19 @@ object VideoClock {
             if (abs(drift) > maxOf(SYNC_LIMIT_US, (spans.wallUs * SPEED_LIMIT).toLong())) {
                 val percent = "%.1f".format(java.util.Locale.ROOT, abs(drift) * 100.0 / spans.wallUs).replace('.', ',')
                 val how = if (drift < 0) "mais rápida" else "mais lenta"
-                return "ATENÇÃO: a imagem deste clipe ficou $percent% $how que o tempo real " +
+                return "A imagem deste vídeo ficou $percent% $how que o tempo real " +
                     "(${seconds(spans.stampUs)} de imagem para ${seconds(spans.wallUs)} de gravação). O som pode não acompanhar."
             }
         }
         if (!spans.hasAudio) return null
-        if (spans.audioFirstUs < 0) return "ATENÇÃO: este clipe ficou sem som no arquivo."
+        if (spans.audioFirstUs < 0) return "Este vídeo ficou sem som no arquivo."
         if (spans.audioFirstUs > SYNC_LIMIT_US) {
-            return "ATENÇÃO: o som deste clipe começa ${seconds(spans.audioFirstUs)} depois da imagem. Confira a sincronia antes de usar."
+            return "O som deste vídeo começa ${seconds(spans.audioFirstUs)} depois da imagem. Confira a sincronia antes de usar."
         }
         val end = spans.audioEndUs - spans.videoUs
         if (abs(end) > SYNC_LIMIT_US) {
             val how = if (end > 0) "depois" else "antes"
-            return "ATENÇÃO: o som deste clipe termina ${seconds(abs(end))} $how da imagem. Confira a sincronia antes de usar."
+            return "O som deste vídeo termina ${seconds(abs(end))} $how da imagem. Confira a sincronia antes de usar."
         }
         return null
     }

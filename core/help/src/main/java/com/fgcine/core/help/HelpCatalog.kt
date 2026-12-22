@@ -139,6 +139,27 @@ object HelpIds {
     const val VIDEO_EXPOSURE = "video.exposure"
     const val CAMERA_PERMISSION = "camera.permission"
     const val GALLERY_VIDEO = "gallery.video"
+    const val CAMERA_PANEL = "camera.panel"
+    const val CAMERA_ZOOM = "camera.zoom"
+    const val CAMERA_LEVEL = "camera.level"
+    const val CAMERA_DATA = "camera.data"
+    const val VIDEO_PAUSE = "video.pause"
+    const val VIDEO_SNAPSHOT = "video.snapshot"
+    const val VIDEO_SEARCH = "video.search"
+    const val PHOTO_HIGH_RES = "photo.high_res"
+    const val PHOTO_SMILE = "photo.smile"
+    const val PHOTO_MIRROR = "photo.mirror"
+    const val PHOTO_SOUND = "photo.sound"
+    const val PHOTO_STAMP = "photo.stamp"
+    const val PORTRAIT_BLUR = "portrait.blur"
+    const val LIGHT_SCENE = "light.scene"
+    const val SLOW_SPEED = "slow.speed"
+    const val LAPSE_SPEED = "lapse.speed"
+    const val SOUND_METER = "sound.meter"
+    const val SOUND_GAIN = "sound.gain"
+    const val SOUND_WIND = "sound.wind"
+    const val SETTINGS_RESET = "settings.reset"
+    const val PROMPTER_TOGETHER = "prompter.together"
 
     val all = listOf(
         PROBE_RUN, PROBE_SHARE, PROBE_SUMMARY, PROBE_PARTIAL, PROBE_CLEAR_SKIPS, PROBE_BACK,
@@ -158,5 +179,8 @@ object HelpIds {
         VIDEO_STANDBY, LENS_MACRO, MACRO_AUTO, CAMERA_ASPECT, PRO_TARGET, VOICE_COMMANDS, VOICE_COMMANDS_TUTORIAL,
         PHOTO_NATURAL, VIDEO_LOG, VIDEO_LOG_VIEW, PROJECT_NAME, CAPTURE_DESTINATION, GALLERY_VIEWER, GALLERY_ALBUM, GALLERY_VISIBILITY,
         VIDEO_FLASH, VIDEO_EXPOSURE, CAMERA_PERMISSION, GALLERY_VIDEO,
+        CAMERA_PANEL, CAMERA_ZOOM, CAMERA_LEVEL, CAMERA_DATA, VIDEO_PAUSE, VIDEO_SNAPSHOT, VIDEO_SEARCH, PHOTO_HIGH_RES, PHOTO_SMILE,
+        PHOTO_MIRROR, PHOTO_SOUND, PHOTO_STAMP, PORTRAIT_BLUR, LIGHT_SCENE, SLOW_SPEED, LAPSE_SPEED, SOUND_METER, SOUND_GAIN,
+        SOUND_WIND, SETTINGS_RESET, PROMPTER_TOGETHER,
     )
 }

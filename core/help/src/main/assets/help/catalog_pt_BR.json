@@ -72,10 +72,10 @@
   {
     "id": "video.record",
     "nome": "Gravar",
-    "resumo": "Começa e termina a gravação do vídeo.",
-    "para_que_serve": "Grava com os ajustes escolhidos. A borda da tela fica vermelha enquanto grava, e cada início e fim tem uma vibração diferente. O arquivo só aparece na galeria depois de fechado, para nunca ficar um clipe pela metade.",
-    "quando_usar": "Sempre que for gravar. O vídeo sai deitado ou em pé conforme você segura o celular ao começar.",
-    "quando_evitar": "Não gire o celular esperando a imagem girar junto no meio da tomada: a orientação fica definida no início.",
+    "resumo": "Começa e termina o vídeo.",
+    "para_que_serve": "A borda da imagem fica vermelha enquanto grava. O arquivo é guardado aos poucos: se a bateria acabar ou o app fechar, o que já foi gravado é recuperado na próxima vez que ele abrir.",
+    "quando_usar": "Os botões de volume também gravam, menos no teleprompter.",
+    "quando_evitar": "Não feche o app logo depois de parar uma gravação longa: ele ainda está conferindo o arquivo.",
     "nivel": "basico",
     "relacionados": [
       "video.resolution",
@@ -84,11 +84,11 @@
   },
   {
     "id": "video.lens",
-    "nome": "Lentes",
-    "resumo": "Troca entre as lentes traseiras.",
-    "para_que_serve": "0.6× é a ultra-angular, 1× é a principal e a maior é a teleobjetiva. Também dá para fazer pinça no visor para um zoom contínuo.",
-    "quando_usar": "Ultra-angular para mostrar o ambiente, principal para a melhor imagem, tele para aproximar sem chegar perto.",
-    "quando_evitar": "A ultra-angular é uma câmera separada: para trocar para ela, pare a gravação. Zoom digital entre as lentes perde detalhe; a principal tem a melhor imagem.",
+    "nome": "Lentes e zoom",
+    "resumo": "Cada botão é uma lente de verdade ou um recorte dela.",
+    "para_que_serve": "Toque para ir direto a uma lente. Toque de novo na que está em uso, ou arraste sobre os botões, para abrir a régua do zoom.",
+    "quando_usar": "Use a mais aberta para ambientes e a mais fechada para o que está longe.",
+    "quando_evitar": "Gravando, a lente mais aberta não pode ser trocada: ela é uma câmera separada, e a troca cortaria o vídeo.",
     "nivel": "basico",
     "relacionados": [
       "video.flip"
@@ -108,20 +108,20 @@
   },
   {
     "id": "video.gallery",
-    "nome": "Último clipe",
-    "resumo": "Abre o último vídeo gravado.",
-    "para_que_serve": "Mostra o clipe mais recente no reprodutor do aparelho, para conferir imagem e som. A galeria própria do FG Cine chega em uma fase seguinte.",
-    "quando_usar": "Logo depois de gravar, para conferir antes de seguir para a próxima tomada.",
-    "quando_evitar": "Só aparece algo depois da primeira gravação desta sessão.",
+    "nome": "Última captura",
+    "resumo": "Abre a foto ou o vídeo mais novo.",
+    "para_que_serve": "De lá dá para ver tudo o que o app fez. O arco em volta gira enquanto uma foto está sendo finalizada.",
+    "quando_usar": "Para conferir a tomada antes de sair do lugar.",
+    "quando_evitar": "Gravando, no lugar dela fica o botão de pausar.",
     "nivel": "basico"
   },
   {
     "id": "video.settings",
-    "nome": "Ajustes de vídeo",
-    "resumo": "Abre as escolhas de gravação.",
-    "para_que_serve": "Reúne resolução, quadros por segundo, codec, qualidade, quadro-chave, estabilização e áudio. Só aparece o que a câmera em uso realmente faz.",
-    "quando_usar": "Antes de gravar, para escolher o formato. As escolhas ficam guardadas.",
-    "quando_evitar": "Durante a gravação os ajustes não mudam: pare primeiro.",
+    "nome": "Ajustes",
+    "resumo": "Tudo o que muda o jeito de a câmera trabalhar.",
+    "para_que_serve": "As páginas separam vídeo, foto, som, visor, comportamento e arquivos. À direita de cada linha está o que vale agora.",
+    "quando_usar": "Antes de um trabalho, para conferir formato, som e projeto.",
+    "quando_evitar": "Para trocas rápidas, o painel rápido é mais curto.",
     "nivel": "basico"
   },
   {
@@ -145,10 +145,10 @@
   {
     "id": "video.hud_format",
     "nome": "Formato em uso",
-    "resumo": "Resolução, quadros por segundo, codec e taxa de bits atuais.",
-    "para_que_serve": "Mostra de um jeito rápido como o próximo clipe vai sair. Exemplo: 4K 24p HEVC 80M é 4K a 24 quadros por segundo, em HEVC, a 80 megabits por segundo.",
-    "quando_usar": "Confira antes de gravar. Para mudar, use o botão de ajustes.",
-    "quando_evitar": "Não é uma medida: o que foi medido de verdade aparece em fps ao lado.",
+    "resumo": "Resolução e quadros por segundo, ou proporção e tamanho da foto.",
+    "para_que_serve": "Toque para trocar.",
+    "quando_usar": "Olhe antes de gravar: mudar depois é impossível.",
+    "quando_evitar": "Gravando, o formato não muda.",
     "nivel": "basico",
     "relacionados": [
       "video.hud_fps",
@@ -183,7 +183,7 @@
   {
     "id": "video.hud_temperature",
     "nome": "Temperatura",
-    "resumo": "Temperatura da bateria e nível de calor do sistema, de 0 a 6. N3 é o nível 3.",
+    "resumo": "A temperatura da bateria. Fica âmbar quando o celular está quente demais.",
     "para_que_serve": "Mostra o quanto o aparelho está quente. Com a opção Manter a taxa com calor desligada, a câmera do Pura 80 Pro entrega 30 fps no nível 1, 27 no nível 2, 24 no nível 3 e 20 no nível 4. Fica âmbar a partir do nível 2 e vermelho a partir do 4. O app avisa e nunca para a gravação sem avisar.",
     "quando_usar": "Olhe antes de uma tomada longa. Se já começar no nível 3, deixe o celular esfriar antes, sem capinha e fora do sol.",
     "quando_evitar": "Evite gravar longas tomadas com o celular carregando e no sol: é o pior caso para o calor.",
@@ -206,11 +206,11 @@
   },
   {
     "id": "video.hud_audio",
-    "nome": "Nível do áudio",
-    "resumo": "Mostra o volume dos dois canais enquanto grava.",
-    "para_que_serve": "Se as barras se mexem, o microfone está captando. O vermelho avisa que o som está alto demais e pode distorcer.",
-    "quando_usar": "Olhe no começo da tomada, principalmente ao falar para a câmera.",
-    "quando_evitar": "Não é o que vai soar no fim: controles de ganho e filtros chegam na fase de áudio.",
+    "nome": "Nível do som",
+    "resumo": "O volume que está entrando, dos dois lados.",
+    "para_que_serve": "Verde é bom, âmbar está alto e vermelho estourou. Toque para escolher o microfone e o volume.",
+    "quando_usar": "Fale no tom do vídeo e veja se a barra passa da metade.",
+    "quando_evitar": "Evite vermelho: o que estoura não se conserta depois.",
     "nivel": "basico"
   },
   {
@@ -325,9 +325,9 @@
     "id": "video.mic",
     "nome": "Microfone",
     "resumo": "De onde vem o som da gravação.",
-    "para_que_serve": "No Automático, um microfone USB ou com fio assume sozinho ao ser plugado, e o app avisa. Se ele for desligado, mesmo no meio da tomada, a gravação segue com o microfone do celular. Do celular ignora o que estiver plugado. Bluetooth usa o microfone do fone conectado.",
-    "quando_usar": "Deixe no Automático e plugue o microfone USB antes de gravar. Use Bluetooth quando o fone for o único microfone disponível.",
-    "quando_evitar": "Evite Bluetooth em voz para vídeo quando puder usar USB: costuma ter qualidade de chamada e um pequeno atraso. Faça uma palma no começo para conferir a sincronia.",
+    "para_que_serve": "No automático, um microfone plugado entra sozinho. O Bluetooth só é usado quando você escolhe.",
+    "quando_usar": "Confira antes de gravar: o nome do que está em uso aparece embaixo da escolha.",
+    "quando_evitar": "Bluetooth tem mais atraso e menos qualidade que um microfone com fio.",
     "nivel": "basico",
     "relacionados": [
       "video.hud_mic",
@@ -337,7 +337,7 @@
   {
     "id": "video.hud_mic",
     "nome": "Microfone em uso",
-    "resumo": "Qual microfone a gravação está usando: INT, USB, FIO ou BT.",
+    "resumo": "Qual microfone a gravação está usando.",
     "para_que_serve": "INT é o microfone do celular, USB é um microfone plugado na porta, FIO é um microfone com fio, BT é o microfone de um fone Bluetooth. Fica âmbar quando é um microfone externo.",
     "quando_usar": "Confira antes de gravar, principalmente depois de plugar ou tirar um microfone.",
     "quando_evitar": "Não mostra o volume: para isso, olhe as barras de nível durante a gravação.",
@@ -373,28 +373,28 @@
   {
     "id": "camera.mode",
     "nome": "Modos da câmera",
-    "resumo": "Escolhe entre Foto, Vídeo, Pro e Prompter.",
-    "para_que_serve": "Foto tira fotos. Vídeo grava. Pro grava com ISO, obturador, branco e foco manuais. Prompter mostra o roteiro perto da câmera frontal e acompanha a sua voz.",
-    "quando_usar": "Toque no nome do modo ou deslize para os lados na parte de baixo da tela.",
-    "quando_evitar": "Durante a gravação o modo não muda: pare antes.",
+    "resumo": "Cada modo prepara a câmera para um tipo de captura.",
+    "para_que_serve": "Toque num nome, arraste a fita ou deslize a imagem para o lado. Luz longa, Noite, Retrato e Foto fotografam. Vídeo, Teleprompter, Lenta e Time-lapse filmam. O Pro faz os dois, com os controles na mão.",
+    "quando_usar": "Escolha o modo antes de enquadrar.",
+    "quando_evitar": "Gravando, o modo não troca.",
     "nivel": "basico"
   },
   {
     "id": "photo.shutter",
-    "nome": "Tirar foto",
-    "resumo": "Tira uma foto no maior tamanho 4:3 que a câmera entrega sem recortar.",
-    "para_que_serve": "A foto sai com o look ativo, se houver, e vai para DCIM/FGCine/Fotos.",
-    "quando_usar": "Com o celular firme. Tocar no visor antes foca no ponto.",
-    "quando_evitar": "Em pouca luz, apoie o celular: o modo Foto não junta várias imagens como o app da Huawei.",
+    "nome": "Disparador",
+    "resumo": "Tira a foto.",
+    "para_que_serve": "O toque é aceito mesmo se a câmera ainda está se preparando. No modo Foto, segurar faz fotos em sequência até soltar. Os botões de volume também disparam.",
+    "quando_usar": "Segure para movimento: depois você escolhe a melhor.",
+    "quando_evitar": "Na foto noturna, não mexa o celular até o anel fechar.",
     "nivel": "basico"
   },
   {
     "id": "photo.timer",
     "nome": "Temporizador",
-    "resumo": "Espera alguns segundos antes de tirar a foto.",
-    "para_que_serve": "Dá tempo de entrar na foto ou de o celular parar de tremer depois do toque.",
-    "quando_usar": "Com o celular apoiado, em fotos de grupo ou com tripé.",
-    "quando_evitar": "Para momentos rápidos, deixe desligado.",
+    "resumo": "Espera alguns segundos antes da foto.",
+    "para_que_serve": "O anel do disparador mostra a contagem. Tocar de novo cancela.",
+    "quando_usar": "Para entrar na foto, ou para o celular apoiado parar de balançar.",
+    "quando_evitar": "Em cena que muda rápido.",
     "nivel": "basico"
   },
   {
@@ -436,19 +436,19 @@
   {
     "id": "video.looks",
     "nome": "Looks de cor",
-    "resumo": "Muda o caráter das cores do visor e do arquivo.",
-    "para_que_serve": "Cada look é uma receita de cor própria do app, inspirada em estilos de filme e de cinema. As miniaturas mostram a cena de agora com cada um. Com o celular em pé, eles ficam numa faixa embaixo; deitado, numa tira estreita do lado do disparador, para a imagem continuar à vista. Também dá para importar LUTs .cube baixadas por você.",
-    "quando_usar": "Para dar uma identidade ao vídeo já na gravação.",
-    "quando_evitar": "Se for corrigir a cor na edição, grave no Natural: um look forte é difícil de desfazer.",
+    "resumo": "Muda o caráter das cores.",
+    "para_que_serve": "A imagem já mostra como vai ficar, e cada miniatura é a cena de agora. Segure o olho para comparar com a imagem natural.",
+    "quando_usar": "Para dar o mesmo jeito a todos os vídeos de um trabalho.",
+    "quando_evitar": "Se você vai tratar a cor na edição, grave em log.",
     "nivel": "basico"
   },
   {
     "id": "video.look_strength",
-    "nome": "Intensidade do look",
+    "nome": "Força do look",
     "resumo": "Mistura o look com a imagem natural.",
-    "para_que_serve": "Em 100% o look aparece inteiro; em 50%, metade do efeito.",
-    "quando_usar": "Quando o look é forte demais para a cena.",
-    "quando_evitar": "Nada a evitar.",
+    "para_que_serve": "Em 100% o look entra inteiro; em 0% a imagem é a da câmera.",
+    "quando_usar": "Entre 40% e 70% costuma ficar mais discreto.",
+    "quando_evitar": "Muito baixo, talvez você queira outro look.",
     "nivel": "basico"
   },
   {
@@ -518,9 +518,9 @@
     "id": "open.diagnostics",
     "nome": "Autodiagnóstico",
     "resumo": "O app testa a si mesmo e gera um relatório.",
-    "para_que_serve": "Grava em cada formato e confere se a imagem do arquivo é a que a câmera viu, se a taxa, o som, a rotação e a cor estão certos, abre cada câmera e testa os microfones. O relatório fica em Documents/FGCine/Diagnostico.",
-    "quando_usar": "Depois de instalar uma versão nova, ou se algo parecer errado. Leva de 2 a 4 minutos.",
-    "quando_evitar": "Com o celular muito quente: o teste para sozinho no nível de calor 5.",
+    "para_que_serve": "Grava em cada formato, fotografa em cada modo e confere cada arquivo. Também procura formatos que a câmera não anuncia.",
+    "quando_usar": "Depois de instalar, depois de atualizar o celular, ou quando algo sair errado.",
+    "quando_evitar": "Com o celular quente ou com pouca bateria: leva de 5 a 10 minutos.",
     "nivel": "basico"
   },
   {
@@ -543,11 +543,11 @@
   },
   {
     "id": "gallery.item",
-    "nome": "Abrir foto ou clipe",
-    "resumo": "Mostra o arquivo em tela cheia.",
-    "para_que_serve": "Fotos abrem no próprio app; clipes abrem no reprodutor do celular. As informações da gravação aparecem junto.",
-    "quando_usar": "Para conferir uma tomada.",
-    "quando_evitar": "Nada a evitar.",
+    "nome": "Fotos e vídeos",
+    "resumo": "Toque abre em tela cheia. Segurar começa a escolher vários.",
+    "para_que_serve": "Com vários escolhidos dá para enviar, tornar privado ou apagar de uma vez.",
+    "quando_usar": "Para limpar as tomadas que não valeram.",
+    "quando_evitar": "Apagar não tem volta: confira os escolhidos antes.",
     "nivel": "basico"
   },
   {
@@ -570,20 +570,20 @@
   },
   {
     "id": "prompter.play",
-    "nome": "Seguir ou pausar",
-    "resumo": "Liga ou pausa o teleprompter.",
-    "para_que_serve": "No modo Voz, o texto anda quando você fala. Em Velocidade, anda sozinho. Tocar no texto também pausa e retoma.",
-    "quando_usar": "Antes de começar a ler.",
-    "quando_evitar": "Nada a evitar.",
+    "nome": "Começar ou pausar o texto",
+    "resumo": "Liga e pausa a leitura.",
+    "para_que_serve": "Com “Rolar junto com a gravação” ligado, o botão de gravar já faz isso.",
+    "quando_usar": "Para ensaiar sem gravar.",
+    "quando_evitar": "Gravando, tocar aqui pausa só o texto. O vídeo continua.",
     "nivel": "basico"
   },
   {
     "id": "prompter.mode",
-    "nome": "Modo de rolagem",
-    "resumo": "Como o texto anda.",
-    "para_que_serve": "Voz segue a palavra que você fala. Voz + ritmo não para nas pausas curtas de respiração. Velocidade anda em palavras por minuto. Manual anda por toque, botão de volume ou controle Bluetooth.",
-    "quando_usar": "Voz para falar para a câmera com naturalidade.",
-    "quando_evitar": "Se outro app estiver usando o microfone, a Voz não funciona: use Velocidade ou Manual.",
+    "nome": "Como o texto anda",
+    "resumo": "Pela voz, pela voz e ritmo, por velocidade ou à mão.",
+    "para_que_serve": "Pela voz, o texto acompanha o que você lê e espera quando você para. Embaixo do nome aparece se o app está ouvindo, seguindo ou esperando.",
+    "quando_usar": "Voz para ler e improvisar. Velocidade para lugares barulhentos.",
+    "quando_evitar": "Voz com música alta por perto: o reconhecimento se perde.",
     "nivel": "basico"
   },
   {
@@ -625,10 +625,10 @@
   {
     "id": "prompter.position",
     "nome": "Posição do texto",
-    "resumo": "Onde fica a coluna de texto.",
-    "para_que_serve": "Perto da câmera coloca a linha de leitura logo abaixo da lente frontal, para o olhar parecer direto.",
-    "quando_usar": "Perto da câmera para gravar com a frontal.",
-    "quando_evitar": "Com espelho de teleprompter, use o centro.",
+    "resumo": "Na lente, no centro, à esquerda ou à direita.",
+    "para_que_serve": "Na lente, a linha que você lê fica encostada na câmera frontal, e o olhar parece ir para quem assiste.",
+    "quando_usar": "Na lente, para falar com a câmera.",
+    "quando_evitar": "No centro o texto é mais confortável, mas dá para notar que você está lendo.",
     "nivel": "basico"
   },
   {
@@ -678,11 +678,11 @@
   },
   {
     "id": "script.new",
-    "nome": "Novo roteiro",
-    "resumo": "Cria um roteiro em branco.",
-    "para_que_serve": "Escreva ou cole o texto. Use **palavra** para ênfase, [PAUSA], [RESPIRA], [CORTE], [OLHE AQUI], // para comentário e # para título de seção.",
-    "quando_usar": "Para roteiros novos.",
-    "quando_evitar": "Nada a evitar.",
+    "nome": "Adicionar roteiro",
+    "resumo": "Escreve, cola ou importa um texto.",
+    "para_que_serve": "O roteiro fica guardado no celular e pode ser usado no teleprompter na hora.",
+    "quando_usar": "Cole do seu editor para não digitar no celular.",
+    "quando_evitar": "Imagens e tabelas do arquivo não vêm: só o texto.",
     "nivel": "basico"
   },
   {
@@ -705,11 +705,11 @@
   },
   {
     "id": "script.open",
-    "nome": "Abrir roteiro",
-    "resumo": "Escolhe este roteiro para o teleprompter.",
-    "para_que_serve": "O roteiro aparece no modo Prompter da câmera, com a duração estimada pelo seu ritmo.",
-    "quando_usar": "Antes de gravar.",
-    "quando_evitar": "Nada a evitar.",
+    "nome": "Usar no teleprompter",
+    "resumo": "Escolhe este roteiro e abre a câmera.",
+    "para_que_serve": "O texto escolhido fica no teleprompter até você trocar.",
+    "quando_usar": "Tocar no roteiro da lista faz o mesmo.",
+    "quando_evitar": "Trocar de roteiro recomeça a leitura do início.",
     "nivel": "basico"
   },
   {
@@ -813,11 +813,11 @@
   },
   {
     "id": "video.standby",
-    "nome": "Câmera em espera",
-    "resumo": "Depois de 3 minutos parada, a câmera desliga até um toque. Pode ser desligado nos ajustes.",
-    "para_que_serve": "Com o app aberto e ninguém mexendo, a câmera continua trabalhando e esquentando o celular. Em espera, ela para; um toque em qualquer lugar volta na hora.",
-    "quando_usar": "Funciona sozinho. Não acontece durante a gravação nem no teleprompter.",
-    "quando_evitar": "Se for deixar o celular parado no tripé esperando a cena, desligue em Ajustes > Tela e ferramentas > Câmera em espera, ou toque na tela de vez em quando.",
+    "nome": "Descanso da câmera",
+    "resumo": "Depois de três minutos parada, a câmera desliga até um toque.",
+    "para_que_serve": "Câmera aberta esquenta e gasta bateria, mesmo sem gravar.",
+    "quando_usar": "Deixe ligado se você costuma esquecer a câmera aberta.",
+    "quando_evitar": "Desligue se o celular fica num tripé à espera de um disparo pelos botões.",
     "nivel": "basico"
   },
   {
@@ -932,9 +932,9 @@
     "id": "gallery.album",
     "nome": "Álbuns",
     "resumo": "A galeria separada por projeto.",
-    "para_que_serve": "Cada projeto vira um álbum. O álbum Geral junta o que foi gravado sem projeto. Num álbum, dá para publicar ou tornar privado tudo de uma vez.",
-    "quando_usar": "Para achar o material de um trabalho específico.",
-    "quando_evitar": "Mover um álbum inteiro pode levar tempo: espere terminar antes de fechar o app.",
+    "para_que_serve": "Cada projeto escolhido nos ajustes da câmera vira um álbum. Toque no nome da galeria para trocar.",
+    "quando_usar": "Um projeto por trabalho mantém tudo junto.",
+    "quando_evitar": "Mudar o nome do projeto no meio do trabalho divide as capturas em dois álbuns.",
     "nivel": "basico"
   },
   {
@@ -949,28 +949,28 @@
   {
     "id": "video.flash",
     "nome": "Flash e luz",
-    "resumo": "No vídeo, liga a luz contínua. Na foto, escolhe entre desligado, automático, ligado e luz contínua.",
-    "para_que_serve": "A luz do celular ilumina o que está perto (até uns 2 metros). No vídeo ela fica acesa enquanto você quiser. Na foto: A dispara só em cena escura; ligado dispara sempre; L deixa a luz acesa o tempo todo, boa para macro. A luz acende um instante antes da foto para a exposição e o foco se acertarem com ela.",
-    "quando_usar": "Em ambiente escuro, com o assunto perto. A luz contínua ajuda a focar de perto.",
-    "quando_evitar": "A luz acesa esquenta o aparelho e gasta bateria. Em vidro, espelho ou tela, ela aparece refletida. A câmera frontal não tem flash.",
+    "resumo": "No vídeo, a luz contínua. Na foto, desligado, automático ou ligado.",
+    "para_que_serve": "Na câmera frontal, que não tem flash, a tela inteira acende na hora da foto.",
+    "quando_usar": "No automático, o flash só dispara quando a cena está escura.",
+    "quando_evitar": "Perto demais do rosto, a luz estoura a pele.",
     "nivel": "basico"
   },
   {
     "id": "video.exposure",
     "nome": "Clarear ou escurecer",
-    "resumo": "Depois de tocar no visor para focar, arraste o dedo para cima ou para baixo.",
-    "para_que_serve": "Com o quadrado do foco na tela, arrastar para cima clareia a imagem e para baixo escurece (compensação de exposição). O sol ao lado do quadrado mostra quanto. O selo EV fica no visor enquanto o ajuste valer: toque nele para voltar a zero.",
-    "quando_usar": "Em contraluz, neve, palco ou qualquer cena em que o automático erra o brilho. Junto com o toque longo (trava de foco e exposição), o ajuste fica fixo.",
-    "quando_evitar": "Com ISO ou obturador manuais no modo Pro, quem manda são eles: este ajuste não tem efeito.",
+    "resumo": "Ajusta a luz da imagem com o dedo.",
+    "para_que_serve": "Toque na imagem para focar, depois arraste para cima ou para baixo. O sol ao lado do foco mostra quanto. Apontar o celular para outro lugar volta ao automático.",
+    "quando_usar": "Contra a luz, ou quando o automático deixou o rosto escuro.",
+    "quando_evitar": "Se a cena toda está fora, use o Pro.",
     "nivel": "basico"
   },
   {
     "id": "camera.permission",
     "nome": "Permissões da câmera",
-    "resumo": "Sem a permissão da câmera não há imagem; sem a do microfone, o vídeo sai mudo.",
-    "para_que_serve": "O Android só entrega a câmera e o microfone a apps que você autorizou. O FG Cine pede as duas ao abrir. Se você negou, o botão Permitir pede de novo; se o Android não perguntar mais, ele abre a tela do app nos ajustes do celular, onde dá para liberar em Permissões.",
-    "quando_usar": "Sempre que o visor estiver preto com este aviso, ou aparecer SEM SOM no alto do visor.",
-    "quando_evitar": "Nada é gravado nem enviado sem você apertar o disparador: as permissões só deixam o app funcionar.",
+    "resumo": "Sem a permissão da câmera não há imagem. Sem a do microfone, o vídeo sai mudo.",
+    "para_que_serve": "Se o Android não perguntar mais, o botão abre os ajustes do celular, onde ela é liberada.",
+    "quando_usar": "Na primeira vez que o app abre, ou depois de negar sem querer.",
+    "quando_evitar": "Para gravar mudo de propósito, negue só o microfone.",
     "nivel": "basico"
   },
   {
@@ -980,6 +980,195 @@
     "para_que_serve": "O vídeo toca dentro do FG Cine, sem abrir outro app. Toque na imagem para esconder ou mostrar os botões; o botão do meio pausa e continua; arraste a barra para ir a outro ponto. Deslizar para o lado passa para o arquivo seguinte e pausa o vídeo.",
     "quando_usar": "Para conferir a tomada logo depois de gravar.",
     "quando_evitar": "Para ver cor e nitidez com rigor, confira também no computador: a tela do celular engana.",
+    "nivel": "basico"
+  },
+  {
+    "id": "camera.panel",
+    "nome": "Painel rápido",
+    "resumo": "Os atalhos do que mais se liga e desliga com a câmera na mão.",
+    "para_que_serve": "Muda proporção, temporizador, grade, nível, som e as ferramentas do visor sem sair da imagem. Só mostra o que serve no modo de agora.",
+    "quando_usar": "Para trocar uma coisa rápida entre duas tomadas.",
+    "quando_evitar": "Para resolução, codec e projeto, use “Todos os ajustes”, no fim do painel.",
+    "nivel": "basico"
+  },
+  {
+    "id": "camera.zoom",
+    "nome": "Régua de zoom",
+    "resumo": "O zoom exato, de uma lente até a outra.",
+    "para_que_serve": "A régua corre com o dedo e marca onde fica cada lente. O valor escolhido fica parado no meio. Abre ao arrastar sobre os botões de zoom ou ao afastar dois dedos na imagem.",
+    "quando_usar": "Para acertar o enquadramento entre duas lentes, ou fazer um zoom lento gravando.",
+    "quando_evitar": "Evite passar muito da última lente: dali em diante é só recorte, e a imagem perde detalhe.",
+    "nivel": "basico"
+  },
+  {
+    "id": "camera.level",
+    "nome": "Nível",
+    "resumo": "Uma linha que mostra se o celular está reto.",
+    "para_que_serve": "Gira com o celular e fica verde quando o horizonte está certo. Não aparece na foto nem no vídeo.",
+    "quando_usar": "Em paisagem, arquitetura e no tripé.",
+    "quando_evitar": "Quando a inclinação é de propósito, ela só distrai.",
+    "nivel": "basico"
+  },
+  {
+    "id": "camera.data",
+    "nome": "Dados técnicos",
+    "resumo": "As medidas da câmera, com nome, sobre a imagem.",
+    "para_que_serve": "Mostra os quadros por segundo medidos de verdade, ISO, obturador, bateria, calor e quanto ainda cabe no celular. Fica âmbar quando algo merece atenção.",
+    "quando_usar": "Em gravação longa, ou para descobrir por que um vídeo não saiu como esperado.",
+    "quando_evitar": "No dia a dia: sem isso a imagem fica mais livre.",
+    "nivel": "avancado"
+  },
+  {
+    "id": "video.pause",
+    "nome": "Pausar a gravação",
+    "resumo": "Para e continua no mesmo arquivo.",
+    "para_que_serve": "A imagem e o som param de entrar no vídeo até você continuar. O resultado é um arquivo só, sem o trecho pausado.",
+    "quando_usar": "Para tirar um silêncio, uma interrupção ou uma troca de lugar sem juntar pedaços depois.",
+    "quando_evitar": "Para tomadas diferentes, pare e grave outra: dois arquivos dão mais liberdade na edição.",
+    "nivel": "basico"
+  },
+  {
+    "id": "video.snapshot",
+    "nome": "Foto durante o vídeo",
+    "resumo": "Tira uma foto sem parar de gravar.",
+    "para_que_serve": "Guarda o que está na imagem naquele instante, no tamanho do vídeo.",
+    "quando_usar": "Para ter a capa ou uma foto da cena enquanto grava.",
+    "quando_evitar": "Para uma foto na melhor qualidade, use o modo Foto: a do vídeo tem menos pontos.",
+    "nivel": "basico"
+  },
+  {
+    "id": "video.search",
+    "nome": "Procurar um formato",
+    "resumo": "O app descobre se a câmera grava o que ela não anuncia.",
+    "para_que_serve": "Há formatos que o celular só entrega a quem pede do jeito certo. O app tenta cada jeito, mede os quadros por segundo e grava um teste. Só libera se a imagem do teste for igual à que a câmera viu.",
+    "quando_usar": "Quando uma taxa aparece marcada com “testar”, como 4K a 60 na câmera frontal.",
+    "quando_evitar": "Com pouca luz ou o celular quente, o teste pode falhar sem culpa da câmera. Faça de novo depois.",
+    "nivel": "avancado"
+  },
+  {
+    "id": "photo.high_res",
+    "nome": "Alta resolução",
+    "resumo": "A foto com todos os pontos do sensor.",
+    "para_que_serve": "Em vez de juntar pontos vizinhos, a câmera entrega cada um. A foto fica com dezenas de megapixels e aguenta recorte e impressão grande.",
+    "quando_usar": "De dia, em cena parada e com muito detalhe.",
+    "quando_evitar": "Com pouca luz ou movimento: demora mais, tem mais ruído e ocupa mais espaço.",
+    "nivel": "basico"
+  },
+  {
+    "id": "photo.smile",
+    "nome": "Foto no sorriso",
+    "resumo": "O app fotografa sozinho quando alguém sorri.",
+    "para_que_serve": "Olha os rostos da imagem algumas vezes por segundo e dispara quando o sorriso é de verdade. Funciona nos modos Foto e Retrato.",
+    "quando_usar": "Para fotos de grupo com o celular apoiado, e para crianças.",
+    "quando_evitar": "Quando você quer escolher o momento. Com ela ligada, a câmera não descansa sozinha.",
+    "nivel": "basico"
+  },
+  {
+    "id": "photo.mirror",
+    "nome": "Selfie espelhada",
+    "resumo": "A foto sai como você se vê na tela.",
+    "para_que_serve": "A câmera frontal mostra a imagem como um espelho. Ligado, a foto fica igual; desligado, fica como os outros veem você.",
+    "quando_usar": "Deixe ligado se a foto “ao contrário” parece estranha.",
+    "quando_evitar": "Desligue quando há texto na cena: espelhado, ele não se lê.",
+    "nivel": "basico"
+  },
+  {
+    "id": "photo.sound",
+    "nome": "Som do disparo",
+    "resumo": "O clique da câmera a cada foto.",
+    "para_que_serve": "Confirma que a foto foi tirada sem precisar olhar a tela.",
+    "quando_usar": "Para fotografar os outros, que sabem quando podem se mexer.",
+    "quando_evitar": "Em lugares silenciosos.",
+    "nivel": "basico"
+  },
+  {
+    "id": "photo.stamp",
+    "nome": "Carimbo",
+    "resumo": "Escreve a data ou um texto no canto da foto.",
+    "para_que_serve": "O texto entra na imagem de forma definitiva.",
+    "quando_usar": "Para registro de obra, visita ou serviço, ou para assinar a foto.",
+    "quando_evitar": "Se a foto vai ser usada em outro lugar: o carimbo não sai depois.",
+    "nivel": "basico"
+  },
+  {
+    "id": "portrait.blur",
+    "nome": "Desfoque do fundo",
+    "resumo": "Quanto o fundo do retrato fica desfocado.",
+    "para_que_serve": "O app encontra a pessoa na imagem e desfoca só o resto. O visor mostra na hora como vai ficar.",
+    "quando_usar": "Entre 40% e 70% fica mais parecido com uma lente de verdade.",
+    "quando_evitar": "Muito alto, os contornos de cabelo e óculos começam a denunciar o efeito.",
+    "nivel": "basico"
+  },
+  {
+    "id": "light.scene",
+    "nome": "Cena da luz longa",
+    "resumo": "Que tipo de movimento a foto vai desenhar.",
+    "para_que_serve": "A câmera soma a luz de muitos quadros. Cada cena escolhe a exposição que combina com ela: trânsito, pintura com lanterna, água ou estrelas.",
+    "quando_usar": "Sempre com o celular apoiado. Toque uma vez para começar e outra para terminar.",
+    "quando_evitar": "De dia, com exceção da água: há luz demais para os riscos aparecerem.",
+    "nivel": "basico"
+  },
+  {
+    "id": "slow.speed",
+    "nome": "Velocidade da câmera lenta",
+    "resumo": "Quantas vezes mais devagar o vídeo toca.",
+    "para_que_serve": "A câmera grava 120 ou 240 quadros por segundo e o vídeo toca a 30. Quanto mais quadros, mais devagar.",
+    "quando_usar": "4× para gente e esporte, 8× para água, vidro e movimentos muito rápidos.",
+    "quando_evitar": "Com pouca luz: cada quadro tem menos tempo para captar, e a imagem escurece.",
+    "nivel": "basico"
+  },
+  {
+    "id": "lapse.speed",
+    "nome": "Velocidade do time-lapse",
+    "resumo": "Quantas vezes mais rápido o tempo passa.",
+    "para_que_serve": "O app guarda um quadro de tempos em tempos. Em 60×, uma hora de cena vira um minuto de vídeo.",
+    "quando_usar": "5× a 15× para gente e trânsito, 30× a 120× para nuvens e pôr do sol, 300× para obras.",
+    "quando_evitar": "Na mão: qualquer tremor também fica acelerado. Use um tripé.",
+    "nivel": "basico"
+  },
+  {
+    "id": "sound.meter",
+    "nome": "Nível do som antes de gravar",
+    "resumo": "O medidor aparece já com a câmera parada.",
+    "para_que_serve": "Mantém o microfone ligado enquanto a câmera está aberta, só para mostrar o volume. Nada é gravado nem enviado.",
+    "quando_usar": "Deixe ligado para acertar a distância do microfone antes de começar.",
+    "quando_evitar": "Desligue se outro app precisa do microfone ao mesmo tempo, ou para poupar bateria.",
+    "nivel": "basico"
+  },
+  {
+    "id": "sound.gain",
+    "nome": "Volume da captação",
+    "resumo": "Aumenta ou diminui o som que entra no vídeo.",
+    "para_que_serve": "Com a captação mais alta, o que passaria do limite é amortecido em vez de estalar.",
+    "quando_usar": "Suba quando o medidor quase não se mexe com a sua voz.",
+    "quando_evitar": "Suba pouco: junto com a voz, sobe o ruído do ambiente.",
+    "nivel": "basico"
+  },
+  {
+    "id": "sound.wind",
+    "nome": "Tirar o vento",
+    "resumo": "Corta o ronco grave do vento e do manuseio.",
+    "para_que_serve": "Um filtro tira o que está abaixo da voz humana, sem mexer nela.",
+    "quando_usar": "Ao ar livre, ou segurando o celular na mão.",
+    "quando_evitar": "Em música: os graves dela vão embora junto.",
+    "nivel": "basico"
+  },
+  {
+    "id": "settings.reset",
+    "nome": "Ajustes originais",
+    "resumo": "Deixa a câmera como na primeira vez.",
+    "para_que_serve": "Desfaz todas as escolhas da câmera. As fotos, os vídeos, os roteiros e os formatos que o app já testou ficam.",
+    "quando_usar": "Quando algo ficou estranho e você não lembra o que mudou.",
+    "quando_evitar": "Se é uma coisa só, mude ela: aqui volta tudo.",
+    "nivel": "basico"
+  },
+  {
+    "id": "prompter.together",
+    "nome": "Rolar junto com a gravação",
+    "resumo": "O texto começa e para com o botão de gravar.",
+    "para_que_serve": "Um toque só para começar o vídeo e a leitura. Se a contagem estiver ligada, ela aparece primeiro.",
+    "quando_usar": "Quando você grava sozinho e lê desde o começo.",
+    "quando_evitar": "Se você fala de improviso antes do texto: aí comece a leitura pelo botão dela.",
     "nivel": "basico"
   }
 ]

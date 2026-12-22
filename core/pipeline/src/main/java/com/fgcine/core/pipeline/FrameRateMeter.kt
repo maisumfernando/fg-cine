@@ -9,12 +9,20 @@ class FrameRateMeter(private val windowNs: Long = 1_000_000_000L) {
     private var gapCount = 0
     private var typicalNs = 0L
     private var slowStreak = 0
+    private var expectGap = false
+
+    /** A gravação volta de uma pausa: o próximo intervalo é longo de propósito e não conta como salto. */
+    @Synchronized
+    fun afterPause() {
+        expectGap = true
+        times.clear()
+    }
 
     @Synchronized
     fun add(timestampNs: Long, expectedFps: Int) {
         if (last >= 0) {
             if (timestampNs <= last) return
-            noteInterval(timestampNs - last, expectedFps)
+            if (expectGap) expectGap = false else noteInterval(timestampNs - last, expectedFps)
         } else {
             first = timestampNs
         }
@@ -50,7 +58,9 @@ class FrameRateMeter(private val windowNs: Long = 1_000_000_000L) {
     fun recentFps(): Double {
         if (times.size < 2) return 0.0
         val span = times.last() - times.first()
-        return if (span > 0) (times.size - 1) * 1_000_000_000.0 / span else 0.0
+        // Menos de um quarto da janela ainda não é uma medida: logo depois de abrir a câmera, os primeiros quadros
+        // chegam amontoados e a conta daria centenas ou milhares por segundo.
+        return if (span >= windowNs / 4) (times.size - 1) * 1_000_000_000.0 / span else 0.0
     }
 
     /** Taxa média desde o início da medição. */
@@ -79,6 +89,7 @@ class FrameRateMeter(private val windowNs: Long = 1_000_000_000L) {
         gapCount = 0
         typicalNs = 0L
         slowStreak = 0
+        expectGap = false
     }
 
     private companion object {

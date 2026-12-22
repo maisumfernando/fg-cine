@@ -18,12 +18,12 @@ Gratuito, de código aberto (Apache 2.0) e <strong>ainda em versão de testes</s
 > aparecer ou não funcionar. Use por sua conta e risco, e mantenha cópia do que for importante.
 
 <p align="center">
-  <img src="docs/assets/capturas/01_camera_video.webp" width="200" alt="Modo Vídeo com o painel de quadros reais, bateria, temperatura e tempo restante.">
+  <img src="docs/assets/capturas/01_camera_video.webp" width="200" alt="Modo Vídeo: a imagem, o formato no alto, o nível do som, os botões de zoom e os modos.">
   <img src="docs/assets/capturas/81_teleprompter_seguindo.webp" width="200" alt="Teleprompter seguindo a leitura sobre a câmera frontal.">
-  <img src="docs/assets/capturas/30_pro_video.webp" width="200" alt="Modo Pro com ISO, obturador, EV, branco e foco.">
-  <img src="docs/assets/capturas/11_looks_cinema_ambar.webp" width="200" alt="Painel de looks com o look Cinema Âmbar e a intensidade.">
+  <img src="docs/assets/capturas/30_pro_video.webp" width="200" alt="Modo Pro com a régua do obturador aberta e os valores de ISO, EV, branco e foco.">
+  <img src="docs/assets/capturas/11_looks_cinema_ambar.webp" width="200" alt="Looks embaixo da imagem, com o Cinema Âmbar escolhido e a força ajustável.">
 </p>
-<p align="center"><sub>Capturas reais do app no emulador Android. As imagens dentro do visor são fotos ilustrativas do Pexels.</sub></p>
+<p align="center"><sub>Capturas reais do app no emulador Android. As imagens dentro do visor são fotos do Pexels, e os valores medidos são ilustrativos.</sub></p>
 
 ## O que é
 
@@ -32,50 +32,53 @@ verdade, ajuda a controlar o calor do celular, confere cada gravação e traz um
 
 O FG Cine é um projeto independente de Fernando Godinho. O código foi escrito por inteligência artificial, no
 [Claude Code](https://www.anthropic.com/claude-code), principalmente com o modelo Claude Opus 5.5 e, nas versões 0.5.1 a 0.5.5,
-também com o Claude Fable 5.2. Fernando definiu o que o app deveria fazer, testou cada versão no aparelho e relatou o que estava
-errado. O projeto não é afiliado à Huawei nem à Anthropic.
+também com o Claude Fable 5.2; a 0.6.0 foi escrita com o Claude Opus 5.6. Fernando definiu o que o app deveria fazer, testou cada
+versão no aparelho e relatou o que estava errado. O projeto não é afiliado à Huawei nem à Anthropic.
 
 ## Recursos
 
 **Vídeo**
-- 4K, 2.7K, 1080p e 720p, em HEVC ou H.264, a 24, 25, 30 ou 60 quadros por segundo, conforme a câmera em uso. No Pura 80 Pro:
-  4K a 60 na traseira e 4K a 30 na frontal.
-- Painel com quadros por segundo reais, bateria, temperatura e nível de calor do sistema, tempo que ainda cabe no armazenamento
-  e microfone em uso.
-- Manter a taxa quando o celular esquenta, apagar a tela durante a gravação e aviso antes de gravar se a câmera já estiver
-  abaixo do pedido.
-- Conferência de cada clipe: quadros que entraram no arquivo, amostras da imagem comparadas com o arquivo e sincronia de som e imagem.
-- Microfone USB ou com fio assume sozinho; microfone Bluetooth por escolha nos ajustes (ainda não testado com fone de verdade).
-- Gravação em log (FG Flat) com a LUT de volta, proporções 16:9, 21:9, 4:3 e 1:1, estabilização, áudio AAC.
+- 4K, 2,7K, 1080p e 720p, em HEVC ou H.264, a 24, 25, 30 ou 60 quadros por segundo, conforme a câmera em uso.
+- Procura de formatos que a câmera não anuncia, como 4K a 60 na frontal: o app pede de vários jeitos, mede, grava um teste e só
+  libera o que tiver a imagem conferida.
+- Câmera lenta de 4× e 8×, e time-lapse de 5× a 300×.
+- Pausar e continuar no mesmo arquivo, foto sem parar o vídeo e recuperação do que foi gravado se o celular desligar no meio.
+- Conferência de cada vídeo: quadros que entraram no arquivo, imagem comparada com a da câmera e sincronia de som e imagem.
+- Medidor de som antes de gravar, volume da captação e filtro de vento. Microfone USB ou com fio assume sozinho; o Bluetooth, por
+  escolha (ainda não testado com fone de verdade).
+- Log (FG Flat) com a LUT de volta, proporções 16:9, 21:9, 4:3 e 1:1, estabilização e som AAC.
+
+**Foto**
+- Modos Foto, Noite, Retrato e Luz longa. Alta resolução com todos os pontos do sensor.
+- Sequência ao segurar o disparador, foto no sorriso, temporizador, flash (na frontal, a tela), proporções e carimbo.
 
 **Controles**
-- Modo Pro para vídeo e foto: ISO, obturador, compensação de exposição, balanço de branco e foco manual.
-- Bandeja de lentes, zoom por pinça, supermacro e troca automática para a lente macro.
-- Toque para focar, arrastar para clarear ou escurecer, toque longo para travar.
-- Grade, realce de foco, zebra e histograma. Interface que gira com o celular deitado.
+- Modo Pro para vídeo e foto, com réguas de ISO, obturador, compensação, branco em Kelvin e foco.
+- Zoom numa régua só, da ultra-angular à tele, supermacro e troca automática para a lente macro.
+- Toque para focar, arrastar para clarear ou escurecer, segurar para travar. Botões de volume como disparador.
+- Grade, nível, realce de foco, zebra, histograma e dados técnicos. A interface gira com o celular.
 
 **Cor**
-- 15 looks criados para o app, com intensidade ajustável e miniatura da cena em cada um. Importação de LUTs `.cube`.
+- 15 looks criados para o app, com força ajustável, comparação com a imagem natural e miniatura da cena em cada um. Importação de
+  LUTs `.cube`.
 
 **Teleprompter**
-- Texto sobre a câmera frontal, perto da lente. Segue a voz sem internet (reconhecimento no celular, com o Vosk), para quando
-  você para, espera no improviso e marca no clipe as frases recomeçadas.
-- Modos Voz, Voz + ritmo, Velocidade e Manual. Biblioteca de roteiros com busca, pastas, favoritos e versões anteriores;
-  importa texto, Markdown, Word (.docx) e PDF.
+- Texto encostado na câmera frontal, ou no centro, à esquerda ou à direita. Segue a voz sem internet (reconhecimento no celular,
+  com o Vosk), para quando você para, espera no improviso e marca no vídeo as frases recomeçadas.
+- Modos Voz, Voz e ritmo, Velocidade e Manual. Começa junto com a gravação. Roteiros com busca, pastas, favoritos e versões
+  anteriores; importa texto, Markdown, Word (.docx) e PDF.
 
-**Foto, galeria e organização**
-- Foto no maior tamanho da câmera, proporções, temporizador, flash, botões de volume como disparador.
-- Projetos (nome nos arquivos e um álbum por projeto), galeria própria e arquivos privados fora da galeria do celular.
-
-**Outros**
+**Organização e ajuda**
+- Projetos (nome nos arquivos e um álbum por projeto), galeria própria e álbum privado fora da galeria do celular.
 - Comandos de voz sem internet ("gravar vídeo", "parar gravação", "tirar foto" e outros).
-- Ajuda em todos os controles (toque longo ou modo ajuda), autodiagnóstico e sonda de capacidades do aparelho.
+- Ajuda em todos os controles (segurar, ou modo ajuda), autodiagnóstico e sonda do aparelho.
 
 ## Situação e compatibilidade
 
 | | |
 |---|---|
-| Versão atual | **0.5.5-beta** (pré-lançamento) |
+| Versão do código | **0.6.0-beta**, em teste |
+| APK publicado | 0.5.5-beta, a última versão assinada |
 | Android | 10 ou mais novo (API 29) |
 | Processador | 64 bits ARM (`arm64-v8a`) |
 | Testado em | Huawei Pura 80 Pro (LMR-LX9), Android 12 |
@@ -83,18 +86,22 @@ errado. O projeto não é afiliado à Huawei nem à Anthropic.
 | Serviços do Google | Não usa |
 | Internet | O app não declara a permissão de internet |
 
-A 0.5.5 foi testada com os testes automáticos e no emulador; a versão anterior (0.5.4) foi a última usada no Pura 80 Pro.
+A 0.6.0 foi testada com os testes automáticos e no emulador; a 0.5.4 foi a última usada no Pura 80 Pro.
 
 ### Limitações e problemas conhecidos
 
-- Estabilização de vídeo ainda simples.
-- Em 4K a 60, o último autodiagnóstico no Pura 80 Pro mediu 58,5 quadros por segundo, com alguns quadros faltando (o app avisa).
-- Uma gravação com o teleprompter saiu com o som atrasado; o problema foi intermitente e a causa ainda não foi confirmada.
-  Desde a 0.5.5 o app confere a sincronia de cada clipe e avisa no resumo.
-- Um clipe interrompido de repente (celular desligado no meio) não pode ser aberto.
+- **4K a 60 na câmera frontal ainda não foi comprovado.** O app aprendeu a pedir esse formato, mas só o teste no aparelho diz se a
+  câmera entrega. Se ela recusar, o relatório da busca fica em Documentos/FGCine.
+- Em 4K a 60 na traseira, o último autodiagnóstico no Pura 80 Pro mediu 58,5 quadros por segundo.
+- Nos formatos que vão direto da câmera para o arquivo (4K na frontal, 4K e 2,7K a 60 na traseira), o look não entra: escolher um
+  faz a resolução ou a taxa descer, com aviso.
+- O retrato separa a pessoa do fundo por reconhecimento da imagem, sem mapa de profundidade: cabelo fino e óculos podem denunciar
+  o efeito.
+- O que a câmera da Huawei tem e o FG Cine não: panorâmica, vídeo com duas câmeras ao mesmo tempo (o aparelho não permite a outros
+  apps), abertura variável (idem), embelezamento, documentos e adesivos.
+- Uma gravação antiga com o teleprompter saiu com o som atrasado, e a causa não foi confirmada. O app confere a sincronia de cada
+  vídeo e avisa se algo não bate.
 - O Pura 80 Pro ignora o pedido de foto com o mínimo de processamento.
-- Nos formatos que vão direto ao codificador (4K na frontal, 4K e 2.7K a 60 na traseira), escolher um look faz o app gravar pelo
-  caminho que aplica a cor, e a resolução ou a taxa desce (com aviso).
 - O app é feito em português do Brasil.
 
 ## Instalar
@@ -108,9 +115,12 @@ A 0.5.5 foi testada com os testes automáticos e no emulador; a versão anterior
 > (confira com `apksigner verify --print-certs FGCine-<versão>.apk`). Com o app oficial instalado, o Android recusa instalar por
 > cima uma cópia assinada por outra pessoa.
 
+> O código e esta página já são da 0.6.0. O APK para baixar ainda é o da 0.5.5, até a versão nova ser testada no aparelho e assinada.
+
 1. Baixe o `FGCine-<versão>.apk` na [página de versões](../../releases) (ou pela [página do app](https://maisumfernando.github.io/fg-cine/)).
 2. Abra o arquivo no celular. Na primeira vez, o Android pede para permitir a instalação pelo navegador ou pelo gerenciador de arquivos.
-3. Instale, abra e dê as permissões de câmera e microfone. Na primeira abertura, rode o autodiagnóstico: ele mostra o que funciona no seu aparelho.
+3. Instale, abra e dê as permissões de câmera e microfone. Depois rode o autodiagnóstico (Ajustes > Sobre o app): ele mostra o que
+   funciona no seu aparelho.
 
 Para conferir o download, compare o SHA-256 do arquivo com o publicado na versão (`.sha256`). As versões são assinadas com a
 mesma chave, então uma nova instala por cima da anterior sem apagar nada. **Não desinstale para atualizar:** desinstalar apaga
@@ -147,17 +157,18 @@ como asset. O arquivo `device_overrides/huawei_lmr-lx9.json` guarda o que foi me
 | `feature/teleprompter` | Teleprompter, roteiros, reconhecimento de fala |
 | `core/camera` | Sessão Camera2 |
 | `core/pipeline` | Visor e looks na GPU (OpenGL ES) |
-| `core/encoder` | Codificação de vídeo e som, gravação MP4, conferência de sincronia |
+| `core/encoder` | Codificação de vídeo e som, MP4 à prova de interrupção, conferência de sincronia |
 | `core/audio` | Captura de som única e microfones |
 | `core/color` | Looks e LUTs |
 | `core/capabilities` | Sonda de capacidades e perfil do aparelho |
-| `core/storage`, `core/thermal`, `core/help`, `core/ml` | Arquivos, calor e bateria, catálogo de ajuda, apoio |
+| `core/ml` | Recorte de pessoas e sorriso (TensorFlow Lite) |
+| `core/storage`, `core/thermal`, `core/help` | Arquivos, calor e bateria, catálogo de ajuda |
 | `designsystem` | Cores, fontes, componentes e ícones |
 
 ## Relatar problemas e sugerir recursos
 
 Use as [issues](../../issues/new/choose), com o modelo de relato. Informe o modelo do celular, a versão do Android, a versão do
-FG Cine e os passos para o problema acontecer. O relatório do autodiagnóstico (Ajustes > Mais > Autodiagnóstico > Compartilhar)
+FG Cine e os passos para o problema acontecer. O relatório do autodiagnóstico (Ajustes > Sobre o app > Autodiagnóstico)
 ajuda muito; antes de anexar, confira se ele não tem nada que você não queira tornar público.
 
 ## Contribuições

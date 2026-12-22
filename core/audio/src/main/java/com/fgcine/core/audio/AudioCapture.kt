@@ -14,7 +14,7 @@ import kotlin.math.abs
  * A captura única de microfone da seção 14: hoje alimenta o AAC; depois, também o WAV e o
  * reconhecimento de fala do teleprompter. Vários gravadores no mesmo microfone não funcionam.
  */
-class AudioCapture(private val sensorClockIsBootTime: Boolean) {
+class AudioCapture(private val sensorClockIsBootTime: Boolean, private val shaper: SoundShaper? = null) {
     fun interface Sink {
         fun onPcm(samples: ShortArray, count: Int, ptsUs: Long)
     }
@@ -108,6 +108,7 @@ class AudioCapture(private val sensorClockIsBootTime: Boolean) {
                     now,
                 )
                 framesRead += frames
+                shaper?.apply(buffer, read)
                 updateLevels(buffer, read)
                 sink.onPcm(buffer, read, pts)
             }

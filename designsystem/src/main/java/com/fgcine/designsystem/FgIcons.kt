@@ -265,4 +265,49 @@ object FgIcons {
     }
     val SkipBack by lazy { icon("voltar_frase") { moveTo(18f, 6f); lineTo(11f, 12f); lineTo(18f, 18f); close(); line(7f, 6f, 7f, 18f) } }
     val SkipForward by lazy { icon("avancar_frase") { moveTo(6f, 6f); lineTo(13f, 12f); lineTo(6f, 18f); close(); line(17f, 6f, 17f, 18f) } }
+
+    // ---------- modos ----------
+    val Portrait by lazy { icon("retrato") { circle(12f, 9.5f, 3.4f); moveTo(5.5f, 20f); arcTo(6.5f, 6.2f, 0f, false, true, 18.5f, 20f) } }
+    val SlowMotion by lazy {
+        icon("camera_lenta") {
+            moveTo(12f, 3.2f); arcTo(8.8f, 8.8f, 0f, false, true, 12f, 20.8f)
+            moveTo(8.6f, 20.1f); arcTo(8.8f, 8.8f, 0f, false, true, 6f, 18.4f)
+            moveTo(4f, 15.7f); arcTo(8.8f, 8.8f, 0f, false, true, 3.3f, 12.9f)
+            moveTo(3.6f, 9.4f); arcTo(8.8f, 8.8f, 0f, false, true, 5f, 6.7f)
+            moveTo(10.2f, 8.8f); lineTo(15f, 12f); lineTo(10.2f, 15.2f); close()
+        }
+    }
+    val TimeLapse by lazy { icon("time_lapse") { circle(12f, 12f, 8.8f); line(12f, 12f, 12f, 7f); line(12f, 12f, 15.6f, 14.1f); line(3.2f, 12f, 4.6f, 12f); line(19.4f, 12f, 20.8f, 12f) } }
+    val LightTrail by lazy {
+        icon("luz_longa") {
+            moveTo(3f, 18.5f); curveTo(9f, 18.5f, 9f, 9f, 21f, 7f)
+            moveTo(3f, 14f); curveTo(8f, 14f, 9.5f, 6.5f, 17f, 4.5f)
+        }
+    }
+    val Burst by lazy { icon("sequencia") { roundRect(3f, 9f, 15f, 21f, 2.5f); moveTo(7f, 6f); lineTo(16f, 6f); arcTo(2f, 2f, 0f, false, true, 18f, 8f); lineTo(18f, 17f); moveTo(11f, 3f); lineTo(19f, 3f); arcTo(2f, 2f, 0f, false, true, 21f, 5f); lineTo(21f, 13f) } }
+
+    // ---------- câmera ----------
+    val FlashAuto by lazy { icon("flash_automatico") { moveTo(10.5f, 3f); lineTo(4f, 13f); lineTo(9f, 13f); lineTo(7.5f, 21f); lineTo(14f, 11f); lineTo(9.2f, 11f); close(); moveTo(15.5f, 21f); lineTo(18f, 14f); lineTo(20.5f, 21f); line(16.4f, 18.6f, 19.6f, 18.6f) } }
+    val FlashOff by lazy { icon("flash_desligado") { moveTo(13f, 3f); lineTo(9.4f, 7.8f); moveTo(7.6f, 10.4f); lineTo(5.5f, 13.5f); lineTo(11f, 13.5f); lineTo(10f, 21f); lineTo(14.6f, 14.8f); moveTo(16.4f, 12.3f); lineTo(18.5f, 9.5f); lineTo(13.4f, 9.5f); line(4f, 4f, 20f, 20f) } }
+    val Torch by lazy { icon("luz_continua") { moveTo(8f, 3.5f); lineTo(16f, 3.5f); lineTo(16f, 7f); lineTo(14f, 10.5f); lineTo(14f, 20.5f); lineTo(10f, 20.5f); lineTo(10f, 10.5f); lineTo(8f, 7f); close(); line(8f, 7f, 16f, 7f); line(12f, 13f, 12f, 15f) } }
+    val Aspect by lazy { icon("proporcao") { roundRect(3f, 6f, 21f, 18f, 2.5f); line(9f, 6f, 9f, 18f); line(15f, 6f, 15f, 18f) } }
+    val Level by lazy { icon("nivel") { circle(12f, 12f, 8.8f); line(3.2f, 12f, 8.5f, 12f); line(15.5f, 12f, 20.8f, 12f); circle(12f, 12f, 1.4f) } }
+    val HighRes by lazy { icon("alta_resolucao") { roundRect(3f, 5f, 21f, 19f, 3f); line(7f, 9f, 7f, 15f); line(11f, 9f, 11f, 15f); line(7f, 12f, 11f, 12f); moveTo(14f, 9f); lineTo(14f, 15f); lineTo(15.4f, 15f); arcTo(2.4f, 3f, 0f, false, false, 15.4f, 9f); close() } }
+    val Smile by lazy { icon("sorriso") { circle(12f, 12f, 8.8f); moveTo(8f, 14f); arcTo(4.6f, 4.4f, 0f, false, false, 16f, 14f); line(9f, 9.2f, 9f, 10.2f); line(15f, 9.2f, 15f, 10.2f) } }
+    val Stamp by lazy { icon("carimbo") { roundRect(3f, 4f, 21f, 20f, 3f); line(7f, 15.8f, 13.5f, 15.8f); line(7f, 12.4f, 10.5f, 12.4f) } }
+    val Stabilization by lazy { icon("estabilizacao") { roundRect(7.5f, 7f, 16.5f, 17f, 2f); moveTo(4.5f, 9f); lineTo(3f, 12f); lineTo(4.5f, 15f); moveTo(19.5f, 9f); lineTo(21f, 12f); lineTo(19.5f, 15f) } }
+    val Natural by lazy { icon("natural") { moveTo(5f, 19f); curveTo(4f, 9f, 10f, 4.5f, 19.5f, 4.5f); curveTo(19.5f, 14f, 15f, 20f, 5f, 19f); close(); line(5f, 19f, 13f, 11f) } }
+    val Wind by lazy { icon("vento") { moveTo(3f, 9f); lineTo(14f, 9f); arcTo(2.6f, 2.6f, 0f, true, false, 11.6f, 6f); moveTo(3f, 13f); lineTo(18f, 13f); arcTo(2.6f, 2.6f, 0f, true, true, 15.6f, 16f); line(3f, 17f, 10f, 17f) } }
+    val Gain by lazy { icon("ganho") { line(5f, 20f, 5f, 15f); line(9.7f, 20f, 9.7f, 11.5f); line(14.3f, 20f, 14.3f, 8f); line(19f, 20f, 19f, 4f) } }
+    val Sound by lazy { icon("som_do_obturador") { moveTo(4f, 9.5f); lineTo(7.5f, 9.5f); lineTo(12f, 5.5f); lineTo(12f, 18.5f); lineTo(7.5f, 14.5f); lineTo(4f, 14.5f); close(); moveTo(15.5f, 9f); arcTo(4.2f, 4.2f, 0f, false, true, 15.5f, 15f); moveTo(18f, 6.5f); arcTo(7.6f, 7.6f, 0f, false, true, 18f, 17.5f) } }
+    val More by lazy { icon("mais_opcoes") { circle(5.5f, 12f, 1.1f); circle(12f, 12f, 1.1f); circle(18.5f, 12f, 1.1f) } }
+    val Panel by lazy { icon("painel") { roundRect(4f, 4f, 10.4f, 10.4f, 2.2f); roundRect(13.6f, 4f, 20f, 10.4f, 2.2f); roundRect(4f, 13.6f, 10.4f, 20f, 2.2f); circle(16.8f, 16.8f, 3.2f) } }
+    val ChevronDown by lazy { icon("abrir") { moveTo(5.5f, 9f); lineTo(12f, 15.5f); lineTo(18.5f, 9f) } }
+    val Battery by lazy { icon("bateria") { roundRect(3f, 7.5f, 19f, 16.5f, 2.5f); line(21.3f, 10.5f, 21.3f, 13.5f); line(6.5f, 11f, 6.5f, 13f) } }
+    val Storage by lazy { icon("espaco") { roundRect(4f, 4f, 20f, 20f, 3f); line(4f, 14f, 20f, 14f); line(8f, 17f, 8.6f, 17f) } }
+    val Eye by lazy { icon("ver") { moveTo(2.5f, 12f); curveTo(6f, 5.5f, 18f, 5.5f, 21.5f, 12f); curveTo(18f, 18.5f, 6f, 18.5f, 2.5f, 12f); close(); circle(12f, 12f, 2.9f) } }
+    val OpenWith by lazy { icon("abrir_com") { moveTo(13.5f, 4f); lineTo(20f, 4f); lineTo(20f, 10.5f); line(20f, 4f, 11.5f, 12.5f); moveTo(17.5f, 14f); lineTo(17.5f, 18f); arcTo(2f, 2f, 0f, false, true, 15.5f, 20f); lineTo(6f, 20f); arcTo(2f, 2f, 0f, false, true, 4f, 18f); lineTo(4f, 8.5f); arcTo(2f, 2f, 0f, false, true, 6f, 6.5f); lineTo(10f, 6.5f) } }
+    val Unlock by lazy { icon("destrancar") { roundRect(5f, 10.5f, 19f, 20.5f, 3f); moveTo(8f, 10.5f); lineTo(8f, 7.5f); arcTo(4f, 4f, 0f, false, true, 15.6f, 5.8f); line(12f, 14.2f, 12f, 16.8f) } }
+    val PositionTop by lazy { icon("texto_em_cima") { roundRect(4f, 3.5f, 20f, 20.5f, 3f); line(7.5f, 7.5f, 16.5f, 7.5f); line(7.5f, 10.8f, 14f, 10.8f) } }
+    val PositionMiddle by lazy { icon("texto_no_meio") { roundRect(4f, 3.5f, 20f, 20.5f, 3f); line(7.5f, 10.4f, 16.5f, 10.4f); line(7.5f, 13.7f, 14f, 13.7f) } }
 }
