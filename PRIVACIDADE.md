@@ -1,6 +1,6 @@
 # Política de privacidade do FG Cine
 
-Última atualização: 21 de dezembro de 2026. Vale para a versão 0.6.0-beta e seguintes, até ser alterada aqui.
+Última atualização: 22 de dezembro de 2026. Vale para a versão 0.6.0 e seguintes, até ser alterada aqui.
 
 ## Resumo
 
@@ -31,7 +31,6 @@ dados de rostos e não envia nada.
 | Microfone | Som dos vídeos, medidor de som antes de gravar (com a câmera aberta), teleprompter que segue a voz e comandos de voz. O reconhecimento de fala acontece no celular, com um modelo que vem dentro do app; o som não é gravado para isso nem enviado a lugar nenhum. |
 | Ajustes de áudio | Abrir o microfone de um fone Bluetooth, quando você o escolhe. |
 | Fotos e vídeos (e armazenamento até o Android 12) | Mostrar na galeria do app o que ele mesmo gravou, inclusive numa instalação anterior. |
-| Ver os apps instalados | A sonda de capacidades procura o motor de câmera do fabricante. A lista não sai do celular. |
 | Sensores em alta frequência | A sonda mede a frequência do giroscópio para o relatório. |
 | Vibrar | Confirmar toques e comandos de voz. |
 

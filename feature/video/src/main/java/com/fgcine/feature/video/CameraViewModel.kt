@@ -6,6 +6,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.hardware.camera2.CameraAccessException
 import android.hardware.camera2.CameraMetadata
 import android.media.MediaActionSound
 import android.net.Uri
@@ -24,7 +25,6 @@ import com.fgcine.core.audio.MicRouter
 import com.fgcine.core.camera.ManualControls
 import com.fgcine.core.camera.StillFlash
 import com.fgcine.core.camera.VendorRecipe
-import com.fgcine.core.camera.VendorValue
 import com.fgcine.core.capabilities.DeviceOverrides
 import com.fgcine.core.capabilities.DeviceProfileStore
 import com.fgcine.core.capabilities.model.CameraFacts
@@ -448,8 +448,8 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         val photoAspect = Aspects.photo(s.photoAspect).ratio
         val highRes = s.photoHighRes && highRes(camera) != null
         fun video(): CameraJob {
-            val route = FormatRules.route(camera, s.width, s.height, s.fps, knowledge) ?: FormatRoute(RouteKind.GPU)
-            return CameraJob.Video(s.width, s.height, s.fps, s.mime, bitrate(s), route, recipeFor(route, s), s.stabilization, Aspects.video(s.videoAspect).ratio)
+            val route = FormatRules.route(camera, s.width, s.height, s.fps, knowledge, gpuOnly(mode) || FormatRules.needsGpu(s)) ?: FormatRoute(RouteKind.GPU)
+            return CameraJob.Video(s.width, s.height, s.fps, s.mime, bitrate(s), route, memory.recipe(route, s.width, s.height, s.fps, overrides, s.keepRateWhenHot), s.stabilization, Aspects.video(s.videoAspect).ratio)
         }
         return when (mode) {
             CameraMode.FOTO -> CameraJob.Photo(highRes, s.naturalPhoto, portrait = false, photoAspect)
@@ -463,13 +463,6 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
             }
             CameraMode.VIDEO, CameraMode.PROMPTER, CameraMode.LAPSO -> video()
         }
-    }
-
-    private fun recipeFor(route: FormatRoute, s: VideoSettings): VendorRecipe {
-        if (route.beyondAnnounced) return VendorRecipe.byId(route.recipe, s.width, s.height, s.fps) ?: VendorRecipe.PLAIN
-        val tag = overrides.videoFpsTag
-        if (tag == null || !s.keepRateWhenHot || memory.rateKeyIsBad) return VendorRecipe.PLAIN
-        return VendorRecipe(FormatMemory.RATE_RECIPE, mapOf(tag to VendorValue.Number(s.fps)))
     }
 
     private fun bitrate(s: VideoSettings): Int = VideoOptions.bitrateBps(s, VideoOptions.maxBitrateBps(profile, s.mime))
@@ -516,7 +509,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
             throw t
         } catch (t: Throwable) {
             Log.w(LOG_TAG, "camera ${camera.id} nao abriu: $job", t)
-            if (refusedBeyondAnnounced(camera, job)) buildLocked() else _state.update { it.copy(cameraProblem = t.message ?: "Ela não respondeu.") }
+            if (refusedBeyondAnnounced(camera, job)) buildLocked() else _state.update { it.copy(cameraProblem = if (t is CameraAccessException) "Ela parou de responder." else t.message ?: "Ela não respondeu.") }
             return
         }
         val hasFlash = engine.hasFlash
@@ -535,7 +528,36 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         levels.start()
         refreshMic(announce = false)
         refreshMeter()
+        watchRate(camera.id, job)
         Log.i(LOG_TAG, "camera ${camera.id} pronta em ${SystemClock.elapsedRealtime() - began} ms: $job")
+    }
+
+    private var rateWatch: Job? = null
+
+    /**
+     * Uma câmera pode anunciar 60 quadros e, com a imagem passando pela GPU, entregar 30. Isso se vê no visor, antes de
+     * gravar: o formato passa a usar o caminho direto, e o app guarda isso para as próximas vezes.
+     */
+    private fun watchRate(id: String, job: CameraJob) {
+        rateWatch?.cancel()
+        if (job !is CameraJob.Video || job.fps < HIGH_RATE || job.route.kind != RouteKind.GPU || job.route.bridged) return
+        val ticket = builtTicket
+        rateWatch = viewModelScope.launch(clock) {
+            delay(RATE_WATCH_MS)
+            operations.withLock {
+                val stillThere = ticket == builtTicket && ticket == reopenTicket.get() && _state.value.ready && !engine.isRecording && foreground
+                val fps = engine.sensorFps
+                if (!stillThere || fps <= 0.0 || fps > job.fps * HALF_RATE_SHARE) return@withLock
+                Log.w(LOG_TAG, "a camera $id anuncia ${job.fps} em ${job.width}x${job.height} e pela GPU entrega $fps")
+                memory.halve(id, job.width, job.height, job.fps)
+                _state.update { it.copy(opening = true) }
+                try {
+                    buildLocked()
+                } finally {
+                    _state.update { it.copy(opening = false) }
+                }
+            }
+        }
     }
 
     /** Um formato além do anúncio que passou a não abrir sai da lista: insistir nele deixaria o app sem imagem. */
@@ -1594,7 +1616,8 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         val camera = facts() ?: return
         val next = effective(requested, camera, s.mode)
         val same = next.width == s.settings.width && next.height == s.settings.height && next.fps == s.settings.fps
-        if (same && s.offer.route != RouteKind.DIRETO) return
+        val route = FormatRules.route(camera, next.width, next.height, next.fps, knowledge, gpuOnly(s.mode) || FormatRules.needsGpu(next))
+        if (same && s.offer.route == route?.kind) return
         _state.update { it.copy(settings = next) }
         explainDrop(s.settings, next)
         rebuild()
@@ -1846,6 +1869,11 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         const val LOW_FPS_TICKS = 24
         const val MIN_FREE_BYTES = 500_000_000L
         const val RECONNECT_DELAY_MS = 1_500L
+
+        /** A partir desta taxa se confere se a câmera a entrega pela GPU, depois de quanto tempo, e o que conta como metade. */
+        const val HIGH_RATE = 60
+        const val RATE_WATCH_MS = 2_500L
+        const val HALF_RATE_SHARE = 0.7
         const val HOT_THERMAL_STATUS = 3
         const val DARK_AFTER_MS = 5_000L
         const val MAX_WAITING_SHOTS = 3

@@ -1,12 +1,13 @@
 # Histórico de versões
 
-Todas as versões são de testes (anteriores à 1.0). Datas em 2026. "Testada no aparelho" significa o Huawei Pura 80 Pro, o único
+As versões até a 0.5.5 foram de testes. Datas em 2026. "Testada no aparelho" significa o Huawei Pura 80 Pro, o único
 em que o app foi usado. Numeração: `0.x.0` traz uma etapa com recursos novos; `0.x.y` é a rodada depois de um teste no aparelho,
 na maioria correções.
 
-## 0.6.0-beta — 21 de dezembro
+## 0.6.0 — 22 de dezembro
 
-Câmera, gravação e interface refeitas. Testada no emulador e com os testes automáticos; ainda não no aparelho.
+Câmera, gravação e interface refeitas. Testada no emulador, com os testes automáticos e, num pacote de teste, no aparelho: o
+autodiagnóstico gravou 4K a 60 na câmera frontal com 60,0 quadros por segundo, sem saltos e com a imagem conferida.
 
 **Câmera e formatos**
 - O app avisa a câmera, ao abrir, que o uso é vídeo e em que taxa, com as mesmas indicações que o sistema da Huawei usa. Era o que
@@ -54,6 +55,20 @@ Câmera, gravação e interface refeitas. Testada no emulador e com os testes au
 - No teleprompter, o reconhecimento de voz carrega também quando se troca para um modo de voz com o texto já na tela, o resumo da
   leitura não conta o tempo parado, e o roteiro de exemplo apagado não volta. O editor guarda o texto ao sair do app.
 - Com a câmera em descanso, o celular volta a apagar a tela sozinho.
+
+**Do teste no aparelho**
+- Sair da câmera lenta (ou do 1080p a 60 da frontal) para outro modo travava a câmera por alguns segundos. O app agora espera os
+  últimos quadros e fecha a câmera antes de trocar.
+- 720p a 60 na frontal derrubava a câmera do sistema e saiu da lista. Se ela cair por qualquer motivo, o app espera voltar e reabre
+  sozinho.
+- 1080p a 60 na traseira saía a 30 quadros quando a imagem passava pela GPU. O app percebe isso no visor, antes de gravar, e passa
+  a usar outro caminho.
+- As fotos noturnas e de luz longa não usavam a exposição longa no Pura 80 Pro, porque a câmera não anuncia que a aceita. O app
+  agora pede e confere no quadro seguinte.
+- O autodiagnóstico faz o mesmo pedido que o app, começa pelas fotos, espera o celular esfriar, anota o calor de cada teste e não
+  conta como falha o que não pôde testar porque a câmera do sistema caiu.
+- A sonda dizia que o 4K a 60 da traseira não existia, mesmo tendo gravado nele.
+- O app não pede mais para ver todos os apps instalados: pergunta só pelos componentes de câmera da Huawei.
 
 ## 0.5.5-beta — 14 de novembro
 

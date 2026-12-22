@@ -152,13 +152,14 @@ class AparelhoTest : NaTela() {
             CheckItem("Ambiente", "Aparelho", CheckStatus.INFO, "HUAWEI LMR-LX9, Android 12"),
             CheckItem("Ambiente", "Espaço livre", CheckStatus.OK, "212.4 GB"),
             CheckItem("Gravação", "4K a 60 na traseira", CheckStatus.OK, "59,9 quadros por segundo; imagem confere."),
-            CheckItem("Gravação", "4K a 60 na frontal", CheckStatus.FALHA, "A câmera ficou em 30 quadros por segundo nos 14 pedidos. O relatório traz cada um deles."),
+            CheckItem("Gravação", "4K a 60 na frontal", CheckStatus.OK, "60,0 quadros por segundo; imagem confere."),
+            CheckItem("Câmeras", "Queda da câmera do sistema", CheckStatus.FALHA, "Ela parou durante o teste \"Câmera lenta 8× na traseira\" e voltou em 4 s."),
             CheckItem("Gravação", "4K a 24 na traseira", CheckStatus.AVISO, "O som deste vídeo começa 0,2 s depois da imagem. Confira a sincronia antes de usar."),
             CheckItem("Foto", "Retrato", CheckStatus.OK, "3072 × 4096 em 0.9 s."),
         )
         ui { shown.value = DiagnosticUiState.Finished(DiagnosticReport(items, 412_000, JsonObject(emptyMap()), "Documentos/FGCine/autodiagnostico_20261222.json", null)) }
         shot("t1_problemas", 1_000)
-        tap("Tudo (6)")
+        tap("Tudo (7)")
         shot("t2_tudo", 1_000)
         ui { shown.value = DiagnosticUiState.Finished(DiagnosticReport(items.filter { it.status == CheckStatus.OK }, 412_000, JsonObject(emptyMap()), "Documentos/FGCine/autodiagnostico_20261222.json", null)) }
         shot("t3_tudo_certo", 1_000)

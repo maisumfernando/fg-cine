@@ -1,6 +1,8 @@
 package com.fgcine.feature.video
 
 import android.content.Context
+import com.fgcine.core.camera.VendorRecipe
+import com.fgcine.core.camera.VendorValue
 import com.fgcine.core.capabilities.DeviceOverrides
 import com.fgcine.core.capabilities.options.FormatKnowledge
 import com.fgcine.core.capabilities.options.FormatRoute
@@ -34,13 +36,15 @@ class FormatMemory(context: Context) {
         val proven = HashMap<String, FormatRoute>()
         overrides.measuredRates[cameraId].orEmpty().forEach { (size, rates) -> rates.forEach { proven["$size@$it"] = FormatRoute(RouteKind.DIRETO, RATE_RECIPE) } }
         val refused = HashSet<String>()
+        val halved = HashSet<String>()
         prefs.all.forEach { (key, value) ->
             when {
+                key.startsWith("$HALVED$cameraId|") -> halved += key.substringAfterLast('|')
                 key.startsWith("$REFUSED$cameraId|") -> refused += key.substringAfterLast('|')
                 key.startsWith("$cameraId|") -> runCatching { json.decodeFromString(FormatRoute.serializer(), value as String) }.getOrNull()?.let { proven[key.substringAfter('|')] = it }
             }
         }
-        return FormatKnowledge(proven - refused, refused)
+        return FormatKnowledge(proven - refused, refused, halved)
     }
 
     fun prove(cameraId: String, width: Int, height: Int, fps: Int, route: FormatRoute) {
@@ -51,6 +55,22 @@ class FormatMemory(context: Context) {
     fun refuse(cameraId: String, width: Int, height: Int, fps: Int) {
         val key = FormatRules.key(width, height, fps)
         prefs.edit().remove("$cameraId|$key").putLong("$REFUSED$cameraId|$key", System.currentTimeMillis()).apply()
+    }
+
+    /** A câmera anuncia o formato, mas pela GPU só entregou metade dos quadros: as próximas vezes usam outro caminho. */
+    fun halve(cameraId: String, width: Int, height: Int, fps: Int) {
+        prefs.edit().putLong("$HALVED$cameraId|${FormatRules.key(width, height, fps)}", System.currentTimeMillis()).apply()
+    }
+
+    /**
+     * O pedido de fabricante de um formato. Nos que a câmera anuncia, é só o da taxa: sem ele, o Pura 80 Pro baixa de 30
+     * para 27 e depois para 24 quadros conforme esquenta.
+     */
+    fun recipe(route: FormatRoute, width: Int, height: Int, fps: Int, overrides: DeviceOverrides, keepRate: Boolean = true): VendorRecipe {
+        if (route.beyondAnnounced) return VendorRecipe.byId(route.recipe, width, height, fps) ?: VendorRecipe.PLAIN
+        val tag = overrides.videoFpsTag
+        if (tag == null || !keepRate || rateKeyIsBad) return VendorRecipe.PLAIN
+        return VendorRecipe(RATE_RECIPE, mapOf(tag to VendorValue.Number(fps)))
     }
 
     /** A chave que segura a taxa com o calor já estragou uma imagem aqui? */
@@ -64,7 +84,8 @@ class FormatMemory(context: Context) {
 
     companion object {
         /** O pedido que só diz a taxa ao fabricante: o que os formatos já medidos usavam. */
-        const val RATE_RECIPE = "taxa"
+        const val RATE_RECIPE = FormatRules.DIRECT_RECIPE
+        private const val HALVED = "metade|"
         private const val REFUSED = "recusado|"
         private const val IMPORTED = "importado_da_0_5"
         private const val BAD_RATE_KEY = "chave_de_taxa_estraga"

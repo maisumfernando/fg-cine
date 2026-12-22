@@ -15,8 +15,8 @@ android {
 
     defaultConfig {
         applicationId = "com.fgcine.app"
-        versionCode = 16
-        versionName = "0.6.0-beta"
+        versionCode = 17
+        versionName = "0.6.0"
     }
 
     signingConfigs {
