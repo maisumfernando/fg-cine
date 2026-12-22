@@ -18,10 +18,10 @@ jobs:
       - name: Ensaiar com uma chave descartável
         shell: powershell
         run: |
+          $ErrorActionPreference = 'Continue'
           $senha = [guid]::NewGuid().ToString('N')
           & keytool -genkeypair -keystore ensaio.jks -storetype PKCS12 -storepass $senha -alias ensaio -keyalg RSA -keysize 2048 -validity 2 -dname 'CN=Ensaio' 2>$null
           [IO.File]::WriteAllText("$pwd\keystore.properties", "storeFile=ensaio.jks`nstorePassword=$senha`nkeyAlias=ensaio`nkeyPassword=$senha`n")
-          $ErrorActionPreference = 'Continue'
           powershell -ExecutionPolicy Bypass -File ferramentas\publicacao\publicar.ps1 -Ensaiar
           Write-Host "codigo com o certificado oficial: $LASTEXITCODE (esperado: 1)"
           if ($LASTEXITCODE -ne 1) { exit 1 }
