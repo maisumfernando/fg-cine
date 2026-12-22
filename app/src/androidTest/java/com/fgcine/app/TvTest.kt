@@ -100,7 +100,7 @@ class TvTest : NaTela() {
                             decoder = Decoder(size.first, size.second, b) { picture -> if (!pictures.offer(picture)) { pictures.poll(); pictures.offer(picture) } }
                         }
                         Parcel.FRAME -> packet.buffer().let { b ->
-                            frames.incrementAndGet()
+                            frames.incrementAndGet().let { if (it == 1 || it % 60 == 0) Log.i(TAG, "quadro $it, ${packet.size / 1024} kB") }
                             b.get()
                             decoder?.feed(b.long, b.slice())
                         }
@@ -127,7 +127,8 @@ class TvTest : NaTela() {
 
     /** Decodifica como a TV faria, mas devolve os pontos em vez de mostrá-los. */
     private class Decoder(width: Int, height: Int, headers: ByteBuffer, private val onPicture: (Picture) -> Unit) {
-        private val codec = MediaCodec.createDecoderByType("video/avc").apply {
+        // O decodificador do emulador que usa a placa de vídeo do computador não devolve os pontos: serve o do próprio Android.
+        private val codec = runCatching { MediaCodec.createByCodecName("c2.android.avc.decoder") }.getOrElse { MediaCodec.createDecoderByType("video/avc") }.apply {
             configure(MediaFormat.createVideoFormat("video/avc", width, height).apply { setByteBuffer("csd-0", headers.slice()); setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible) }, null, null, 0)
             start()
         }
