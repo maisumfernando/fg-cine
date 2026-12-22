@@ -15,7 +15,7 @@ android {
 
     defaultConfig {
         applicationId = "com.fgcine.app"
-        versionCode = 18
+        versionCode = 19
         versionName = "0.7.0"
     }
 

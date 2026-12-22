@@ -13,7 +13,9 @@ Ver na TV. Testada com os testes automáticos e no emulador; no aparelho, ainda 
 - Depois da primeira vez, a TV reconhece o celular sozinha quando o app abre e oferece a imagem.
 - Pelo controle da TV: gravar e parar, fotografar, trocar o look, espelhar, ouvir o som num fone e passar para uma janela pequena.
 - A imagem gira com o celular e chega em pé. Deitado, ela enche a TV.
-- A gravação tem prioridade. A TV recebe uma cópia menor, feita à parte; se a gravação começar a perder quadros, a TV para sozinha.
+- A gravação tem prioridade. A TV recebe uma cópia menor, feita à parte; se for ela que faz a gravação perder quadros, a TV para
+  sozinha. Quando a causa é o calor, que faz a própria câmera entregar menos, a imagem continua na TV.
+- Durante uma gravação o app não varre a rede atrás da TV, e longe do Wi-Fi ele nem tenta.
 - A primeira conexão pede para conferir um número nas duas telas, e tudo viaja cifrado. O app passa a declarar a permissão de internet,
   que o Android exige até para a rede da casa, e recusa endereços de fora dela. A [política de privacidade](PRIVACIDADE.md) explica.
 - Com a TV mostrando a imagem, a câmera não entra em descanso.

@@ -108,12 +108,15 @@ class TvFinder(context: Context, private val onFound: (FoundTv) -> Unit) {
         }
     }
 
-    private fun broadcasts(): List<InetAddress> {
-        val near = runCatching { NetworkInterface.getNetworkInterfaces().toList() }.getOrDefault(emptyList())
+    /** O celular está numa rede com vizinhos: Wi-Fi, cabo ou o ponto de acesso dele. Nos dados móveis não há a quem chamar. */
+    fun hasNeighbours(): Boolean = near().isNotEmpty()
+
+    private fun broadcasts(): List<InetAddress> = (near() + InetAddress.getByName("255.255.255.255")).distinct()
+
+    private fun near(): List<InetAddress> =
+        runCatching { NetworkInterface.getNetworkInterfaces().toList() }.getOrDefault(emptyList())
             .filter { runCatching { it.isUp && !it.isLoopback }.getOrDefault(false) }
             .flatMap { it.interfaceAddresses }.filter { it.address is Inet4Address }.mapNotNull { it.broadcast }
-        return (near + InetAddress.getByName("255.255.255.255")).distinct()
-    }
 
     private companion object {
         const val LOG_TAG = "FGCineTV"

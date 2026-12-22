@@ -51,7 +51,7 @@ dados de rostos e não envia nada.
 | Fotos e vídeos (e armazenamento até o Android 12) | Mostrar na galeria do app o que ele mesmo gravou, inclusive numa instalação anterior. |
 | Sensores em alta frequência | A sonda mede a frequência do giroscópio para o relatório. |
 | Vibrar | Confirmar toques e comandos de voz. |
-| Internet, Wi-Fi e rede local | Mostrar a imagem da câmera numa TV da mesma rede, quando você usa Ver na TV. O app não se conecta a nada fora dela. A partir do Android 17, o sistema pede uma permissão separada para isso. |
+| Internet, Wi-Fi e rede local | Mostrar a imagem da câmera numa TV da mesma rede, quando você usa Ver na TV, e manter o Wi-Fi acordado enquanto ela aparece lá. O app não se conecta a nada fora dela. A partir do Android 17, o sistema pede uma permissão separada para isso. |
 
 ## Compartilhamento
 
