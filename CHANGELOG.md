@@ -13,8 +13,8 @@ autodiagnóstico gravou 4K a 60 na câmera frontal com 60,0 quadros por segundo,
 - O app avisa a câmera, ao abrir, que o uso é vídeo e em que taxa, com as mesmas indicações que o sistema da Huawei usa. Era o que
   faltava para pedir formatos que ela não anuncia, como 4K a 60 na frontal. O app tenta cada jeito de pedir (14, alguns sem a
   estabilização), mede os quadros, grava um teste e só libera o que tiver a imagem conferida. Se a câmera entrega a taxa mas a
-  imagem sai estragada, ele repete o pedido com os quadros passando pela GPU. As taxas ainda não testadas aparecem marcadas com
-  "testar".
+  imagem sai estragada, ele repete o pedido com os quadros passando pela GPU. No Pura 80 Pro, o 4K a 60 da frontal já vem pronto,
+  com o pedido que funcionou no aparelho.
 - Zoom numa régua só, da ultra-angular ao fim da tele, sem escolher câmera. 1080p a 60 na frontal, pela câmera lenta dela.
 - Trocar de modo ou de ajuste não fecha mais a câmera: a imagem desfoca por um instante e volta no formato novo.
 - O foco espera acertar antes de travar, e volta ao automático quando o celular aponta para outro lugar.

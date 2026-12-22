@@ -151,7 +151,7 @@ fun FgIconButton(
 /**
  * Escolha entre poucas opções curtas, num trilho com um indicador que desliza até a escolhida. As partes são iguais; se
  * um nome não cabe assim, cada parte ganha a largura do seu nome.
- * @param mark um sinal pequeno depois do nome (por exemplo, "testar"); nulo não tem.
+ * @param dimmed uma opção que existe, mas que agora pede algo mais: aparece apagada e continua aceitando o toque.
  */
 @Composable
 fun <T> FgSegmented(
@@ -163,7 +163,6 @@ fun <T> FgSegmented(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     onImage: Boolean = false,
-    mark: (T) -> String? = { null },
     dimmed: (T) -> Boolean = { false },
 ) {
     if (options.isEmpty()) return
@@ -171,7 +170,6 @@ fun <T> FgSegmented(
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val names = options.map(label)
-    val marks = options.map(mark)
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
@@ -181,10 +179,10 @@ fun <T> FgSegmented(
             .padding(3.dp),
     ) {
         val room = maxWidth.value
-        val parts = remember(names, marks, room, density) {
+        val parts = remember(names, room, density) {
             val bold = FgType.Label.copy(fontWeight = FontWeight.SemiBold)
             fun width(text: String, style: TextStyle) = with(density) { measurer.measure(text, style, maxLines = 1, softWrap = false).size.width.toDp().value }
-            Segments.split(names.indices.map { i -> maxOf(width(names[i], bold), marks[i]?.let { width(it, FgType.Tiny) } ?: 0f) + SEGMENT_PADDING.value * 2 }, room)
+            Segments.split(names.map { width(it, bold) + SEGMENT_PADDING.value * 2 }, room)
         }
         val offset by animateDpAsState(parts.widths.take(index.coerceAtLeast(0)).sum().dp, FgMotion.slide(), label = "indicador")
         val width by animateDpAsState(parts.widths[index.coerceAtLeast(0)].dp, FgMotion.slide(), label = "largura do indicador")
@@ -204,7 +202,6 @@ fun <T> FgSegmented(
                 ) {
                     val size = FgType.Label.fontSize * parts.textScale
                     Text(names[i], style = FgType.Label.copy(color = color, fontSize = size, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-                    marks[i]?.let { Text(it, style = FgType.Tiny.copy(color = if (active) FgColors.Amber else FgColors.TextTertiary), maxLines = 1) }
                 }
             }
         }

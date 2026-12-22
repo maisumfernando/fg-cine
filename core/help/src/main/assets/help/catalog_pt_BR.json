@@ -1040,9 +1040,9 @@
     "id": "video.search",
     "nome": "Procurar um formato",
     "resumo": "O app descobre se a câmera grava o que ela não anuncia.",
-    "para_que_serve": "Há formatos que o celular só entrega a quem pede do jeito certo. O app tenta cada jeito, mede os quadros por segundo e grava um teste. Só libera se a imagem do teste for igual à que a câmera viu.",
-    "quando_usar": "Quando uma taxa aparece marcada com “testar”, como 4K a 60 na câmera frontal.",
-    "quando_evitar": "Com pouca luz ou o celular quente, o teste pode falhar sem culpa da câmera. Faça de novo depois.",
+    "para_que_serve": "Há formatos que o celular só entrega a quem pede do jeito certo. O app tenta cada jeito, mede os quadros por segundo e grava um trecho curto. Só libera se a imagem dele for igual à que a câmera viu.",
+    "quando_usar": "Começa sozinho quando você escolhe uma taxa que a câmera não anuncia. No Pura 80 Pro, o 4K a 60 da frontal já vem pronto.",
+    "quando_evitar": "Com pouca luz ou o celular quente, a busca pode falhar sem culpa da câmera. Tente de novo depois.",
     "nivel": "avancado"
   },
   {

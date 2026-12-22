@@ -23,8 +23,7 @@ import java.io.File
 class SearchAttempt(val recipe: String, val mime: String, val bridged: Boolean, val cameraFps: Double, val fileFps: Double = 0.0, val image: ClipIntegrityResult? = null, val problem: String? = null) {
     val works: Boolean get() = image?.verdict == ImageVerdict.CONFERE && problem == null
 
-    /** Que parte do visor o arquivo mostra. Um arquivo mais aberto que o visor não atrapalha: nada do que se vê se perde. */
-    val viewCrop: Float get() = image?.zoom?.takeIf { it > SAME_FRAME }?.let { (1 / it).toFloat() } ?: 1f
+    val viewCrop: Float get() = image?.viewCrop ?: 1f
 
     fun describe(): String = buildString {
         fun number(value: Double, places: Int = 1) = "%.${places}f".format(java.util.Locale.ROOT, value)
@@ -38,10 +37,6 @@ class SearchAttempt(val recipe: String, val mime: String, val bridged: Boolean, 
             append(")")
         }
         if (problem != null) append(", ").append(problem)
-    }
-
-    private companion object {
-        const val SAME_FRAME = 1.03
     }
 }
 

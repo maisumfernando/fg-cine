@@ -98,6 +98,9 @@ class VideoOptionsTest {
         assertEquals(4f, overrides.teleZoomRatio)
         assertTrue(checkNotNull(overrides.videoFpsTag).endsWith("hw-video-fps"))
         assertEquals(listOf(60), overrides.measuredRates["0"]?.get("3840x2160"))
+        // 4K a 60 na frontal, medido no aparelho em 22/12/2026: já vem pronto, com o pedido que funcionou.
+        assertEquals(listOf(30, 60), overrides.measuredRates["1"]?.get("3840x2160"))
+        assertEquals("video_pro_grande", overrides.measuredRecipes["1"]?.get("3840x2160@60"))
         // A cena 28 da Huawei corrompe a imagem do 4K60 neste aparelho: não pode voltar ao arquivo.
         assertTrue(overrides.directSessionTags.isEmpty())
     }

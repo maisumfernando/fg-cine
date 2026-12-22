@@ -122,19 +122,18 @@ fun <T> FgChoiceRow(
     selected: (T) -> Boolean,
     enabled: Boolean = true,
     note: String? = null,
-    mark: (T) -> String? = { null },
     dimmed: (T) -> Boolean = { false },
     onSelect: (T) -> Unit,
 ) {
     if (options.isEmpty()) return
     // Uma opção só não é escolha: vira uma linha que informa.
-    if (options.size == 1 && mark(options[0]) == null) {
+    if (options.size == 1 && selected(options[0])) {
         FgInfoRow(title, label(options[0]), helpId)
         return
     }
     Column(Modifier.padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(title, style = FgType.Label, modifier = Modifier.fgControl(helpId, pressScale = 1f, enabled = false) { })
-        FgSegmented(options, label, selected, helpId, onSelect, enabled = enabled, mark = mark, dimmed = dimmed)
+        FgSegmented(options, label, selected, helpId, onSelect, enabled = enabled, dimmed = dimmed)
         if (note != null) Text(note, style = FgType.Secondary)
     }
 }

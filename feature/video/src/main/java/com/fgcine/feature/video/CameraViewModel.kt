@@ -1349,8 +1349,12 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         val integrity = runCatching { ClipIntegrity.check(getApplication(), uri, result.references) }.getOrNull()
         result.writeMetadata(integrity)
         val verdict = integrity?.verdict ?: return
-        if (verdict != ImageVerdict.CORROMPIDA && verdict != ImageVerdict.SEM_QUADRO) return
         val plan = result.plan
+        if (verdict == ImageVerdict.CONFERE) {
+            fitView(plan, integrity.viewCrop)
+            return
+        }
+        if (verdict != ImageVerdict.CORROMPIDA && verdict != ImageVerdict.SEM_QUADRO) return
         val culprit = when {
             plan.beyondAnnounced -> {
                 memory.refuse(plan.cameraId, plan.width, plan.height, plan.fps)
@@ -1365,6 +1369,18 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         val text = "A imagem deste vídeo saiu estragada: ela não mostra o que a câmera viu. $culprit As próximas gravações usam um caminho seguro.".replace("  ", " ")
         synchronized(board) { board.replace(shown, Notice(text, NoticeKind.WARN, sticky = true, action = NoticeAction.OPEN_LATEST)) }
         put(Notice(text, NoticeKind.WARN, sticky = true, action = NoticeAction.OPEN_LATEST))
+        if (!engine.isRecording) rebuild()
+    }
+
+    /**
+     * Num formato que já veio liberado para este modelo, a primeira gravação mostra se a câmera fecha o quadro no arquivo.
+     * Se fecha, o visor passa a mostrar só o que é gravado.
+     */
+    private fun fitView(plan: ClipPlan, crop: Float) {
+        if (!plan.beyondAnnounced || !plan.direct || crop >= 1f) return
+        val route = memory.of(plan.cameraId, overrides).proven[FormatRules.key(plan.width, plan.height, plan.fps)] ?: return
+        if (route.kind != RouteKind.DIRETO || route.viewCrop < 1f) return
+        memory.prove(plan.cameraId, plan.width, plan.height, plan.fps, route.copy(viewCrop = crop))
         if (!engine.isRecording) rebuild()
     }
 
@@ -1647,7 +1663,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * A taxa escolhida. Uma que só existe sem look, sem log e em 16:9 leva os três junto e avisa. Uma que a câmera não
-     * anuncia é testada na hora. O toque sempre faz o que a pessoa pediu, ou explica.
+     * anuncia é procurada na hora. O toque sempre faz o que a pessoa pediu, ou explica.
      */
     fun chooseRate(option: RateOption) {
         val s = _state.value
@@ -1679,7 +1695,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
                         memory.prove(camera.id, width, height, fps, found.route)
                         requested = requested.copy(width = width, height = height, fps = fps, videoAspect = Aspects.video.first().id, logVideo = false, lookId = null)
                         saveRequested()
-                        put(Notice("$label liberado na câmera ${if (camera.isFront) "frontal" else "traseira"}. Gravei um teste e a imagem conferiu.", NoticeKind.DONE, sticky = true))
+                        put(Notice("$label liberado na câmera ${if (camera.isFront) "frontal" else "traseira"}.", NoticeKind.DONE, sticky = true))
                     } else if (isActive && foreground) {
                         memory.refuse(camera.id, width, height, fps)
                         val best = found.attempts.maxOfOrNull { it.cameraFps } ?: 0.0
