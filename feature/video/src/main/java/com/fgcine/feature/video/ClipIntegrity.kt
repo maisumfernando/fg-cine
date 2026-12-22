@@ -16,8 +16,15 @@ data class ClipIntegrityResult(val verdict: ImageVerdict, val checks: List<Frame
     /** Quantas vezes o arquivo está mais fechado que o visor, pelo do meio entre os quadros que conferem. */
     val zoom: Double get() = checks.filter { it.verdict == ImageVerdict.CONFERE }.map { it.zoom }.sorted().let { if (it.isEmpty()) 1.0 else it[it.size / 2] }
 
+    /** Que parte do visor o arquivo mostra. Um arquivo mais aberto que o visor não atrapalha: nada do que se vê se perde. */
+    val viewCrop: Float get() = zoom.takeIf { it > SAME_FRAME }?.let { (1 / it).toFloat() } ?: 1f
+
     /** O quanto o arquivo se parece com o que se viu, no quadro do meio. */
     val likeness: Double get() = checks.map { it.correlation }.sorted().let { if (it.isEmpty()) 0.0 else it[it.size / 2] }
+
+    private companion object {
+        const val SAME_FRAME = 1.03
+    }
 }
 
 /**

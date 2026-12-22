@@ -41,7 +41,7 @@ data class FormatKnowledge(val proven: Map<String, FormatRoute> = emptyMap(), va
 enum class RateState {
     PRONTA,
 
-    /** A câmera não anuncia, mas pode ter: escolher faz o app testar na hora. */
+    /** A câmera não anuncia, mas pode ter: escolher faz o app procurar na hora. */
     TESTAR,
 
     /** Já foi testada aqui e a câmera não entregou. */

@@ -56,7 +56,7 @@ class AparelhoTest : NaTela() {
         panel(CameraPanel.FORMATS, "p0_frontal_1080p")
         val thirty = FormatKnowledge(mapOf("3840x2160@30" to FormatRoute(RouteKind.DIRETO, recipe = "comum")))
         become(front, CameraMode.VIDEO, VideoSettings(width = 3840, height = 2160, fps = 30), thirty)
-        panel(CameraPanel.FORMATS, "p1_frontal_4k_a_testar", turns = true)
+        panel(CameraPanel.FORMATS, "p1_frontal_4k_a_procurar", turns = true)
         val sixty = FormatKnowledge(thirty.proven + ("3840x2160@60" to FormatRoute(RouteKind.DIRETO, recipe = "video_fixo_solto", onlyMime = Mime.HEVC)))
         become(front, CameraMode.VIDEO, VideoSettings(width = 3840, height = 2160, fps = 60), sixty)
         shot("p2_frontal_4k60")

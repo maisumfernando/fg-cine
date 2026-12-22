@@ -126,7 +126,7 @@ internal fun SearchScreen(search: SearchProgress, onCancel: () -> Unit) {
             }
             Text("Procurando ${search.label}", style = FgType.Title, textAlign = TextAlign.Center)
             Text(
-                if (search.step == 0) "Preparando a câmera…" else "Pedido ${search.step} de ${search.total}. O app pede o formato de um jeito, grava um teste e confere a imagem. Deixe o celular parado, com a cena iluminada.",
+                if (search.step == 0) "Preparando a câmera…" else "Pedido ${search.step} de ${search.total}. O app pede o formato à câmera, grava um trecho curto e confere a imagem. Deixe o celular parado, com a cena iluminada.",
                 style = FgType.Body.copy(color = FgColors.TextSecondary), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
             )
             FgButton("Parar", HelpIds.VIDEO_SEARCH, onCancel, Modifier.padding(top = 8.dp))

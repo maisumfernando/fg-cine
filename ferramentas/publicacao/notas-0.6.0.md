@@ -8,7 +8,7 @@ Página do app: https://maisumfernando.github.io/fg-cine/
 
 ## Novidades da 0.6.0
 
-- **4K a 60 na câmera frontal.** A câmera não anuncia esse formato: o app procura o jeito certo de pedir, grava um teste e só libera se a imagem conferir. No Pura 80 Pro, o teste deu 60,0 quadros por segundo, sem saltos.
+- **4K a 60 na câmera frontal.** A câmera não anuncia esse formato, e no Pura 80 Pro ele já vem pronto: 60,0 quadros por segundo medidos no aparelho, sem saltos. Em outros celulares, o app procura o jeito certo de pedir e só libera se a imagem conferir.
 - **Modos novos:** Noite, Retrato, Luz longa, Câmera lenta (4× e 8×) e Time-lapse (5× a 300×).
 - **Interface redesenhada**, em pé e deitado, com os modos e o disparador em lugar fixo.
 - **Gravação mais segura:** pausar e continuar no mesmo arquivo, foto durante o vídeo e recuperação do que foi gravado se o celular desligar no meio.

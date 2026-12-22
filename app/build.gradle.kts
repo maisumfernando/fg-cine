@@ -41,13 +41,11 @@ android {
             ndk { abiFilters += listOf("arm64-v8a") }
         }
 
-        // Para experimentar antes de publicar: igual ao de distribuição, mas com outro nome, outro ícone e a assinatura de
-        // depuração. Instala-se ao lado do app oficial, sem substituí-lo nem mexer nos arquivos dele. (O Gradle não aceita
-        // um tipo cujo nome comece com "test".)
+        // Para usar no próprio celular antes de publicar: igual ao de distribuição, no nome e no ícone, mas com a assinatura de
+        // depuração e outro identificador. Assim ele se instala ao lado do app oficial, sem mexer nos arquivos dele.
         create("ensaio") {
             initWith(getByName("release"))
             applicationIdSuffix = ".teste"
-            versionNameSuffix = "-teste"
             signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += "release"
         }
