@@ -223,16 +223,20 @@ class MainActivity : ComponentActivity() {
     /**
      * A câmera fica em retrato e gira só o que está por cima, como nas câmeras do sistema: a imagem não pisca nem
      * encolhe ao deitar o celular. A barra de status some nela, para a imagem ir até o alto. As outras telas giram de
-     * verdade e mostram a barra.
+     * verdade e mostram a barra. Os ajustes, que são uma página inteira por cima da câmera, também a mostram; deitados,
+     * não: ela ficaria de lado.
      */
     @Composable
     private fun FitWindow(busy: Boolean) {
-        LaunchedEffect(route) {
-            val onCamera = route == Route.CAMERA
-            requestedOrientation = if (onCamera) ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+        val onCamera = route == Route.CAMERA
+        val settings = camera.state.collectAsStateWithLifecycle().value.panel == CameraPanel.SETTINGS
+        val upright = camera.orientation.collectAsStateWithLifecycle().value == 0
+        val bare = onCamera && !(settings && upright)
+        LaunchedEffect(onCamera) { requestedOrientation = if (onCamera) ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_FULL_USER }
+        LaunchedEffect(bare) {
             WindowInsetsControllerCompat(window, window.decorView).apply {
                 systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-                if (onCamera) hide(WindowInsetsCompat.Type.statusBars()) else show(WindowInsetsCompat.Type.statusBars())
+                if (bare) hide(WindowInsetsCompat.Type.statusBars()) else show(WindowInsetsCompat.Type.statusBars())
             }
         }
         LaunchedEffect(busy) { if (busy) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }

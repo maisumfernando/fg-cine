@@ -61,7 +61,7 @@ internal fun ModeStrip(state: CameraState, viewModel: CameraViewModel, turn: Flo
             }
             CameraMode.LENTA -> state.offer.slow.forEach { option ->
                 val chosen = (state.offer.slow.firstOrNull { it.fps == state.settings.slowFps } ?: state.offer.slow.first()).fps
-                StripCell("${option.fps} q/s", option.label, active = option.fps == chosen, turn, HelpIds.SLOW_SPEED, enabled = !state.busy) {
+                StripCell("${option.fps} fps", option.label, active = option.fps == chosen, turn, HelpIds.SLOW_SPEED, enabled = !state.busy) {
                     viewModel.updateSettings { it.copy(slowFps = option.fps) }
                 }
             }

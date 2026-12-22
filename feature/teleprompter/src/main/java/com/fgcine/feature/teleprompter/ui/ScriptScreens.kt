@@ -14,10 +14,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -27,12 +29,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -40,13 +44,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -66,6 +72,7 @@ import com.fgcine.designsystem.FgEmpty
 import com.fgcine.designsystem.FgIconButton
 import com.fgcine.designsystem.FgIcons
 import com.fgcine.designsystem.FgListRow
+import com.fgcine.designsystem.FgMotion
 import com.fgcine.designsystem.FgPage
 import com.fgcine.designsystem.FgShapes
 import com.fgcine.designsystem.FgSheet
@@ -75,9 +82,11 @@ import com.fgcine.designsystem.FgType
 import com.fgcine.designsystem.fadingEdges
 import com.fgcine.designsystem.fgControl
 import com.fgcine.feature.teleprompter.TeleprompterViewModel
+import com.fgcine.feature.teleprompter.engine.ScriptParser
 import com.fgcine.feature.teleprompter.library.ScriptDoc
 import java.text.DateFormat
 import java.util.Date
+import kotlin.math.ceil
 
 private const val ALL = "Todos"
 private const val FAVORITES = "Favoritos"
@@ -221,13 +230,18 @@ private fun ScriptCard(doc: ScriptDoc, current: Boolean, minutes: Double, modifi
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(doc.title, style = FgType.Label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val preview = remember(doc.text) { ScriptParser.preview(doc.text) }
+            Text(preview, style = FgType.Secondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            // O estado fica na linha das medidas: o título tem a largura toda para ele.
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(doc.title, style = FgType.Label, modifier = Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    "${if (doc.folder.isNotBlank()) "${doc.folder}, " else ""}${doc.wordCount} palavras, ${minutes(minutes)}",
+                    style = FgType.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                )
                 if (doc.favorite) Icon(FgIcons.Star, "Favorito", tint = FgColors.TextSecondary, modifier = Modifier.size(15.dp))
                 if (current) FgBadge("em uso", FgColors.Amber)
             }
-            Text(doc.text.replace(Regex("\\s+"), " ").take(160), style = FgType.Secondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text("${if (doc.folder.isNotBlank()) "${doc.folder}, " else ""}${doc.wordCount} palavras, ${minutes(minutes)}", style = FgType.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         FgIconButton(FgIcons.More, HelpIds.SCRIPT_EDIT, "Opções de ${doc.title}", onOptions, tint = FgColors.TextSecondary)
     }
@@ -250,22 +264,26 @@ private val MARKUP = listOf(
  * sair, e a versão anterior vai para o histórico.
  * @param doc o roteiro a editar, ou nulo para um novo.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ScriptEditorScreen(viewModel: TeleprompterViewModel, doc: ScriptDoc?, onDone: () -> Unit, onUse: () -> Unit) {
     var title by rememberSaveable { mutableStateOf(doc?.title.orEmpty()) }
     var folder by rememberSaveable { mutableStateOf(doc?.folder.orEmpty()) }
-    var body by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(doc?.text.orEmpty())) }
+    val body = rememberTextFieldState(doc?.text.orEmpty(), TextRange.Zero)
+    val text = body.text.toString()
     var history by remember { mutableStateOf(false) }
     var saved by remember { mutableStateOf(doc) }
-    val changed = title != (saved?.title ?: "") || folder != (saved?.folder ?: "") || body.text != (saved?.text ?: "")
+    val changed = title != (saved?.title ?: "") || folder != (saved?.folder ?: "") || text != (saved?.text ?: "")
 
     fun save(): ScriptDoc? {
-        if (body.text.isBlank()) return saved
+        // O que está no campo agora, e não o que estava quando a tela foi desenhada.
+        val written = body.text.toString()
+        if (written.isBlank()) return saved
         val current = saved
         val result = if (current == null) {
-            viewModel.create(title.ifBlank { body.text.lineSequence().first { it.isNotBlank() }.trimStart('#', ' ').take(48) }, body.text, folder.trim())
+            viewModel.create(title.ifBlank { written.lineSequence().first { it.isNotBlank() }.trimStart('#', ' ').take(48) }, written, folder.trim())
         } else {
-            viewModel.save(current.copy(title = title.ifBlank { current.title }, text = body.text, folder = folder.trim()))
+            viewModel.save(current.copy(title = title.ifBlank { current.title }, text = written, folder = folder.trim()))
         }
         saved = result
         return result
@@ -279,17 +297,33 @@ fun ScriptEditorScreen(viewModel: TeleprompterViewModel, doc: ScriptDoc?, onDone
     // Quem sai para outro app pode não voltar, e o sistema pode fechar este: perder um roteiro digitado não é aceitável.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { if (changed) save() }
 
-    fun insert(snippet: String) {
-        val selection = body.selection
-        val text = body.text
+    fun insert(snippet: String) = body.edit {
+        val from = selection.min
+        val to = selection.max
         if (snippet == "**") {
             // Ênfase em volta do que está selecionado; sem seleção, o cursor fica no meio dos asteriscos.
-            val inside = text.substring(selection.min, selection.max)
-            val next = text.substring(0, selection.min) + "**" + inside + "**" + text.substring(selection.max)
-            body = TextFieldValue(next, TextRange(if (inside.isEmpty()) selection.min + 2 else selection.max + 4))
+            val inside = asCharSequence().subSequence(from, to).toString()
+            replace(from, to, "**$inside**")
+            selection = TextRange(if (inside.isEmpty()) from + 2 else to + 4)
         } else {
-            body = TextFieldValue(text.substring(0, selection.min) + snippet + text.substring(selection.max), TextRange(selection.min + snippet.length))
+            replace(from, to, snippet)
+            selection = TextRange(from + snippet.length)
         }
+    }
+
+    // Escrevendo, o título e a pasta saem do caminho: com o teclado aberto, cada linha de texto conta.
+    var writing by remember { mutableStateOf(false) }
+    val typing = writing && WindowInsets.isImeVisible
+    val scroll = rememberScrollState()
+    val textAbove by remember { derivedStateOf { scroll.value > 0 } }
+    val textBelow by remember { derivedStateOf { scroll.value < scroll.maxValue } }
+    var viewport by remember { mutableIntStateOf(0) }
+    val laidOut = remember { arrayOfNulls<() -> TextLayoutResult?>(1) }
+    // O teclado sobe e o campo encolhe: a linha do cursor continua à vista.
+    LaunchedEffect(viewport, writing) {
+        if (!writing || viewport == 0) return@LaunchedEffect
+        val cursor = laidOut[0]?.invoke()?.let { it.getCursorRect(body.selection.end.coerceIn(0, it.layoutInput.text.length)) } ?: return@LaunchedEffect
+        if (cursor.bottom > scroll.value + viewport) scroll.scrollTo(ceil(cursor.bottom - viewport).toInt()) else if (cursor.top < scroll.value) scroll.scrollTo(cursor.top.toInt())
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -302,26 +336,39 @@ fun ScriptEditorScreen(viewModel: TeleprompterViewModel, doc: ScriptDoc?, onDone
                         viewModel.select(it)
                         onUse()
                     }
-                }, Modifier.padding(start = 4.dp, end = 8.dp), style = FgButtonStyle.PRIMARY, enabled = body.text.isNotBlank(), compact = true)
+                }, Modifier.padding(start = 4.dp, end = 8.dp), style = FgButtonStyle.PRIMARY, enabled = text.isNotBlank(), compact = true)
             },
         ) {
-            Column(Modifier.weight(1f).fillMaxWidth().fadingEdges(top = 8.dp, bottom = 12.dp).verticalScroll(rememberScrollState()).padding(horizontal = FgSpace.Page, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                FgTextField(title, { title = it }, "Título", HelpIds.SCRIPT_EDIT)
-                FgTextField(folder, { folder = it }, "Pasta (opcional)", HelpIds.SCRIPT_FOLDER, icon = FgIcons.Folder)
-                Box(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-                    if (body.text.isEmpty()) {
-                        Text("Escreva ou cole o roteiro aqui.\n\nUse os botões de baixo para marcar títulos, pausas e o que você quer frisar.", style = FgType.Body.copy(color = FgColors.TextTertiary, fontSize = 17.sp, lineHeight = 27.sp))
-                    }
-                    BasicTextField(
-                        body, { body = it },
-                        textStyle = FgType.Body.copy(fontSize = 17.sp, lineHeight = 27.sp),
-                        cursorBrush = SolidColor(FgColors.Amber),
-                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 280.dp).semantics { contentDescription = "Texto do roteiro" },
-                    )
+            AnimatedVisibility(!typing, enter = fadeIn(FgMotion.fade()) + expandVertically(FgMotion.snappy()), exit = fadeOut(FgMotion.fade(120)) + shrinkVertically(FgMotion.snappy())) {
+                Column(Modifier.fillMaxWidth().padding(start = FgSpace.Page, end = FgSpace.Page, top = 10.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    FgTextField(title, { title = it }, "Título", HelpIds.SCRIPT_EDIT)
+                    FgTextField(folder, { folder = it }, "Pasta (opcional)", HelpIds.SCRIPT_FOLDER, icon = FgIcons.Folder)
                 }
             }
-            val words = remember(body.text) { body.text.split(Regex("\\s+")).count { word -> word.any { it.isLetterOrDigit() } } }
+            BasicTextField(
+                body,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = FgSpace.Page)
+                    .onSizeChanged { viewport = it.height }
+                    // Só some na borda onde há mais texto: a linha em que se escreve nunca fica apagada.
+                    .fadingEdges(top = if (textAbove) 8.dp else 0.dp, bottom = if (textBelow) 8.dp else 0.dp)
+                    .onFocusChanged { writing = it.isFocused }
+                    .semantics { contentDescription = "Texto do roteiro" },
+                textStyle = FgType.Body.copy(fontSize = 17.sp, lineHeight = 27.sp),
+                cursorBrush = SolidColor(FgColors.Amber),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                onTextLayout = { result -> laidOut[0] = result },
+                scrollState = scroll,
+                decorator = { field ->
+                    if (text.isEmpty()) {
+                        Text("Escreva ou cole o roteiro aqui.\n\nUse os botões de baixo para marcar títulos, pausas e o que você quer frisar.", style = FgType.Body.copy(color = FgColors.TextTertiary, fontSize = 17.sp, lineHeight = 27.sp))
+                    }
+                    field()
+                },
+            )
+            val words = remember(text) { text.split(Regex("\\s+")).count { word -> word.any { it.isLetterOrDigit() } } }
             val pace = viewModel.state.value.prefs.learnedWpm.takeIf { it > 40 } ?: 130
             Column(Modifier.fillMaxWidth().background(FgColors.Card).navigationBarsPadding()) {
                 LazyRow(Modifier.fillMaxWidth().fadingEdges(start = 16.dp, end = 16.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = FgSpace.Page), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -344,11 +391,14 @@ fun ScriptEditorScreen(viewModel: TeleprompterViewModel, doc: ScriptDoc?, onDone
                             DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(version.savedAt)), HelpIds.SCRIPT_HISTORY,
                             {
                                 viewModel.restore(current, version)
-                                body = TextFieldValue(version.text)
+                                body.edit {
+                                    replace(0, length, version.text)
+                                    selection = TextRange.Zero
+                                }
                                 saved = viewModel.state.value.scripts.firstOrNull { it.id == current.id } ?: current
                                 history = false
                             },
-                            subtitle = version.text.replace(Regex("\\s+"), " ").take(90), chevron = false,
+                            subtitle = ScriptParser.preview(version.text, 90), chevron = false,
                         )
                     }
                 }

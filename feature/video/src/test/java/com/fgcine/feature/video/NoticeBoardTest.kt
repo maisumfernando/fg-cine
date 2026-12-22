@@ -29,6 +29,23 @@ class NoticeBoardTest {
     }
 
     @Test
+    fun whatIsAboutTheRecordingLeavesWithIt() {
+        board.post(Notice("a câmera reduziu", NoticeKind.WARN, sticky = true, recordingOnly = true))
+        board.post(Notice("o cartão encheu", NoticeKind.WARN, sticky = true))
+        assertEquals("o cartão encheu", board.recordingEnded()?.text)
+    }
+
+    @Test
+    fun aReadProblemDoesNotFollowThePersonAround() {
+        val problem = checkNotNull(board.post(Notice("quebrou", NoticeKind.WARN, sticky = true)))
+        // Trocar de modo antes do tempo de ler não esconde o problema.
+        assertEquals("quebrou", board.moveOn()?.text)
+        board.markRead(problem.id)
+        assertEquals("quebrou", board.current?.text)
+        assertNull(board.moveOn())
+    }
+
+    @Test
     fun aNoticeCanBeCompletedLater() {
         val first = checkNotNull(board.post(Notice("Vídeo salvo")))
         assertEquals("Vídeo salvo. Imagem conferida.", board.replace("Vídeo salvo", Notice("Vídeo salvo. Imagem conferida."))?.text)

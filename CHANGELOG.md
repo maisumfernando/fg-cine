@@ -10,8 +10,10 @@ Câmera, gravação e interface refeitas. Testada no emulador e com os testes au
 
 **Câmera e formatos**
 - O app avisa a câmera, ao abrir, que o uso é vídeo e em que taxa, com as mesmas indicações que o sistema da Huawei usa. Era o que
-  faltava para pedir formatos que ela não anuncia, como 4K a 60 na frontal. O app tenta cada jeito de pedir, mede os quadros,
-  grava um teste e só libera o que tiver a imagem conferida. As taxas ainda não testadas aparecem marcadas com "testar".
+  faltava para pedir formatos que ela não anuncia, como 4K a 60 na frontal. O app tenta cada jeito de pedir (14, alguns sem a
+  estabilização), mede os quadros, grava um teste e só libera o que tiver a imagem conferida. Se a câmera entrega a taxa mas a
+  imagem sai estragada, ele repete o pedido com os quadros passando pela GPU. As taxas ainda não testadas aparecem marcadas com
+  "testar".
 - Zoom numa régua só, da ultra-angular ao fim da tele, sem escolher câmera. 1080p a 60 na frontal, pela câmera lenta dela.
 - Trocar de modo ou de ajuste não fecha mais a câmera: a imagem desfoca por um instante e volta no formato novo.
 - O foco espera acertar antes de travar, e volta ao automático quando o celular aponta para outro lugar.
@@ -25,6 +27,7 @@ Câmera, gravação e interface refeitas. Testada no emulador e com os testes au
 **Gravação**
 - Pausar e continuar no mesmo arquivo. Foto sem parar o vídeo.
 - O vídeo é guardado aos poucos: se o celular desligar ou o app fechar no meio, o que já foi gravado é recuperado na próxima abertura.
+- Nenhum quadro se perde quando o codificador se atrasa: a imagem espera por ele, e o fim do vídeo não é cortado.
 - Medidor de som antes de gravar, volume da captação e filtro de vento.
 
 **Interface**
@@ -39,6 +42,12 @@ Câmera, gravação e interface refeitas. Testada no emulador e com os testes au
 - O toque no disparador não se perde mais enquanto a câmera abre ou uma foto está sendo salva.
 - Trocar de microfone podia travar o som por 1,5 segundo. O look nas fotos era aplicado devagar no processador; agora é na GPU.
 - Avisos comuns não aparecem mais como alerta vermelho. O foco em 16:9 caía num ponto diferente do tocado.
+- Ligar um controle ou um teclado Bluetooth no meio de uma gravação não a interrompe mais.
+- O som é alinhado pelo relógio que a câmera usa de verdade, medido na hora, e não pelo que ela declara.
+- Uma foto que sai do álbum privado volta para o dia em que foi tirada, em vez de aparecer em "Hoje".
+- No teleprompter, o reconhecimento de voz carrega também quando se troca para um modo de voz com o texto já na tela, o resumo da
+  leitura não conta o tempo parado, e o roteiro de exemplo apagado não volta. O editor guarda o texto ao sair do app.
+- Com a câmera em descanso, o celular volta a apagar a tela sozinho.
 
 ## 0.5.5-beta — 14 de novembro
 

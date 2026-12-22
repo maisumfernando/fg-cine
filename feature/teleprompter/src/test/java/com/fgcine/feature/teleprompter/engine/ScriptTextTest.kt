@@ -53,6 +53,14 @@ class ScriptTextTest {
     }
 
     @Test
+    fun thePreviewShowsOnlyWhatIsRead() {
+        assertEquals("Olá pessoal, tudo bem? Hoje eu mostro.", ScriptParser.preview("# Abertura\n\nOlá **pessoal**, tudo bem? [PAUSA]\n// sorrir\nHoje eu mostro. // devagar"))
+        // Um roteiro que ainda é só um esqueleto mostra o que há nele.
+        assertEquals("# Abertura", ScriptParser.preview("# Abertura\n"))
+        assertEquals(20, ScriptParser.preview("palavra ".repeat(40), 20).length)
+    }
+
+    @Test
     fun markupBecomesMarksSectionsBlocksAndComments() {
         val script = ScriptParser.parse(
             """

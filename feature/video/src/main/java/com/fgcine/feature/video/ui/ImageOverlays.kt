@@ -220,6 +220,10 @@ private fun RecordingPill(state: CameraState, viewModel: CameraViewModel) {
             state.hasAudioPermission -> Meter(live.peakLeft, live.peakRight)
             else -> Text("sem som", style = FgType.Secondary)
         }
+        // A câmera está entregando menos do que o pedido: isso fica à vista enquanto durar.
+        if (live.fpsIsLow && live.realFps > 0 && !state.paused) {
+            Text("${live.realFps.roundToInt()} de ${state.settings.fps} fps", style = FgType.Secondary.copy(color = FgColors.Amber), maxLines = 1, softWrap = false)
+        }
     }
 }
 
@@ -294,13 +298,16 @@ private fun VoicePill(heard: VoiceHeard?) {
     }
 }
 
-/** O aviso da vez. Um problema fica até um toque; o resto sai sozinho depois do tempo de ler. */
+/**
+ * O aviso da vez. Uma informação sai sozinha depois do tempo de ler. Um problema fica, com o X à vista, até um toque ou
+ * até a pessoa seguir para outra coisa.
+ */
 @Composable
 private fun NoticeCard(notice: Notice?, viewModel: CameraViewModel, nav: CameraNav) {
     LaunchedEffect(notice?.id) {
-        if (notice != null && !notice.sticky) {
+        if (notice != null) {
             delay(notice.showForMs)
-            viewModel.dismissNotice(notice.id)
+            if (notice.sticky) viewModel.noticeRead(notice.id) else viewModel.dismissNotice(notice.id)
         }
     }
     val last = remember { arrayOfNulls<Notice>(1) }
@@ -314,7 +321,7 @@ private fun NoticeCard(notice: Notice?, viewModel: CameraViewModel, nav: CameraN
                 .fgControl(HelpIds.VIDEO_MESSAGE, pressScale = 0.98f) { viewModel.dismissNotice(shown.id) }
                 .clip(FgShapes.Medium)
                 .background(NOTICE_BACK)
-                .padding(start = 14.dp, end = if (shown.action != null) 4.dp else 14.dp, top = 6.dp, bottom = 6.dp),
+                .padding(start = 14.dp, end = if (shown.action != null && !shown.sticky) 4.dp else 14.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -335,6 +342,7 @@ private fun NoticeCard(notice: Notice?, viewModel: CameraViewModel, nav: CameraN
                     style = FgButtonStyle.QUIET, compact = true,
                 )
             }
+            if (shown.sticky) Icon(FgIcons.Close, "Fechar o aviso", tint = FgColors.TextSecondary, modifier = Modifier.size(16.dp))
         }
     }
 }

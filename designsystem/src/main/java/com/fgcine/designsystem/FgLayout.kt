@@ -20,7 +20,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
@@ -213,6 +213,7 @@ fun FgListRow(
  * O ícone de voltar e o texto da página começam na mesma linha vertical.
  * @param onBack nulo esconde o botão: há um trabalho em andamento, e a saída dele está na página.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FgPage(
     title: String,
@@ -232,7 +233,8 @@ fun FgPage(
                 if (turned) {
                     Modifier.padding(horizontal = if (LocalTurn.current == 180) 0.dp else 48.dp, vertical = 8.dp)
                 } else {
-                    Modifier.windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.displayCutout).union(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))).imePadding()
+                    // A barra de status conta mesmo enquanto ainda está aparecendo: o título não desce depois de a página abrir.
+                    Modifier.windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility.union(WindowInsets.displayCutout).union(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))).imePadding()
                 },
             ),
         horizontalAlignment = Alignment.CenterHorizontally,

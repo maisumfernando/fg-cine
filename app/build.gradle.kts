@@ -45,6 +45,9 @@ android {
     buildFeatures {
         compose = true
     }
+
+    // O perfil medido no Pura 80 Pro: os testes de tela mostram com ele o app como fica naquele celular.
+    sourceSets.getByName("androidTest").assets.srcDir(rootProject.file("core/capabilities/src/test/resources"))
 }
 
 dependencies {

@@ -24,7 +24,8 @@ pasta = sys.argv[1]
 for caminho in sorted(glob.glob(os.path.join(pasta, "*.png"))):
     imagem = Image.open(caminho).convert("RGB")
     saida = io.BytesIO()
-    imagem.save(saida, "WEBP", quality=72, method=4)
+    # As do site são maiores e vão para a página: menos compressão.
+    imagem.save(saida, "WEBP", quality=84 if imagem.width > 1000 else 72, method=4)
     imprimir("IMG", os.path.basename(caminho)[:-4], saida.getvalue())
 arvores = io.BytesIO()
 with gzip.GzipFile(fileobj=arvores, mode="wb") as z:

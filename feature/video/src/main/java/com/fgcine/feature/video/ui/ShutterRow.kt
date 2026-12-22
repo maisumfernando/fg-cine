@@ -2,8 +2,7 @@ package com.fgcine.feature.video.ui
 
 import android.content.ContentUris
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.media.MediaMetadataRetriever
+import android.media.ThumbnailUtils
 import android.net.Uri
 import android.util.Size
 import androidx.compose.animation.AnimatedContent
@@ -76,6 +75,7 @@ import com.fgcine.feature.video.CameraState
 import com.fgcine.feature.video.CameraViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.File
 
 /**
  * O disparador e os dois botões dos lados. Parado: a última captura e a troca de câmera. Gravando: pausar e fotografar.
@@ -182,20 +182,10 @@ private fun loadThumb(context: android.content.Context, uri: Uri): Bitmap? {
         runCatching { ContentUris.parseId(uri) }.getOrNull() ?: return null
         return context.contentResolver.loadThumbnail(uri, Size(THUMB_PX, THUMB_PX), null)
     }
-    val path = uri.path ?: return null
-    if (path.endsWith(".mp4")) {
-        val reader = MediaMetadataRetriever()
-        return try {
-            reader.setDataSource(path)
-            reader.getScaledFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, THUMB_PX, THUMB_PX)
-        } finally {
-            reader.release()
-        }
-    }
-    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    BitmapFactory.decodeFile(path, bounds)
-    val scale = maxOf(1, minOf(bounds.outWidth, bounds.outHeight) / THUMB_PX)
-    return BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = Integer.highestOneBit(scale) })
+    // Os privados, dentro do app. Assim a miniatura também sai em pé, como a do sistema.
+    val file = File(uri.path ?: return null)
+    val size = Size(THUMB_PX, THUMB_PX)
+    return if (file.extension.equals("mp4", ignoreCase = true)) ThumbnailUtils.createVideoThumbnail(file, size, null) else ThumbnailUtils.createImageThumbnail(file, size, null)
 }
 
 /**

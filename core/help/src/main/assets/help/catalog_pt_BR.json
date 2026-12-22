@@ -1156,7 +1156,7 @@
   {
     "id": "settings.reset",
     "nome": "Ajustes originais",
-    "resumo": "Volta a câmera ao que era na primeira vez.",
+    "resumo": "Deixa a câmera como na primeira vez.",
     "para_que_serve": "Desfaz todas as escolhas da câmera. As fotos, os vídeos, os roteiros e os formatos que o app já testou ficam.",
     "quando_usar": "Quando algo ficou estranho e você não lembra o que mudou.",
     "quando_evitar": "Se é uma coisa só, mude ela: aqui volta tudo.",

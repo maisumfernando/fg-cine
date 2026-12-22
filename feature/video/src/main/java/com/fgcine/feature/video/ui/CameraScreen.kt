@@ -147,7 +147,7 @@ fun CameraScreen(viewModel: CameraViewModel, helpMode: Boolean, nav: CameraNav, 
 
                 // O painel de looks toma o lugar dos controles, da faixa do modo para baixo: nada aparece cortado atrás dele,
                 // e a imagem fica à vista para julgar a cor.
-                val deckTop = if (strip) frames.stripTop else frames.carouselTop - LOOKS_RISE
+                val deckTop = minOf(if (strip) frames.stripTop else frames.carouselTop - LOOKS_RISE, maxHeight.value - bottomInset - LOOKS_HEIGHT)
                 AnimatedVisibility(
                     looksOpen,
                     Modifier.at(Area(0f, deckTop, width, maxHeight.value - deckTop)),
@@ -195,8 +195,9 @@ fun CameraScreen(viewModel: CameraViewModel, helpMode: Boolean, nav: CameraNav, 
     }
 }
 
-/** Quanto o painel de looks sobe além dos controles, para as miniaturas respirarem. */
+/** Quanto o painel de looks sobe além dos controles, para as miniaturas respirarem, e o menos que ele precisa ter. */
 private const val LOOKS_RISE = 24f
+private const val LOOKS_HEIGHT = 176f
 
 /** Os modos com uma faixa própria de controles logo acima do carrossel. */
 internal val CameraMode.hasStrip: Boolean
@@ -292,7 +293,7 @@ private fun StopHaptics(recording: Boolean) {
 internal fun act(action: NoticeAction, viewModel: CameraViewModel, nav: CameraNav) {
     when (action) {
         NoticeAction.OPEN_LATEST -> nav.openLatest()
-        NoticeAction.OPEN_SETTINGS -> nav.requestPermissions()
+        NoticeAction.ALLOW -> nav.requestPermissions()
         NoticeAction.OPEN_FORMATS -> viewModel.open(CameraPanel.FORMATS)
     }
 }

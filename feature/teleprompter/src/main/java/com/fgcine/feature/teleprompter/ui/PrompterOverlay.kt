@@ -60,6 +60,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -110,6 +111,7 @@ import kotlinx.coroutines.isActive
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.floor
+import kotlin.math.roundToInt
 
 private const val SETTLED_PX = 0.5f
 private const val FOLLOW_MS = 90f
@@ -187,14 +189,15 @@ fun BoxScope.PrompterOverlay(viewModel: TeleprompterViewModel, lens: Dp, control
                         },
                 ) {
                     // O texto que continua some aos poucos nas bordas: nenhuma linha fica cortada ao meio.
-                    ScrollingScript(script, state, viewModel.position, lineAt, onJump = viewModel::jumpTo, Modifier.fillMaxSize().fadingEdges(top = if (lineAt > 0.12f) 34.dp else 12.dp, bottom = 56.dp))
+                    val fade = if (lineAt > 0.12f) 34.dp else 12.dp
+                    ScrollingScript(script, state, viewModel.position, lineAt, fade, onJump = viewModel::jumpTo, Modifier.fillMaxSize().fadingEdges(top = fade, bottom = 56.dp))
                 }
             }
             // A contagem fica no meio do texto, perto da lente: o olhar já começa no lugar certo.
             PrompterCountdown(state.countdown, Modifier.align(Alignment.Center))
         }
         PrompterNotice(state.message, viewModel::dismissMessage)
-        if (state.script != null) FixedChrome { ControlBar(state, viewModel) }
+        if (state.script != null) FixedChrome { ControlBar(state, viewModel, Modifier.atLeast(across)) }
     }
 }
 
@@ -226,9 +229,10 @@ private fun buildScript(script: Script, prefs: PrompterPrefs): BuiltScript {
             TokenKind.WORD -> builder.withStyle(
                 SpanStyle(color = if (token.emphasis) FgColors.Amber else base, fontWeight = if (token.emphasis) FontWeight.Bold else FontWeight.Medium),
             ) { append(token.text) }
+            // A etiqueta não quebra em duas linhas: os espaços dela são dos que não se separam. O fundo é desenhado à parte.
             TokenKind.MARK -> builder.withStyle(
-                SpanStyle(color = Color.White.copy(alpha = 0.72f), fontSize = 0.58.em, fontWeight = FontWeight.SemiBold, background = Color.White.copy(alpha = 0.16f)),
-            ) { append(" ${token.mark?.label ?: token.text} ") }
+                SpanStyle(color = Color.White.copy(alpha = 0.78f), fontSize = MARK_SIZE.em, fontWeight = FontWeight.SemiBold),
+            ) { append(" ${token.mark?.label ?: token.text} ".replace(' ', '\u00A0')) }
             TokenKind.COMMENT -> builder.withStyle(
                 SpanStyle(color = FgColors.TextTertiary, fontStyle = FontStyle.Italic, fontSize = 0.58.em),
             ) { append(token.text) }
@@ -239,6 +243,23 @@ private fun buildScript(script: Script, prefs: PrompterPrefs): BuiltScript {
         ends[i] = builder.length
     }
     return BuiltScript(builder.toAnnotatedString(), starts, ends)
+}
+
+/** O tamanho das etiquetas (pausa, respira) em relação ao texto. */
+private const val MARK_SIZE = 0.58f
+
+/** O fundo de cada etiqueta, centrado nas letras dela e não na altura da linha. */
+private fun markPlates(script: Script, built: BuiltScript, layout: TextLayoutResult, textPx: Float): List<Rect> = script.tokens.indices.mapNotNull { i ->
+    if (script.tokens[i].kind != TokenKind.MARK) return@mapNotNull null
+    val line = layout.getLineForOffset(built.tokenStart[i])
+    val size = textPx * MARK_SIZE
+    // O meio das letras minúsculas fica a pouco mais de um quarto do tamanho da letra acima da linha de base.
+    val middle = layout.getLineBaseline(line) - size * 0.27f
+    val left = layout.getHorizontalPosition(built.tokenStart[i], usePrimaryDirection = true)
+    val right = layout.getHorizontalPosition(built.tokenEnd[i], usePrimaryDirection = true)
+    // No fim da linha, a posição seguinte já é a da linha de baixo: aí vale a borda do último caractere.
+    val end = if (right > left) right else layout.getBoundingBox((built.tokenEnd[i] - 1).coerceAtLeast(0)).right
+    Rect(left, middle - size * 0.74f, end, middle + size * 0.74f)
 }
 
 /** Para cada linha do texto, a primeira palavra falada e quantas há nela: a rolagem anda dentro da linha. */
@@ -255,14 +276,20 @@ private fun indexLines(script: Script, built: BuiltScript, layout: TextLayoutRes
     return LineIndex(wordLine, first, count)
 }
 
-/** Onde, em pixels do texto, está a leitura: anda suave pela linha conforme as palavras dela vão sendo lidas. */
-private fun readingY(position: Float, script: Script, layout: TextLayoutResult, lines: LineIndex): Float {
+/**
+ * Onde, em pixels do texto, está a leitura.
+ * @param rolling na velocidade escolhida, anda suave pela linha conforme o tempo passa. Seguindo a voz ou à mão, a linha
+ *   fica parada enquanto é lida, e o texto sobe quando a leitura passa para a de baixo: ler um texto parado é mais fácil,
+ *   e o olhar não se mexe.
+ */
+private fun readingY(position: Float, script: Script, layout: TextLayoutResult, lines: LineIndex, rolling: Boolean): Float {
     if (script.size == 0) return 0f
     if (position >= script.size) return layout.size.height.toFloat()
     val word = floor(position).toInt().coerceIn(0, script.size - 1)
     val fraction = (position - word).coerceIn(0f, 1f)
     val line = lines.wordLine[word]
     val top = layout.getLineTop(line)
+    if (!rolling) return top
     val height = layout.getLineBottom(line) - top
     val inLine = ((word - lines.lineFirst[line]) + fraction) / lines.lineCount[line].coerceAtLeast(1)
     return top + inLine * height
@@ -276,7 +303,7 @@ private fun wordAt(offset: Int, script: Script, built: BuiltScript): Int {
 }
 
 @Composable
-private fun ScrollingScript(script: Script, state: PrompterUiState, position: StateFlow<Float>, lineAt: Float, onJump: (Int) -> Unit, modifier: Modifier) {
+private fun ScrollingScript(script: Script, state: PrompterUiState, position: StateFlow<Float>, lineAt: Float, fade: Dp, onJump: (Int) -> Unit, modifier: Modifier) {
     val prefs = state.prefs
     val built = remember(script, prefs.yellowText) { buildScript(script, prefs) }
     var layout by remember(built) { mutableStateOf<TextLayoutResult?>(null) }
@@ -291,19 +318,23 @@ private fun ScrollingScript(script: Script, state: PrompterUiState, position: St
 
     BoxWithConstraints(modifier.clipToBounds()) {
         val viewport = constraints.maxHeight.toFloat()
-        val readingLine = viewport * lineAt
+        val rolling = prefs.mode == ScrollMode.VELOCIDADE
+        val linePx = with(density) { (prefs.textSize * prefs.lineSpacing).sp.toPx() }
+        // A linha que está sendo lida aparece inteira do começo ao fim: rolando, ela sobe uma altura de linha até a
+        // última palavra, e esse espaço precisa existir acima da marca.
+        val readingLine = maxOf(viewport * lineAt, with(density) { fade.toPx() } + if (rolling) linePx else 0f)
         val textLayout = layout
         // A posição chega por um canal próprio e só move a rolagem: a tela não é refeita a cada quadro.
         // A rolagem persegue o alvo um pouco a cada quadro, na proporção do tempo passado: nunca trava
         // atrás da leitura, mesmo com a tela lenta, e para de pedir quadros quando chega.
-        LaunchedEffect(textLayout, lines, readingLine, dragging) {
+        LaunchedEffect(textLayout, lines, readingLine, dragging, rolling) {
             if (dragging) return@LaunchedEffect
             if (drag != 0f) {
                 // Fim do arrasto: a rolagem fica onde o dedo deixou e de lá vai para a palavra escolhida.
                 scrollY += drag
                 drag = 0f
             }
-            fun targetOf(pos: Float) = if (textLayout != null && lines != null) readingY(pos, script, textLayout, lines) - readingLine else -readingLine
+            fun targetOf(pos: Float) = if (textLayout != null && lines != null) readingY(pos, script, textLayout, lines, rolling) - readingLine else -readingLine
             while (isActive) {
                 position.first { abs(targetOf(it) - scrollY) > SETTLED_PX }
                 var last = 0L
@@ -339,6 +370,7 @@ private fun ScrollingScript(script: Script, state: PrompterUiState, position: St
         val highlight by animateValueAsState(highlightTarget, Rect.VectorConverter, spring(dampingRatio = 0.85f, stiffness = 500f), label = "palavra atual")
         val currentLine = if (textLayout != null && pointer < script.size) textLayout.getLineForOffset(built.tokenStart[script.words[pointer].token]) else -1
         val pad = with(density) { 4.dp.toPx() }
+        val plates = remember(layout, prefs.textSize) { layout?.let { markPlates(script, built, it, with(density) { prefs.textSize.sp.toPx() }) }.orEmpty() }
 
         val margin = with(density) { 18.dp.toPx() }
         val textStyle = remember(prefs.textSize, prefs.lineSpacing) {
@@ -401,13 +433,14 @@ private fun ScrollingScript(script: Script, state: PrompterUiState, position: St
                     .fillMaxWidth()
                     .padding(horizontal = 18.dp)
                     .wrapContentHeight(Alignment.Top, unbounded = true)
-                    .graphicsLayer { translationY = -(scrollY + drag) },
+                    .graphicsLayer { translationY = -(scrollY + drag) }
+                    .drawBehind { plates.forEach { plate -> drawRoundRect(Color.White.copy(alpha = 0.16f), plate.topLeft, plate.size, CornerRadius(plate.height * 0.3f)) } },
             )
         }
 
         // Seta da linha de leitura: onde o olho deve estar.
         Canvas(Modifier.fillMaxSize()) {
-            val y = readingLine + with(density) { (prefs.textSize * prefs.lineSpacing).sp.toPx() } / 2f
+            val y = readingLine + linePx / 2f
             val arrow = Path().apply {
                 moveTo(5.dp.toPx(), y - 5.dp.toPx())
                 lineTo(12.dp.toPx(), y)
@@ -455,13 +488,21 @@ private fun ScrollingScript(script: Script, state: PrompterUiState, position: St
     }
 }
 
+/** Pelo menos esta parte da largura: as bordas batem com as do texto, a não ser que os botões precisem de mais. */
+private fun Modifier.atLeast(share: Float): Modifier = layout { measurable, constraints ->
+    val wanted = if (constraints.hasBoundedWidth) (constraints.maxWidth * share).roundToInt().coerceIn(constraints.minWidth, constraints.maxWidth) else constraints.minWidth
+    val placed = measurable.measure(constraints.copy(minWidth = wanted))
+    layout(placed.width, placed.height) { placed.place(0, 0) }
+}
+
 /** O estado da leitura e os botões, numa barra só. */
 @Composable
-private fun ControlBar(state: PrompterUiState, viewModel: TeleprompterViewModel) {
+private fun ControlBar(state: PrompterUiState, viewModel: TeleprompterViewModel, modifier: Modifier) {
     val playing = state.running || state.countdown > 0
     Row(
-        Modifier.height(56.dp).widthIn(max = 440.dp).clip(CircleShape).background(FgColors.Glass).padding(start = 6.dp, end = 6.dp),
+        modifier.height(56.dp).clip(CircleShape).background(FgColors.Glass).padding(start = 6.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         ReadingState(state, viewModel, Modifier.weight(1f, fill = false))
         FgIconButton(FgIcons.SkipBack, HelpIds.PROMPTER_NAVIGATE, "Frase anterior", viewModel::previousSentence)

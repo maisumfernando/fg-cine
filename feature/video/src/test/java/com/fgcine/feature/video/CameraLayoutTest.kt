@@ -47,6 +47,7 @@ class CameraLayoutTest {
         assertTrue(frames.image.width < 425f)
         assertEquals(21f / 9f, frames.image.height / frames.image.width, 0.01f)
         assertEquals((425.3f - frames.image.width) / 2, frames.image.left, 0.1f)
+        assertTrue(frames.image.top >= frames.band)
         assertTrue(frames.image.bottom <= frames.carouselTop + 0.1f)
     }
 

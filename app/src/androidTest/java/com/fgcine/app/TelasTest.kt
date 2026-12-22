@@ -1,30 +1,18 @@
 package com.fgcine.app
 
-import android.content.Intent
-import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
-import androidx.test.runner.lifecycle.Stage
 import androidx.test.uiautomator.By
-import androidx.test.uiautomator.Configurator
-import androidx.test.uiautomator.UiDevice
-import androidx.test.uiautomator.Until
 import com.fgcine.feature.teleprompter.PrompterPlace
-import com.fgcine.feature.teleprompter.TeleprompterViewModel
 import com.fgcine.feature.teleprompter.engine.ScrollMode
 import com.fgcine.feature.video.CameraMode
 import com.fgcine.feature.video.CameraPanel
-import com.fgcine.feature.video.CameraViewModel
 import com.fgcine.feature.video.SettingsPage
 import com.fgcine.core.capabilities.model.Mime
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.FixMethodOrder
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.MethodSorters
-import java.io.File
 
 /**
  * Passa por todas as telas e guarda, de cada uma, a captura e a árvore de elementos. O roteiro
@@ -32,158 +20,7 @@ import java.io.File
  */
 @RunWith(AndroidJUnit4::class)
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
-class TelasTest {
-    private val instrumentation = InstrumentationRegistry.getInstrumentation()
-    private val device = UiDevice.getInstance(instrumentation)
-    private val context = instrumentation.targetContext
-    private val folder by lazy { File(context.getExternalFilesDir(null), "telas").apply { mkdirs() } }
-
-    private fun activity(): MainActivity {
-        var found: MainActivity? = null
-        instrumentation.runOnMainSync { found = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).filterIsInstance<MainActivity>().firstOrNull() }
-        return checkNotNull(found) { "O app não está na tela." }
-    }
-
-    private val camera: CameraViewModel by lazy { ViewModelProvider(activity())[CameraViewModel::class.java] }
-    private val prompter: TeleprompterViewModel by lazy { ViewModelProvider(activity())[TeleprompterViewModel::class.java] }
-
-    @Before
-    fun open() {
-        // A imagem da câmera muda sempre: esperar a tela "parar" nunca terminaria.
-        Configurator.getInstance().setWaitForIdleTimeout(0).setWaitForSelectorTimeout(2_000).setActionAcknowledgmentTimeout(150)
-        val intent = checkNotNull(context.packageManager.getLaunchIntentForPackage(context.packageName))
-        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NEW_TASK))
-        device.wait(Until.hasObject(By.pkg(context.packageName).depth(0)), 15_000)
-        Thread.sleep(2_500)
-        closeSystemDialogs()
-        // Os dois são buscados aqui: dentro da thread da tela, a busca não funciona.
-        checkNotNull(camera.state.value)
-        checkNotNull(prompter.state.value)
-        waitCamera()
-    }
-
-    /** O emulador às vezes derruba a própria interface do sistema: a janela dela não pode ficar por cima das capturas. */
-    private fun closeSystemDialogs() {
-        repeat(3) {
-            val dialog = device.findObject(By.textContains("keeps stopping")) ?: device.findObject(By.textContains("isn't responding")) ?: return
-            (device.findObject(By.text("Close app")) ?: device.findObject(By.text("Wait")) ?: dialog).click()
-            Thread.sleep(800)
-        }
-    }
-
-    private fun waitCamera(limitMs: Long = 12_000) {
-        val until = System.currentTimeMillis() + limitMs
-        while (System.currentTimeMillis() < until) {
-            val s = camera.state.value
-            if (s.ready && !s.opening) break
-            Thread.sleep(100)
-        }
-        Thread.sleep(700)
-    }
-
-    /** O leitor da tela guarda onde cada coisa estava, e não percebe o que só mudou de lugar: isto o faz ler de novo. */
-    private fun readAgain() {
-        runCatching { instrumentation.uiAutomation.let { it.serviceInfo = it.serviceInfo } }
-    }
-
-    /** O emulador desenha devagar: uma captura no meio de uma animação mostraria um defeito que não existe. */
-    private fun settle(limitMs: Long = 4_000) {
-        fun sample(): IntArray? {
-            val full = instrumentation.uiAutomation.takeScreenshot() ?: return null
-            val soft = full.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
-            val small = android.graphics.Bitmap.createScaledBitmap(soft, SAMPLE_WIDTH, SAMPLE_WIDTH * soft.height / soft.width, true)
-            return IntArray(small.width * small.height).also { small.getPixels(it, 0, small.width, 0, 0, small.width, small.height) }
-        }
-        val until = System.currentTimeMillis() + limitMs
-        var before = sample() ?: return
-        while (System.currentTimeMillis() < until) {
-            Thread.sleep(180)
-            val now = sample() ?: return
-            val moved = now.indices.count { i -> kotlin.math.abs(android.graphics.Color.green(now[i]) - android.graphics.Color.green(before[i])) > 20 }
-            if (moved < now.size / 400) return
-            before = now
-        }
-    }
-
-    /** Espera uma gravação fechar ou uma foto sair: ocupada, a câmera não troca de modo. */
-    private fun waitFree(limitMs: Long = 40_000) {
-        val until = System.currentTimeMillis() + limitMs
-        while (System.currentTimeMillis() < until && camera.state.value.let { it.busy || it.capturing || it.developing > 0 }) Thread.sleep(150)
-    }
-
-    private fun shot(name: String, waitMs: Long = 700, still: Boolean = true) {
-        Thread.sleep(waitMs)
-        if (still) settle()
-        val file = File(folder, "$name.png")
-        // A captura vem primeiro: procurar janelas do sistema leva segundos, e um aviso passageiro já teria sumido.
-        device.takeScreenshot(file, 0.5f, 90)
-        readAgain()
-        runCatching { File(folder, "$name.xml").outputStream().use { device.dumpWindowHierarchy(it) } }
-        if (device.hasObject(By.textContains("keeps stopping")) || device.hasObject(By.textContains("isn't responding"))) {
-            closeSystemDialogs()
-            device.takeScreenshot(file, 0.5f, 90)
-        }
-    }
-
-    private fun ui(action: () -> Unit) = instrumentation.runOnMainSync(action)
-
-    /** Toca no que tem este texto ou este nome. A tela ainda pode estar chegando ao lugar: espera e tenta de novo. */
-    private fun tap(text: String): Boolean {
-        repeat(4) {
-            readAgain()
-            val done = runCatching {
-                val target = device.findObject(By.text(text)) ?: device.findObject(By.desc(text)) ?: device.findObject(By.descContains(text))
-                target?.click()
-                target != null
-            }.getOrDefault(false)
-            if (done) return true
-            Thread.sleep(500)
-        }
-        return false
-    }
-
-    /** Toca em [text] até [next] aparecer. */
-    private fun go(text: String, next: String): Boolean {
-        repeat(4) {
-            tap(text)
-            readAgain()
-            if (device.wait(Until.hasObject(By.text(next)), 2_500) == true) return true
-        }
-        return false
-    }
-
-    /** Volta até [text] aparecer: com o teclado aberto, o primeiro Voltar só o fecha. */
-    private fun backTo(text: String) {
-        repeat(4) {
-            readAgain()
-            if (device.wait(Until.hasObject(By.text(text)), 1_500) == true) return
-            device.pressBack()
-            Thread.sleep(900)
-        }
-    }
-
-    private fun mode(mode: CameraMode) {
-        waitFree()
-        ui { camera.setMode(mode) }
-        Thread.sleep(200)
-        waitCamera()
-    }
-
-    private fun turn(degrees: Int) {
-        ui { camera.deviceOrientation = degrees }
-        Thread.sleep(700)
-    }
-
-    /** Em pé e dos dois lados. */
-    private fun around(name: String) {
-        shot(name)
-        turn(90)
-        shot("${name}_deitado_esq", 300)
-        turn(270)
-        shot("${name}_deitado_dir", 300)
-        turn(0)
-    }
-
+class TelasTest : NaTela() {
     @Test
     fun a_modes() {
         shot("a0_abertura", 100)
@@ -276,7 +113,7 @@ class TelasTest {
                 shot("c2_${page.lowercase().replace(' ', '_').replace("í", "i")}_fim", 900)
             }
             if (page == "Comportamento") {
-                tap("Voltar aos ajustes originais")
+                tap("Restaurar os ajustes originais")
                 shot("c4_pergunta", 1_000)
                 tap("Cancelar")
                 Thread.sleep(700)
@@ -450,10 +287,5 @@ class TelasTest {
             device.executeShellCommand("settings put system font_scale 1.0")
             Thread.sleep(1_500)
         }
-    }
-
-    private companion object {
-        /** A largura da amostra que diz se a tela parou. */
-        const val SAMPLE_WIDTH = 120
     }
 }

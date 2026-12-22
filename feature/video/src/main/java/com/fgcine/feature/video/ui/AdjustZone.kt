@@ -265,7 +265,8 @@ private fun <T> Ruler(scale: ProScale<T>, index: Int, resting: Int, param: ProPa
         valueText = if (index >= 0) scale.label(index) else "Automático",
         helpId = param.helpId,
         resting = resting,
-        spacing = if (scale.size > 60) 8.dp else 12.dp,
+        // O obturador tem os nomes mais compridos ("1/4000"), um a cada três traços: eles precisam caber lado a lado.
+        spacing = if (scale.size > 60) 8.dp else if (param == ProParam.OBTURADOR || param == ProParam.ISO) 14.5.dp else 12.dp,
         labelTurn = turn,
     )
 }

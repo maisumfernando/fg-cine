@@ -361,11 +361,12 @@ private fun Details(item: MediaItem, viewModel: GalleryViewModel, onOpen: (Media
     val notes by produceState(emptyMap<String, String>(), item.uri) { value = viewModel.clipNotes(item) }
     FgCard {
         val lines = buildList {
-            add("Nome" to item.name)
+            // O nome do arquivo é uma palavra só: sem um lugar para quebrar, ele partiria no meio de um pedaço.
+            add("Nome" to item.name.replace("_", "_\u200B"))
             add("Data" to whenTaken(item.takenMs))
             if (item.width > 0) add("Imagem" to "${item.width} × ${item.height}")
             if (item.isVideo) add("Duração" to duration(item.durationMs))
-            add("Tamanho" to if (item.bytes >= 1_000_000_000) "%.1f GB".format(Locale.ROOT, item.bytes / 1e9).replace('.', ',') else "%.1f MB".format(Locale.ROOT, item.bytes / 1e6).replace('.', ','))
+            add("Tamanho" to sizeText(item.bytes))
             add("Álbum" to item.album)
             add("Onde está" to if (item.private) "Só no FG Cine" else "Galeria do celular")
             addAll(notes.toList())
@@ -373,13 +374,19 @@ private fun Details(item: MediaItem, viewModel: GalleryViewModel, onOpen: (Media
         lines.forEachIndexed { index, (title, value) ->
             if (index > 0) FgDivider()
             Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(title, style = FgType.Body.copy(color = FgColors.TextSecondary), modifier = Modifier.weight(0.36f))
-                Text(value, style = FgType.Body, modifier = Modifier.weight(0.64f))
+                Text(title, style = FgType.Body.copy(color = FgColors.TextSecondary), modifier = Modifier.weight(0.32f))
+                Text(value, style = FgType.Body, modifier = Modifier.weight(0.68f))
             }
         }
     }
     FgButton("Abrir em outro app", HelpIds.GALLERY_ITEM, { onOpen(item) }, Modifier.fillMaxWidth(), icon = FgIcons.OpenWith)
 }
+
+internal fun sizeText(bytes: Long): String = when {
+    bytes >= 1_000_000_000 -> "%.1f GB".format(Locale.ROOT, bytes / 1e9)
+    bytes >= 1_000_000 -> "%.1f MB".format(Locale.ROOT, bytes / 1e6)
+    else -> "${(bytes / 1_000).coerceAtLeast(1)} KB"
+}.replace('.', ',')
 
 private val PT = Locale.forLanguageTag("pt-BR")
 private const val MESSAGE_MS = 6_000L

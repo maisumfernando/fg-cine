@@ -82,7 +82,7 @@ internal fun BoxScope.SettingsScreen(state: CameraState, viewModel: CameraViewMo
         }
     }
     FgAsk(
-        resetting, "Voltar aos ajustes originais?", "Os ajustes da câmera voltam ao que eram na primeira vez. As fotos, os vídeos, os roteiros e os formatos já testados ficam.", "Voltar",
+        resetting, "Restaurar os ajustes originais?", "A câmera fica como na primeira vez. As fotos, os vídeos, os roteiros e os formatos já testados não mudam.", "Restaurar",
         onConfirm = {
             resetting = false
             viewModel.resetSettings()
@@ -176,7 +176,7 @@ private fun Behavior(state: CameraState, viewModel: CameraViewModel, onReset: ()
         FgDivider()
         FgToggleRow("Descansar a câmera parada", HelpIds.VIDEO_STANDBY, s.standbyEnabled, "Desliga depois de três minutos sem uso. Um toque volta.") { on -> viewModel.updatePrefs { it.copy(standbyEnabled = on) } }
     }
-    FgButton("Voltar aos ajustes originais", HelpIds.SETTINGS_RESET, onReset, Modifier.fillMaxWidth(), icon = FgIcons.Restart)
+    FgButton("Restaurar os ajustes originais", HelpIds.SETTINGS_RESET, onReset, Modifier.fillMaxWidth(), icon = FgIcons.Restart)
 }
 
 @OptIn(ExperimentalLayoutApi::class)

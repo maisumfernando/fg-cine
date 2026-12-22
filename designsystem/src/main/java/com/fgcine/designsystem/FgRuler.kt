@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
@@ -46,7 +47,8 @@ import kotlin.math.sin
  * traço é um clique que se sente.
  * @param count quantos valores.
  * @param index o valor de agora; negativo quando nenhum está escolhido (automático): a régua mostra [resting].
- * @param mark o nome escrito sob os traços maiores; nulo é um traço pequeno.
+ * @param mark o nome escrito sob os traços maiores; nulo é um traço pequeno. Um nome que cairia em cima do vizinho não é
+ *   escrito.
  * @param onChange chamado a cada traço que passa pela agulha, ainda com o dedo na tela.
  * @param labelTurn quanto girar os nomes: com o celular deitado, a régua fica no lugar e só eles viram.
  */
@@ -74,7 +76,27 @@ fun FgRuler(
     val last = (count - 1).coerceAtLeast(0)
     val position = remember { Animatable((if (index >= 0) index else resting).coerceIn(0, last).toFloat()) }
     var dragging by remember { mutableStateOf(false) }
-    val measurer = rememberTextMeasurer(cacheSize = 32)
+    val measurer = rememberTextMeasurer(cacheSize = 48)
+    val density = LocalDensity.current
+    // De lado, um nome ocupa em altura o que ocupava em largura: a régua cresce para ele caber inteiro.
+    val sideways = abs(sin(Math.toRadians(labelTurn.toDouble()))).toFloat()
+    val names = (0..last).mapNotNull { i -> mark(i)?.let { i to it } }
+    val sizes = remember(names, density.density, density.fontScale) { names.map { (i, text) -> i to measurer.measure(text, FgType.Tiny).size } }
+    val tallest = with(density) { (LABEL_TOP + (sizes.maxOfOrNull { it.second.width } ?: 0).toDp() + 2.dp).coerceAtLeast(PLAIN_HEIGHT) }
+    val height = PLAIN_HEIGHT + (tallest - PLAIN_HEIGHT) * sideways
+    val written = remember(sizes, spacing, sideways > 0.5f) {
+        val step = with(density) { spacing.toPx() }
+        val gap = with(density) { LABEL_GAP.toPx() }
+        val out = HashSet<Int>()
+        var free = Float.NEGATIVE_INFINITY
+        for ((i, size) in sizes) {
+            val half = (if (sideways > 0.5f) size.height else size.width) / 2f
+            if (i * step - half < free) continue
+            out += i
+            free = i * step + half + gap
+        }
+        out
+    }
 
     fun passed(from: Float, to: Float) {
         val before = from.roundToInt()
@@ -143,7 +165,7 @@ fun FgRuler(
     Canvas(
         modifier
             .fillMaxWidth()
-            .height(54.dp)
+            .height(height)
             .semantics {
                 contentDescription = description
                 stateDescription = valueText
@@ -170,11 +192,10 @@ fun FgRuler(
             val near = 1f - (abs(x - middle) / middle).coerceIn(0f, 1f) * 0.55f
             val color = (if (text != null) FgColors.TextPrimary else FgColors.TextTertiary).copy(alpha = near * if (automatic) 0.45f else 1f)
             drawRoundRect(color, Offset(x - stroke / 2, top), Size(stroke, height), CornerRadius(stroke / 2))
-            if (text != null) {
-                val layout = measurer.measure(text, FgType.Tiny.copy(color = color))
-                // De lado, o nome precisa de mais altura: o centro dele desce.
-                val sideways = abs(sin(Math.toRadians(labelTurn.toDouble()))).toFloat()
-                val middleY = top + 27.dp.toPx() + sideways * (layout.size.width - layout.size.height) / 2f
+            if (text != null && i in written) {
+                val layout = measurer.measure(text, FgType.Tiny)
+                // Em qualquer posição, o nome começa na mesma altura, logo abaixo do traço.
+                val middleY = LABEL_TOP.toPx() + (layout.size.height + sideways * (layout.size.width - layout.size.height)) / 2f
                 rotate(labelTurn, Offset(x, middleY)) {
                     drawText(layout, color, Offset(x - layout.size.width / 2f, middleY - layout.size.height / 2f))
                 }
@@ -184,3 +205,8 @@ fun FgRuler(
         drawRoundRect(if (automatic) FgColors.TextTertiary else FgColors.Amber, Offset(middle - needle / 2, 0f), Size(needle, 26.dp.toPx()), CornerRadius(needle / 2))
     }
 }
+
+/** A altura da régua com os nomes de pé, onde eles começam e a menor folga entre dois deles. */
+private val PLAIN_HEIGHT = 54.dp
+private val LABEL_TOP = 26.dp
+private val LABEL_GAP = 4.dp

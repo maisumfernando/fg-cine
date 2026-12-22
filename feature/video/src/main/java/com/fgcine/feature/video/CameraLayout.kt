@@ -71,9 +71,12 @@ object CameraLayout {
             }
             // Alta demais para começar abaixo da faixa: vai até o alto da tela, por trás dela.
             full <= carouselTop + MAX_OVERLAP -> Area(0f, 0f, width, full)
+            // Comprida demais até para isso: encolhe e fica inteira entre a faixa e os modos. Mais estreita que a tela,
+            // ela não serve de fundo para os botões do alto, que ficariam metade em cima dela, metade fora.
             else -> {
-                val scaled = carouselTop / aspect
-                Area((width - scaled) / 2, 0f, scaled, carouselTop)
+                val tall = carouselTop - band - TOP_GAP
+                val scaled = tall / aspect
+                Area((width - scaled) / 2, band, scaled, tall)
             }
         }
         val floor = if (strip) stripTop else carouselTop

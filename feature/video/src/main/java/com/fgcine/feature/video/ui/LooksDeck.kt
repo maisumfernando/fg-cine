@@ -5,12 +5,14 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -82,6 +84,9 @@ import kotlin.math.roundToInt
 /**
  * Os looks no lugar dos controles: a imagem continua inteira à vista e já mostra o look escolhido, do jeito que ele vai
  * para o arquivo. Cada miniatura é a cena de agora. Em pé, as miniaturas correm para o lado; deitado, para baixo.
+ *
+ * Escolher um look não empurra as miniaturas: em pé, a força dele entra no lugar do título; deitado, há altura de sobra
+ * e ela ganha uma linha.
  */
 @Composable
 internal fun LooksDeck(state: CameraState, viewModel: CameraViewModel, orientation: Int, bottomInset: Float, onErase: (Look) -> Unit) {
@@ -110,16 +115,18 @@ internal fun LooksDeck(state: CameraState, viewModel: CameraViewModel, orientati
             val sideways = turn == 90 || turn == -90
             Column(Modifier.fillMaxSize().padding(freePadding(turn, 0f, bottomInset))) {
                 Row(Modifier.fillMaxWidth().height(48.dp).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(selected?.name ?: "Natural", style = FgType.Section, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    AnimatedContent(
+                        selected != null && !sideways, Modifier.weight(1f),
+                        transitionSpec = { fadeIn(FgMotion.fade()) togetherWith fadeOut(FgMotion.fade(120)) },
+                        contentAlignment = Alignment.CenterStart, label = "força no título",
+                    ) { strength ->
+                        if (strength) Strength(state, viewModel) else Text(selected?.name ?: "Looks", style = FgType.Section, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth())
+                    }
                     if (selected?.imported == true) FgIconButton(FgIcons.Trash, HelpIds.VIDEO_LOOK_IMPORT, "Apagar este look", { onErase(selected) })
                     FgIconButton(FgIcons.Close, HelpIds.GENERAL_BACK, "Fechar", viewModel::closePanel, size = 34.dp, back = FgIconBack.SOLID, ignoresHelpMode = true)
                 }
-                AnimatedVisibility(selected != null, enter = fadeIn(FgMotion.fade()) + expandVertically(FgMotion.snappy()), exit = fadeOut(FgMotion.fade()) + shrinkVertically(FgMotion.snappy())) {
-                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FgSlider(state.settings.lookStrength, 0f..1f, HelpIds.VIDEO_LOOK_STRENGTH, { v -> viewModel.updatePrefs { it.copy(lookStrength = v) } }, Modifier.weight(1f), description = "Força do look")
-                        Text("${(state.settings.lookStrength * 100).roundToInt()}%", style = FgType.Secondary, textAlign = TextAlign.End, modifier = Modifier.width(40.dp))
-                        Compare(viewModel)
-                    }
+                AnimatedVisibility(selected != null && sideways, enter = fadeIn(FgMotion.fade()) + expandVertically(FgMotion.snappy()), exit = fadeOut(FgMotion.fade()) + shrinkVertically(FgMotion.snappy())) {
+                    Strength(state, viewModel, Modifier.padding(start = 16.dp, end = 4.dp))
                 }
                 if (sideways) {
                     LazyVerticalGrid(
@@ -149,6 +156,16 @@ internal fun LooksDeck(state: CameraState, viewModel: CameraViewModel, orientati
                 }
             }
         }
+    }
+}
+
+/** Quanto do look entra na imagem, e o olho que mostra como ela era. */
+@Composable
+private fun Strength(state: CameraState, viewModel: CameraViewModel, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FgSlider(state.settings.lookStrength, 0f..1f, HelpIds.VIDEO_LOOK_STRENGTH, { v -> viewModel.updatePrefs { it.copy(lookStrength = v) } }, Modifier.weight(1f), description = "Força do look")
+        Text("${(state.settings.lookStrength * 100).roundToInt()}%", style = FgType.Secondary, textAlign = TextAlign.End, maxLines = 1, softWrap = false, modifier = Modifier.width(40.dp))
+        Compare(viewModel)
     }
 }
 

@@ -61,6 +61,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -177,7 +178,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Toques no disparador que chegaram com a foto anterior ainda saindo: nenhum se perde. */
     private val waitingShots = AtomicInteger(0)
-    private var thumbsGeneration = 0
+    private var thumbsJob: Job? = null
     private var appliedLook: String? = NO_LOOK_YET
     private var lowFpsTicks = 0
     private var heatNoticeShown = false
@@ -246,8 +247,13 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun warn(text: String, sticky: Boolean = true, action: NoticeAction? = null) = put(Notice(text, NoticeKind.WARN, sticky, action))
 
-    fun dismissNotice(id: Long) {
-        synchronized(board) { board.dismiss(id) }.let { now -> _state.update { it.copy(notice = now) } }
+    fun dismissNotice(id: Long) = changeNotices { dismiss(id) }
+
+    /** O aviso já ficou na tela o tempo de ler: a próxima ação da pessoa o tira do caminho. */
+    fun noticeRead(id: Long) = changeNotices { markRead(id) }
+
+    private fun changeNotices(change: NoticeBoard.() -> Notice?) {
+        synchronized(board) { board.change() }.let { now -> _state.update { it.copy(notice = now) } }
     }
 
     /** Um aviso curto, para a tela explicar por que um toque não fez o que se esperava. */
@@ -609,6 +615,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         }
         val before = _state.value
         if (before.busy || mode == before.mode) return
+        changeNotices { moveOn() }
         val front = profile.mainFront?.id
         val back = beforePrompter
         if (mode == CameraMode.PROMPTER && !before.isFront && front != null) {
@@ -641,6 +648,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
             tell(s.busyText("trocar de câmera"))
             return
         }
+        changeNotices { moveOn() }
         // Decide pela câmera pedida, não pela que está na tela (que só muda depois de abrir): dois toques seguidos vão
         // e voltam, em vez de irem os dois para a frontal.
         val front = profile.mainFront?.id
@@ -884,6 +892,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
     /** O botão de disparo: grava no vídeo, fotografa nos modos de foto. Na contagem do temporizador, cancela. */
     fun shutter() {
         val s = _state.value
+        changeNotices { moveOn() }
         when {
             s.search != null -> Unit
             s.countdown > 0 -> photoJob?.cancel()
@@ -1211,7 +1220,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { it.copy(recording = true, paused = false, panel = CameraPanel.NONE, zoomFloor = it.zoomModel.minOf(cameraId), zoomCeiling = it.zoomModel.maxOf(cameraId)) }
             when {
                 micNotice != null -> warn(micNotice)
-                !s.hasAudioPermission && !s.lapse && !s.slow -> warn("Gravando sem som: falta a permissão do microfone.", action = NoticeAction.OPEN_SETTINGS)
+                !s.hasAudioPermission && !s.lapse && !s.slow -> put(Notice("Gravando sem som: falta a permissão do microfone.", NoticeKind.WARN, sticky = true, recordingOnly = true))
             }
         } catch (t: CancellationException) {
             throw t
@@ -1272,6 +1281,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
             engine.pipelineControls.previewEnabled = true
             engine.pipelineControls.previewDivisor = 1
             _state.update { it.copy(recording = false, paused = false, screenDark = false, zoomFloor = it.zoomModel.min, zoomCeiling = it.zoomModel.max) }
+            changeNotices { recordingEnded() }
         }
         result ?: return
         if (!result.saved) {
@@ -1280,7 +1290,12 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         }
         val report = ClipReport.of(result, _state.value.settings.fps)
         _state.update { it.copy(latestCapture = result.uri ?: it.latestCapture) }
-        put(Notice(report.text, if (report.hasProblem) NoticeKind.WARN else NoticeKind.DONE, sticky = report.hasProblem, action = NoticeAction.OPEN_LATEST))
+        val s = _state.value
+        if (!s.hasAudioPermission && !s.lapse && !s.slow) {
+            put(Notice("${report.text} Ele ficou sem som: falta a permissão do microfone.", NoticeKind.WARN, sticky = true, action = NoticeAction.ALLOW))
+        } else {
+            put(Notice(report.text, if (report.hasProblem) NoticeKind.WARN else NoticeKind.DONE, sticky = report.hasProblem, action = NoticeAction.OPEN_LATEST))
+        }
         viewModelScope.launch(Dispatchers.IO) { verify(result, report.text) }
     }
 
@@ -1378,13 +1393,14 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         if (!recording) return
         val vitals = _telemetry.value.vitals
         if (_telemetry.value.fpsIsLow && !rateNoticeShown) {
+            // O cartão explica e sai; a taxa de agora continua escrita ao lado do tempo enquanto estiver baixa.
             rateNoticeShown = true
-            warn(RateNotice.whileRecording(fps, vitals.thermalStatus))
+            put(Notice(RateNotice.whileRecording(fps, vitals.thermalStatus), NoticeKind.WARN, recordingOnly = true))
         }
         // Uma vez por problema: um aviso já lido e fechado não volta a cada instante.
         engine.recordingProblem?.takeIf { it != problemTold }?.let {
             problemTold = it
-            warn("Problema na gravação: $it")
+            put(Notice("Problema na gravação: $it", NoticeKind.WARN, sticky = true, recordingOnly = true))
         }
         if (free in 0 until MIN_FREE_BYTES) stopToSave("O espaço acabou. A gravação foi encerrada e salva para o arquivo não se perder.")
         if (slow && !vitals.charging && (vitals.batteryPercent ?: 100) <= SAVE_BATTERY_PERCENT) stopToSave("A bateria está em ${vitals.batteryPercent}%. A gravação foi encerrada e salva antes que o celular desligue.")
@@ -1739,26 +1755,37 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         refreshMic(announce = false)
         watchSmiles()
         rebuild()
-        tell("Os ajustes voltaram ao original.")
+        tell("Ajustes originais restaurados.")
     }
 
-    /** Miniaturas dos looks a partir do que a câmera vê agora. Sem câmera, usa uma cena desenhada. */
+    /**
+     * As miniaturas dos looks: a cena de agora passada por cada um, refeita enquanto o painel está aberto, para
+     * acompanhar a câmera. Se a imagem demora, ficam as de antes; se nunca houve nenhuma, uma cena desenhada.
+     */
     fun loadLookThumbnails() {
-        val all = looks.all()
-        _state.update { it.copy(looks = all) }
-        val height = (THUMB_WIDTH * _state.value.viewAspect.coerceIn(1f, 1.34f)).toInt()
-        // A imagem vem como aparece na tela em pé. Com o celular deitado, é o painel que a gira ao desenhar.
-        val mine = ++thumbsGeneration
-        viewModelScope.launch(Dispatchers.Default) {
-            val pixels = (if (_state.value.ready) snapshot(THUMB_WIDTH, height) else null) ?: LookThumbnails.sampleScene(THUMB_WIDTH, height)
-            val thumbs = HashMap<String, Bitmap>()
-            thumbs[""] = Bitmap.createBitmap(pixels, THUMB_WIDTH, height, Bitmap.Config.ARGB_8888)
-            for (look in all) {
-                val lut = runCatching { looks.lut(look.id) }.getOrNull() ?: continue
-                thumbs[look.id] = LookThumbnails.grade(pixels, THUMB_WIDTH, height, lut)
+        _state.update { it.copy(looks = looks.all()) }
+        thumbsJob?.cancel()
+        thumbsJob = viewModelScope.launch(Dispatchers.Default) {
+            while (isActive && _state.value.panel == CameraPanel.LOOKS) {
+                val s = _state.value
+                // A imagem vem como aparece na tela em pé. Com o celular deitado, é o painel que a gira ao desenhar.
+                val height = (THUMB_WIDTH * s.viewAspect.coerceIn(1f, 1.34f)).toInt()
+                val scene = if (s.ready) snapshot(THUMB_WIDTH, height) else null
+                val pixels = scene ?: if (s.lookThumbs.isEmpty()) LookThumbnails.sampleScene(THUMB_WIDTH, height) else null
+                if (pixels != null) {
+                    val thumbs = HashMap<String, Bitmap>()
+                    thumbs[""] = Bitmap.createBitmap(pixels, THUMB_WIDTH, height, Bitmap.Config.ARGB_8888)
+                    for (look in s.looks) {
+                        val lut = runCatching { looks.lut(look.id) }.getOrNull() ?: continue
+                        thumbs[look.id] = LookThumbnails.grade(pixels, THUMB_WIDTH, height, lut)
+                    }
+                    ensureActive()
+                    _state.update { it.copy(lookThumbs = thumbs) }
+                }
+                // Gravando, o processador é do vídeo: uma passada basta.
+                if (scene != null && engine.isRecording) break
+                delay(THUMBS_EVERY_MS)
             }
-            // Se o painel foi aberto de novo enquanto isto era feito, vale a carga mais nova.
-            if (mine == thumbsGeneration) _state.update { it.copy(lookThumbs = thumbs) }
         }
     }
 
@@ -1834,6 +1861,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         const val SAVE_BATTERY_PERCENT = 2
         const val READY_TIMEOUT_MS = 6_000L
         const val THUMB_WIDTH = 120
+        const val THUMBS_EVERY_MS = 450L
         const val TELE_SEARCH_RANGE = 1.5f
         const val TELE_SETTLE_MS = 450L
         const val WIDE_THRESHOLD = 0.93f
