@@ -177,6 +177,8 @@ ajuda muito; antes de anexar, confira se ele não tem nada que você não queira
 
 ## Contribuições
 
+Este projeto não aceita colaboradores externos. Só Fernando Godinho e o Claude, inclusive no Claude Duet, trabalham neste código.
+
 O FG Cine **não aceita contribuições de código**: pull requests de outras pessoas são fechados automaticamente. Relatos de
 problemas e sugestões são bem-vindos nas issues. Detalhes em [CONTRIBUTING.md](CONTRIBUTING.md).
 

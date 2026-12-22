@@ -1,5 +1,7 @@
 # Contribuições
 
+Este projeto não aceita colaboradores externos. Só Fernando Godinho e o Claude, inclusive no Claude Duet, trabalham neste código.
+
 **O FG Cine não aceita contribuições de código.** O projeto é mantido por uma pessoa só, que não programa e não tem como revisar
 com segurança código escrito por terceiros. Por isso, pull requests de outras pessoas são fechados automaticamente.
 
