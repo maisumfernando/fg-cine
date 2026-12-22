@@ -33,9 +33,13 @@ Câmera, gravação e interface refeitas. Testada no emulador e com os testes au
 **Interface**
 - Redesenhada. Nada mais fica por cima da imagem além do que depende dela; os modos e o disparador têm lugar fixo; os avisos
   aparecem um por vez e empurram os outros em vez de cobri-los.
-- Painel rápido, réguas do Pro com o valor parado no meio, ajustes em páginas, looks sem cobrir a imagem e com comparação.
-- Teleprompter com o texto encostado na lente, no centro, à esquerda ou à direita, e que começa junto com a gravação.
-- Galeria com escolha de vários arquivos e álbuns no título. Editor de roteiros com as marcações acima do teclado.
+- Painel rápido, réguas do Pro com o valor parado no meio, ajustes em páginas, looks sem cobrir a imagem, com comparação e
+  miniaturas que acompanham a cena.
+- Teleprompter com o texto encostado na lente, no centro, à esquerda ou à direita, e que começa junto com a gravação. Seguindo a
+  voz, a linha fica parada enquanto é lida e o texto sobe quando a leitura passa para a de baixo.
+- Galeria com escolha de vários arquivos e álbuns no título. Editor de roteiros com as marcações acima do teclado; escrevendo, só o
+  texto fica na tela.
+- Se a câmera entrega menos quadros do que o pedido durante a gravação, a taxa de agora aparece ao lado do tempo.
 - O autodiagnóstico não abre mais sozinho por cima do pedido de permissão.
 
 **Correções**
