@@ -346,6 +346,7 @@ class GlVideoPipeline {
     fun zoomTo(zoom: Float, how: ZoomMove) {
         handler.post {
             glide.go(zoom, how)
+            if (how == ZoomMove.JUMP) lag.reset()
             if (how == ZoomMove.JUMP) onZoom?.invoke(glide.zoom, glide.zoom, false)
             tick()
         }
@@ -353,7 +354,7 @@ class GlVideoPipeline {
 
     /** A cada quadro da tela, enquanto algo anda. */
     private fun tick() {
-        if (ticking || !glide.moving && !handover.covering) return
+        if (ticking || !glide.moving && !handover.covering && !lag.catching) return
         ticking = true
         tickedAtNs = 0L
         Choreographer.getInstance().postFrameCallback(::onVsync)
@@ -368,7 +369,7 @@ class GlVideoPipeline {
         val shown = glide.advance(seconds)
         if (wasMoving) onZoom?.invoke(shown, glide.lowestWithin(CAMERA_LAG_S), glide.moving)
         timed("zoom") { runCatching { redraw() }.onFailure { fail(it) } }
-        if (glide.moving || handover.covering) {
+        if (glide.moving || handover.covering || lag.catching) {
             ticking = true
             Choreographer.getInstance().postFrameCallback(::onVsync)
         }
@@ -395,9 +396,21 @@ class GlVideoPipeline {
         drawPreview(surface, input, lastFrameNs, blurred = false)
     }
 
+    private val lag = ZoomLag()
+
+    /** O zoom com que a imagem aparece agora. */
+    private var shownZoom = 1f
+
     /** Acerta o recorte de agora para o quadro que está na mão. */
     private fun aim() {
-        zoomCrop = if (book == null || !fillsZoom) 1f else (frameZoom / handover.visible(glide.zoom, System.nanoTime())).coerceIn(0.02f, 1f)
+        val now = System.nanoTime()
+        shownZoom = when {
+            book == null -> glide.zoom
+            !fillsZoom -> maxOf(glide.zoom, frameZoom)
+            handover.covering -> handover.visible(glide.zoom, now).also { lag.reset() }
+            else -> lag.shown(glide.zoom, frameZoom, now)
+        }
+        zoomCrop = if (book == null || !fillsZoom) 1f else (frameZoom / shownZoom).coerceIn(0.02f, 1f)
         rebuildMatrices()
     }
 
@@ -427,7 +440,7 @@ class GlVideoPipeline {
         val surface = preview ?: return
         val (width, height) = egl.size(surface)
         handover.keep(
-            width, height, input.width * cropS / (input.height * cropT).coerceAtLeast(1f), if (book == null) glide.zoom else maxOf(glide.zoom, frameZoom), System.nanoTime(),
+            width, height, input.width * cropS / (input.height * cropT).coerceAtLeast(1f), shownZoom, System.nanoTime(),
             drawView = { drawFrame(input, previewMatrix, tools = false, file = false, softBackground = blurred) },
             drawRaw = { drawFrame(input, fileMatrix, tools = false, file = false, grade = false) },
         )

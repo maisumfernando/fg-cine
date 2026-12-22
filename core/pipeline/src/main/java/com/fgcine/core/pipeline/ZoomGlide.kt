@@ -171,3 +171,33 @@ internal class ZoomLeash {
         const val CATCH_UP_NS = 560_000_000L
     }
 }
+
+/**
+ * A câmera leva alguns quadros para obedecer. Quando se começa a abrir a imagem, os primeiros quadros ainda vêm fechados, e não há
+ * como mostrar o que eles não têm. O que se vê fica um pouco atrás do pedido e o alcança aos poucos, em vez de esperar e pular.
+ */
+internal class ZoomLag {
+    /** Quanto o que se vê está atrás do pedido, em logaritmo. */
+    private var behind = 0f
+    private var atNs = 0L
+
+    val catching: Boolean get() = behind > 0f
+
+    /** @param zoom o pedido. @param available o zoom do quadro que está na mão: dá para fechar mais que ele, e não menos. */
+    fun shown(zoom: Float, available: Float, nowNs: Long): Float {
+        val missing = ln(available / zoom).coerceAtLeast(0f)
+        val seconds = ((nowNs - atNs) / 1e9f).coerceIn(0f, 0.1f)
+        atNs = nowNs
+        behind = maxOf(missing, behind * exp(-seconds / EASE_S))
+        if (behind < 0.0004f) behind = 0f
+        return zoom * exp(behind)
+    }
+
+    fun reset() {
+        behind = 0f
+    }
+
+    private companion object {
+        const val EASE_S = 0.09f
+    }
+}

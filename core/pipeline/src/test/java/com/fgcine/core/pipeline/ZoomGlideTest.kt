@@ -114,4 +114,34 @@ class ZoomGlideTest {
         assertEquals(1.4f, leash.held(1.4f, 1f), 0f)
         assertEquals(1.5f, leash.free(1.5f, 5L), 0f)
     }
+
+    @Test
+    fun openingWithASlowCameraHasNoJump() {
+        val glide = ZoomGlide()
+        val lag = ZoomLag()
+        glide.go(3f, ZoomMove.JUMP)
+        glide.go(1f, ZoomMove.GLIDE)
+        val asked = ArrayDeque(List(5) { 3f })
+        var frame = 3f
+        val shown = arrayListOf(3f)
+        var now = 1L
+        repeat(120) { tick ->
+            glide.advance(1f / 60)
+            now += 16_666_667
+            // A câmera entrega um quadro a cada duas passadas da tela, com o pedido de cinco quadros antes.
+            if (tick % 2 == 0) {
+                asked.addLast(glide.lowestWithin(0.18f).coerceAtLeast(1f))
+                frame = asked.removeFirst()
+            }
+            val seen = lag.shown(glide.zoom, frame, now)
+            assertTrue("mostrou mais do que o quadro tem", seen >= frame * 0.999f)
+            shown += seen
+        }
+        assertEquals(1f, shown.last(), 0.002f)
+        assertFalse(lag.catching)
+        val steps = shown.zipWithNext { a, b -> log2(a / b) }
+        assertTrue("andou para trás: ${steps.min()}", steps.min() > -0.001f)
+        // No meio da curva, o próprio zoom anda perto de 0,06 oitava por passada da tela.
+        assertTrue("um salto: ${steps.max()}", steps.max() < 0.075f)
+    }
 }
