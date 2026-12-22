@@ -184,6 +184,10 @@ class DiagnosticRunner(private val app: Application, private val crashLog: Crash
                 if (coolEnough()) withCamera(engine, camera.id, "Além do anunciado", label) { search(engine, profile, camera, width, height, fps, label) }
             }
             recordAll(fast)
+            // Sair da alta velocidade já travou a câmera do Pura 80 Pro: o vídeo comum tem de gravar logo depois dela.
+            fast.lastOrNull { it.job is CameraJob.Slow }?.let { last ->
+                videoJob(profile, last.camera, overrides, 1920, 1080, 30, Mime.HEVC)?.let { recordAll(listOf(Planned("Vídeo logo depois da câmera lenta", last.camera, it))) }
+            }
         } finally {
             withContext(NonCancellable) {
                 runCatching { engine.stopRecording() }

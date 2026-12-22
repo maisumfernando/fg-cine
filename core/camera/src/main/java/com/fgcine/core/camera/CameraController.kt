@@ -153,6 +153,8 @@ class CameraController(private val manager: CameraManager) {
                 return@withContext
             } catch (t: CancellationException) {
                 throw t
+            } catch (t: CameraUnavailable) {
+                throw t
             } catch (t: Throwable) {
                 failure = t
             }
