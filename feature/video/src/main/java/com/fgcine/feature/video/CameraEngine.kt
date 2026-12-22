@@ -314,6 +314,8 @@ class CameraEngine(private val context: Context, val audioHub: AudioHub = AudioH
                 bigSurface = big
                 return
             } catch (t: IllegalStateException) {
+                // Se foi a câmera que caiu, ela não recusou nada: quem chamou tenta de novo.
+                if (camera.openId == null) throw t
                 // O aparelho recusou os dois fluxos juntos: fica anotado e volta ao fluxo único.
                 refusedStreams.edit().putBoolean(key, true).apply()
                 reopen(id)
@@ -360,6 +362,7 @@ class CameraEngine(private val context: Context, val audioHub: AudioHub = AudioH
                 return
             } catch (t: IllegalStateException) {
                 input.release()
+                if (camera.openId == null) throw t
                 reopen(checkNotNull(cameraId))
             }
         }
