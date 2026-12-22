@@ -1,9 +1,11 @@
 package com.fgcine.feature.video
 
 import android.content.Context
+import android.os.SystemClock
 import android.util.Log
 import com.fgcine.core.audio.AudioHub
 import com.fgcine.core.capabilities.options.FormatRules
+import com.fgcine.core.capabilities.options.RouteKind
 import com.fgcine.core.monitor.FoundTv
 import com.fgcine.core.monitor.Greeting
 import com.fgcine.core.monitor.KnownTv
@@ -15,6 +17,7 @@ import com.fgcine.core.monitor.Note
 import com.fgcine.core.monitor.Outbox
 import com.fgcine.core.monitor.Parcel
 import com.fgcine.core.monitor.Peer
+import com.fgcine.core.monitor.SteadyRadio
 import com.fgcine.core.monitor.TvFinder
 import com.fgcine.core.monitor.TvWire
 import com.fgcine.core.monitor.atHome
@@ -90,6 +93,7 @@ class TvDesk(
 
     private val app = context.applicationContext
     private val known = KnownTvs(app)
+    private val radio = SteadyRadio(app)
     private val _state = MutableStateFlow(TvState(known = known.all().map { it.peer }, automatic = known.automatic, mirrored = known.mirrored))
     val state: StateFlow<TvState> = _state.asStateFlow()
 
@@ -214,25 +218,33 @@ class TvDesk(
 
     /**
      * Enquanto o app está aberto, tenta as TVs conhecidas: primeiro no endereço da última vez, que responde num piscar, e
-     * depois procurando, porque o roteador pode ter dado outro.
+     * depois procurando, porque o roteador pode ter dado outro. Fora de casa, sem rede por perto, não há o que tentar.
      */
     private suspend fun keepTrying() = coroutineScope {
         var rest = 3_000L
+        var alone = 0
         while (isActive && awake && known.all().isNotEmpty()) {
+            if (!finder.hasNeighbours()) {
+                delay(NO_NETWORK_MS)
+                continue
+            }
             var talked = false
             for (tv in known.all()) if (attempt(FoundTv(tv.peer, tv.host, tv.port), asked = false)) talked = true
-            if (!talked && awake) {
+            // Gravando, nada de varrer a rede: só o endereço de sempre, que é o bastante para voltar de uma queda do Wi-Fi.
+            val worthIt = alone < EAGER_ROUNDS || alone % SEARCH_EVERY == 0
+            if (!talked && awake && worthIt && !camera.value.recording) {
                 while (arrivals.tryReceive().isSuccess) Unit
-                val alone = searchJob == null
-                if (alone) finder.start() else finder.call()
+                val mine = searchJob == null
+                if (mine) finder.start() else finder.call()
                 withTimeoutOrNull(FIND_MS) {
                     while (!talked) {
                         val tv = arrivals.receive()
                         if (known.all().any { it.peer.id == tv.peer.id }) talked = attempt(tv, asked = false)
                     }
                 }
-                if (alone && searchJob == null) finder.stop()
+                if (mine && searchJob == null) finder.stop()
             }
+            alone = if (talked) 0 else alone + 1
             rest = if (talked) 1_000L else (rest * 2).coerceAtMost(MAX_REST_MS)
             delay(rest)
         }
@@ -440,6 +452,7 @@ class TvDesk(
         }
         turn = facing
         mirror = flipped
+        radio.hold(true)
         _state.update { it.copy(watching = true) }
     }
 
@@ -447,6 +460,7 @@ class TvDesk(
         runCatching { engine.pipelineControls.setMonitor(null) }
         encoder?.release()
         encoder = null
+        radio.hold(false)
         _state.update { it.copy(watching = false) }
     }
 
@@ -460,34 +474,29 @@ class TvDesk(
     }
 
     /**
-     * A gravação vem antes de tudo. Se ela começa a perder quadros com a TV ligada, a TV para. Se nem assim a taxa volta, a
-     * culpa não era da TV, e ela retorna. A qualidade também se ajusta aqui: rede ruim, menos bits.
+     * A gravação vem antes de tudo: se é a TV que faz faltar quadro no arquivo, a TV para (ver [RecordingGuard]). A
+     * qualidade também se ajusta aqui: rede ruim, menos bits.
      */
     private suspend fun protectRecording(box: Outbox) {
-        var blamed = false
-        var innocent = false
-        var stoppedAt = 0L
+        val guard = RecordingGuard()
         var calm = 0
         while (true) {
             delay(1_000)
             val s = camera.value
-            val now = System.currentTimeMillis()
-            if (!s.recording) {
-                innocent = false
-                if (blamed) {
-                    blamed = false
+            val wantedFps = if (s.slow) s.settings.slowFps else s.settings.fps
+            val order = guard.step(
+                SystemClock.elapsedRealtime(), s.recording, telemetry.value.fpsIsLow,
+                sensorLow = engine.sensorFps.let { it > 0 && it < wantedFps * FULL_RATE },
+                direct = s.offer.route == RouteKind.DIRETO,
+                sending = encoder != null,
+            )
+            when (order) {
+                RecordingGuard.Order.HOLD -> fallSilent("O celular precisou de todo o fôlego para a gravação. A imagem volta quando ela terminar.")
+                RecordingGuard.Order.RESUME -> {
                     held = false
                     arrange()
                 }
-            } else if (!blamed && !innocent && encoder != null && telemetry.value.fpsIsLow) {
-                blamed = true
-                stoppedAt = now
-                fallSilent("O celular precisou de todo o fôlego para a gravação. A imagem volta quando ela terminar.")
-            } else if (blamed && now - stoppedAt > VERDICT_MS && telemetry.value.fpsIsLow) {
-                blamed = false
-                innocent = true
-                held = false
-                arrange()
+                RecordingGuard.Order.NONE -> Unit
             }
             val image = encoder ?: continue
             if (box.takeCleaned() > 0) {
@@ -549,7 +558,12 @@ class TvDesk(
         const val FIND_MS = 10_000L
         const val CALL_AGAIN_MS = 4_000L
         const val MAX_REST_MS = 20_000L
-        const val VERDICT_MS = 5_000L
+        const val NO_NETWORK_MS = 5_000L
+        const val FULL_RATE = 0.97
+
+        /** Procurar na rede inteira gasta bateria. Depois de algumas voltas sem achar ninguém, só de vez em quando. */
+        const val EAGER_ROUNDS = 3
+        const val SEARCH_EVERY = 6
         const val CALM_SECONDS = 8
     }
 }

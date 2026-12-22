@@ -146,12 +146,17 @@ class MonitorEncoder(val plan: MonitorPlan, private val onSetup: (ByteArray) -> 
         private const val STUCK_MS = 500L
         private const val MIN_BITRATE = 1_800_000
 
-        /** O mesmo plano num tamanho que o codificador deste aparelho aceita: há os que só trabalham com múltiplos de 16. */
-        fun fit(make: (step: Int) -> MonitorPlan): MonitorPlan {
-            val video = runCatching {
+        /** O que o codificador aceita. Lido uma vez só: abrir um codificador bem no começo de uma gravação atrapalharia o dela. */
+        private val limits: MediaCodecInfo.VideoCapabilities? by lazy {
+            runCatching {
                 val codec = MediaCodec.createEncoderByType(MIME)
                 try { codec.codecInfo.getCapabilitiesForType(MIME).videoCapabilities } finally { codec.release() }
             }.getOrNull()
+        }
+
+        /** O mesmo plano num tamanho que o codificador deste aparelho aceita: há os que só trabalham com múltiplos de 16. */
+        fun fit(make: (step: Int) -> MonitorPlan): MonitorPlan {
+            val video = limits
             return listOf(2, 8, 16).map(make).firstOrNull { video == null || video.isSizeSupported(it.width, it.height) } ?: make(16)
         }
     }
