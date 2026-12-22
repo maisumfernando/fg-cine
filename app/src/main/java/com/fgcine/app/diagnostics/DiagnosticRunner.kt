@@ -48,6 +48,7 @@ import com.fgcine.feature.video.FormatMemory
 import com.fgcine.feature.video.FormatSearch
 import com.fgcine.feature.video.PhotoDeveloper
 import com.fgcine.feature.video.PhotoFinish
+import com.fgcine.feature.video.PortraitTrial
 import com.fgcine.feature.video.RawPhoto
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
