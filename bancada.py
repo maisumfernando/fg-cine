@@ -6,14 +6,21 @@ src=open('limpa.py').read().split("for n in ('photo'")[0]; exec(src)
 from ai_edge_litert import schema_py_generated as S
 import flatbuffers
 def marca(src,dst):
-    M=S.ModelT.InitFromObj(S.Model.GetRootAsModel(open(src,'rb').read(),0)); b=S.BufferT(); b.data=np.frombuffer(b'fp16accfp16',np.uint8); M.buffers.append(b); x=S.MetadataT(); x.name=b'reduced_precision_support'; x.buffer=len(M.buffers)-1; M.metadata=(M.metadata or [])+[x]
+    R=open(src,'rb').read(); M=S.ModelT.InitFromObj(S.Model.GetRootAsModel(R,0))
+    for z in M.buffers:
+        if getattr(z,'offset',0)>1: z.data=np.frombuffer(R[z.offset:z.offset+z.size],np.uint8); z.offset=0; z.size=0
+    b=S.BufferT(); b.data=np.frombuffer(b'fp16accfp16',np.uint8); M.buffers.append(b); x=S.MetadataT(); x.name=b'reduced_precision_support'; x.buffer=len(M.buffers)-1; M.metadata=(M.metadata or [])+[x]
     B=flatbuffers.Builder(1<<20); B.Finish(M.Pack(B),b'TFL3'); open(dst,'wb').write(bytes(B.Output()))
-from ai_edge_quantizer import quantizer,recipe
+from ai_edge_quantizer import quantizer,recipe,qtyping
+def meia(src,dst):
+    q=quantizer.Quantizer(src); T=qtyping.TensorQuantizationConfig(num_bits=16,dtype=qtyping.TensorDataType.FLOAT)
+    q.update_quantization_recipe(regex='.*',operation_name=qtyping.TFLOperationName.ALL_SUPPORTED,op_config=qtyping.OpQuantizationConfig(weight_tensor_config=T,compute_precision=qtyping.ComputePrecision.FLOAT),algorithm_key='float_casting')
+    q.quantize().export_model(dst,overwrite=True)
 fs=[]
 for n,L in (('webcam',192),('photo',256),('webcam',256),('photo',384)):
     m,_=onnxsim.simplify(onnx.load(f'modnet_{n}.onnx'),overwrite_input_shapes={'input':[1,3,L,L]}); onnx.save(m,'t.onnx'); limpa('t.onnx',L,f's_{n}{L}.onnx')
     subprocess.run(['onnx2tf','-i',f's_{n}{L}.onnx','-o',f'sp_{n}{L}'],capture_output=True)
-    a=f'sp_{n}{L}/s_{n}{L}_float32.tflite'; h=a.replace('float32','float16'); marca(h,h.replace('.tflite','_meia.tflite'))
+    a=f'sp_{n}{L}/s_{n}{L}_float32.tflite'; h=a.replace('float32','f16'); meia(a,h); marca(h,h.replace('.tflite','_meia.tflite'))
     q=quantizer.Quantizer(a); q.load_quantization_recipe(recipe.dynamic_wi8_afp32()); q.quantize().export_model(f'sp_{n}{L}/q.tflite',overwrite=True)
     fs+=[(a,L),(h.replace('.tflite','_meia.tflite'),L),(f'sp_{n}{L}/q.tflite',L)]
 from ai_edge_litert.interpreter import Interpreter
