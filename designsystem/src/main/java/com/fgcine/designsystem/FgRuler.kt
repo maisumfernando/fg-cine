@@ -50,6 +50,9 @@ import kotlin.math.sin
  * @param mark o nome escrito sob os traços maiores; nulo é um traço pequeno. Um nome que cairia em cima do vizinho não é
  *   escrito.
  * @param onChange chamado a cada traço que passa pela agulha, ainda com o dedo na tela.
+ * @param value para um valor contínuo, como o zoom: onde a régua está, entre um traço e outro. Ela mostra este ponto, em vez de
+ *   [index], e nada a segura num traço.
+ * @param onMove com [value], chamado a cada ponto que o dedo anda, na velocidade dele, e enquanto o embalo dura.
  * @param labelTurn quanto girar os nomes: com o celular deitado, a régua fica no lugar e só eles viram.
  */
 @Composable
@@ -66,15 +69,18 @@ fun FgRuler(
     spacing: Dp = 11.dp,
     enabled: Boolean = true,
     labelTurn: Float = 0f,
+    value: Float? = null,
+    onMove: ((Float) -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val haptics = rememberFgHaptics()
     val quiet by rememberUpdatedState(LocalQuiet.current)
     val change by rememberUpdatedState(onChange)
+    val glide by rememberUpdatedState(onMove)
     val requestHelp by rememberUpdatedState(LocalHelpRequest.current)
     val helpMode = LocalHelpMode.current
     val last = (count - 1).coerceAtLeast(0)
-    val position = remember { Animatable((if (index >= 0) index else resting).coerceIn(0, last).toFloat()) }
+    val position = remember { Animatable(value ?: (if (index >= 0) index else resting).coerceIn(0, last).toFloat()) }
     var dragging by remember { mutableStateOf(false) }
     val measurer = rememberTextMeasurer(cacheSize = 48)
     val density = LocalDensity.current
@@ -102,12 +108,15 @@ fun FgRuler(
         val before = from.roundToInt()
         val after = to.roundToInt().coerceIn(0, last)
         if (before == after) return
-        if (!quiet) haptics.tick()
-        change(after)
+        // Num valor contínuo, só os nomes se sentem: um clique a cada traço viraria um zumbido.
+        if (!quiet && (glide == null || mark(after) != null)) haptics.tick()
+        if (glide == null) change(after)
     }
 
     // O valor mudou por fora (automático, outro botão): a régua acompanha, menos com o dedo nela.
+    LaunchedEffect(value, dragging) { if (value != null && !dragging) position.snapTo(value.coerceIn(0f, last.toFloat())) }
     LaunchedEffect(index, resting, count) {
+        if (value != null) return@LaunchedEffect
         val target = (if (index >= 0) index else resting).coerceIn(0, last).toFloat()
         if (!dragging && abs(position.value - target) > 0.01f) position.animateTo(target, FgMotion.slide())
     }
@@ -137,6 +146,7 @@ fun FgRuler(
                 val next = (at - delta / step).coerceIn(-0.4f, last + 0.4f)
                 passed(at, next)
                 at = next
+                glide?.invoke(next.coerceIn(0f, last.toFloat()))
                 scope.launch { position.snapTo(next) }
             }
             move(over)
@@ -152,10 +162,21 @@ fun FgRuler(
                 // Solta com embalo e para sempre em cima de um traço.
                 var before = position.value
                 position.animateDecay(velocity.coerceIn(-90f, 90f), exponentialDecay(frictionMultiplier = 2.2f)) {
-                    passed(before, value)
-                    before = value
+                    passed(before, this.value)
+                    before = this.value
+                    glide?.invoke(before)
                 }
-                position.animateTo(position.value.roundToInt().toFloat(), FgMotion.slide())
+                val free = glide
+                if (free == null) {
+                    position.animateTo(position.value.roundToInt().toFloat(), FgMotion.slide())
+                } else {
+                    // Parou quase em cima de um nome: fica exatamente nele.
+                    val near = (position.value.roundToInt() - 1..position.value.roundToInt() + 1).filter { it in 0..last && mark(it) != null }.minByOrNull { abs(it - position.value) }
+                    if (near != null && abs(near - position.value) < 1f) {
+                        change(near)
+                        position.animateTo(near.toFloat(), FgMotion.slide())
+                    }
+                }
                 position.updateBounds(null, null)
                 dragging = false
             }

@@ -3,15 +3,21 @@ package com.fgcine.feature.video.ui
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.AnimationState
+import androidx.compose.animation.core.animateDecay
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.exponentialDecay
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,6 +42,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -62,7 +71,9 @@ import com.fgcine.feature.video.CameraViewModel
 import com.fgcine.feature.video.ProParam
 import com.fgcine.feature.video.ProScale
 import com.fgcine.feature.video.ProScales
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -98,7 +109,9 @@ internal fun AdjustZone(state: CameraState, viewModel: CameraViewModel, frames: 
         Modifier.fillMaxWidth().offset { IntOffset(0, (settled - ZONE_HEIGHT).dp.roundToPx()) }.height(ZONE_HEIGHT.dp),
         enter = fadeIn(FgMotion.fade()), exit = fadeOut(FgMotion.fade(140)),
     ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+        // O dedo que começa em cima dos botões já anda com o zoom: a régua aparece embaixo dele, sem precisar soltar e pegar de novo.
+        val slides = zooms && showing != Adjusting.PRO
+        Box(Modifier.fillMaxSize().then(if (slides) Modifier.zoomDrag(state, viewModel) { onZoomRuler(true) } else Modifier), contentAlignment = Alignment.BottomCenter) {
             AnimatedContent(
                 showing,
                 transitionSpec = { (fadeIn(FgMotion.fade(160)) + scaleIn(FgMotion.snappy(), 0.94f)) togetherWith (fadeOut(FgMotion.fade(120)) + scaleOut(FgMotion.fade(120), 0.96f)) using SizeTransform(clip = false) },
@@ -118,10 +131,52 @@ internal fun AdjustZone(state: CameraState, viewModel: CameraViewModel, frames: 
 /** Uma placa atrás de algo que está sobre a imagem; fora dela, o preto da tela basta. */
 private fun Modifier.plate(onImage: Boolean): Modifier = if (onImage) clip(FgShapes.Large).background(FgColors.Glass) else this
 
+/** Arrastar de lado muda o zoom na velocidade do dedo; solto com embalo, ele ainda corre um pouco. */
+@Composable
+private fun Modifier.zoomDrag(state: CameraState, viewModel: CameraViewModel, onTouched: () -> Unit): Modifier {
+    val touched by rememberUpdatedState(onTouched)
+    val model by rememberUpdatedState(state.zoomModel)
+    val scope = rememberCoroutineScope()
+    return pointerInput(Unit) {
+        val whole = ZOOM_SPACING.toPx() * ZOOM_STEPS
+        var fling: Job? = null
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            fling?.cancel()
+            var over = 0f
+            // Se foi a régua que pegou o gesto, ou se era só um toque num botão, isto não acontece.
+            val start = awaitHorizontalTouchSlopOrCancellation(down.id) { pointer, slop ->
+                pointer.consume()
+                over = slop
+            } ?: return@awaitEachGesture
+            val tracker = VelocityTracker()
+            var at = model.position(viewModel.zoomShown.value)
+            fun move(delta: Float) {
+                at = (at - delta / whole).coerceIn(0f, 1f)
+                touched()
+                viewModel.slideZoom(at)
+            }
+            move(over)
+            horizontalDrag(start.id) { pointer ->
+                tracker.addPosition(pointer.uptimeMillis, pointer.position)
+                move(pointer.positionChange().x)
+                pointer.consume()
+            }
+            val speed = -tracker.calculateVelocity().x / whole
+            fling = scope.launch {
+                AnimationState(at, speed.coerceIn(-0.8f, 0.8f)).animateDecay(exponentialDecay(frictionMultiplier = 2.2f, absVelocityThreshold = 0.004f)) {
+                    touched()
+                    viewModel.slideZoom(value.coerceIn(0f, 1f))
+                }
+            }
+        }
+    }
+}
+
 /** Os botões das lentes, com a macro ao lado. O escolhido cresce e mostra o zoom exato. */
 @Composable
 private fun ZoomStops(state: CameraState, viewModel: CameraViewModel, turn: Float, onImage: Boolean, onRuler: () -> Unit) {
-    val openRuler by rememberUpdatedState(onRuler)
+    val shown by viewModel.zoomShown.collectAsStateWithLifecycle()
     val model = state.zoomModel
     val macro = state.macroLens != null && !state.isFront && (state.mode == CameraMode.FOTO || state.mode == CameraMode.VIDEO || state.mode == CameraMode.PRO)
     Row(Modifier.height(CameraLayout.ZOOM.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -138,8 +193,6 @@ private fun ZoomStops(state: CameraState, viewModel: CameraViewModel, turn: Floa
                     .height(CameraLayout.ZOOM.dp)
                     .clip(CircleShape)
                     .background(if (onImage) FgColors.Glass else FgColors.Card)
-                    // Arrastar sobre os botões abre a régua, para o zoom exato.
-                    .pointerInput(Unit) { detectHorizontalDragGestures(onDragStart = { openRuler() }) { change, _ -> change.consume() } }
                     .padding(horizontal = 3.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -159,7 +212,7 @@ private fun ZoomStops(state: CameraState, viewModel: CameraViewModel, turn: Floa
                     ) {
                         Box(Modifier.size(size).clip(CircleShape).background(if (active) Color.White.copy(alpha = 0.16f) else Color.Transparent))
                         Text(
-                            if (active) ZoomModel.label(state.zoom) else ZoomModel.label(stop.zoom).removeSuffix("×"),
+                            if (active) ZoomModel.label(shown) else ZoomModel.label(stop.zoom).removeSuffix("×"),
                             style = FgType.Tiny.copy(color = if (active) FgColors.Amber else FgColors.TextPrimary, fontWeight = FontWeight.SemiBold),
                             maxLines = 1,
                             softWrap = false,
@@ -177,22 +230,28 @@ private fun ZoomStops(state: CameraState, viewModel: CameraViewModel, turn: Floa
 private fun ZoomRuler(state: CameraState, viewModel: CameraViewModel, turn: Float, onImage: Boolean, onTouched: () -> Unit) {
     val model = state.zoomModel
     val stopAt = remember(model) { model.stops.associate { (model.position(it.zoom) * ZOOM_STEPS).roundToInt() to it.zoom } }
-    val index = (model.position(state.zoom) * ZOOM_STEPS).roundToInt()
+    val shown by viewModel.zoomShown.collectAsStateWithLifecycle()
+    val position = model.position(shown) * ZOOM_STEPS
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).plate(onImage).padding(top = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(ZoomModel.label(state.zoom), style = FgType.Label.copy(color = FgColors.Amber, fontWeight = FontWeight.SemiBold), modifier = Modifier.turned(if (turn % 180f == 0f) turn else 0f))
+        Text(ZoomModel.label(shown), style = FgType.Label.copy(color = FgColors.Amber, fontWeight = FontWeight.SemiBold), modifier = Modifier.turned(if (turn % 180f == 0f) turn else 0f))
         FgRuler(
             count = ZOOM_STEPS + 1,
-            index = index,
+            index = position.roundToInt(),
             mark = { i -> stopAt[i]?.let { ZoomModel.label(it).removeSuffix("×") } },
             onChange = { i ->
                 onTouched()
                 // Em cima de uma lente, o zoom é exatamente o dela.
                 viewModel.setZoom(stopAt[i] ?: model.atPosition(i / ZOOM_STEPS.toFloat()))
             },
+            value = position,
+            onMove = { at ->
+                onTouched()
+                viewModel.slideZoom(at / ZOOM_STEPS)
+            },
             description = "Zoom",
-            valueText = ZoomModel.label(state.zoom),
+            valueText = ZoomModel.label(shown),
             helpId = HelpIds.CAMERA_ZOOM,
-            spacing = 8.dp,
+            spacing = ZOOM_SPACING,
             labelTurn = turn,
         )
     }
@@ -283,4 +342,5 @@ internal val ProParam.helpId: String
 private const val ZONE_HEIGHT = 96f
 private const val RULER_DROP = 16f
 private const val ZOOM_STEPS = 120
+private val ZOOM_SPACING = 8.dp
 private const val RULER_REST_MS = 1_800L

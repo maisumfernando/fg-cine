@@ -49,7 +49,9 @@ import com.fgcine.core.color.LookLibrary
 import com.fgcine.core.ml.SmileMeter
 import com.fgcine.core.pipeline.GlVideoPipeline
 import com.fgcine.core.pipeline.ImageVerdict
+import com.fgcine.core.pipeline.LensFit
 import com.fgcine.core.pipeline.LookTable
+import com.fgcine.core.pipeline.ZoomMove
 import com.fgcine.core.storage.ClipNaming
 import com.fgcine.core.storage.SettingsStore
 import com.fgcine.core.storage.StorageMath
@@ -116,6 +118,13 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Taxa, som, tempo e bateria: mudam o tempo todo, e só os mostradores leem. */
     val telemetry: StateFlow<CameraTelemetry> = _telemetry.asStateFlow()
+    private val _zoomShown = MutableStateFlow(1f)
+
+    /** O zoom que se vê, a cada quadro da tela enquanto ele anda. O do [state] é o pedido. */
+    val zoomShown: StateFlow<Float> = _zoomShown.asStateFlow()
+
+    /** A próxima montagem é só uma troca de lente: a imagem não some, ela passa de uma à outra. */
+    private val lensSwitching = AtomicBoolean(false)
     private val _histogram = MutableStateFlow<IntArray?>(null)
     val histogram: StateFlow<IntArray?> = _histogram.asStateFlow()
     private val _level = MutableStateFlow(LevelReading())
@@ -228,6 +237,13 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         mics.onChange = { refreshMic(announce = true) }
         mics.startWatching()
         refreshMic(announce = false)
+        engine.onZoom = { shown, _ ->
+            _zoomShown.value = shown
+            val s = _state.value
+            // Perto da divisa entre as lentes, confere se já é hora de trocar.
+            if (s.zoom < WIDE_THRESHOLD || s.zoomModel.wideId.let { it != null && it == cameraId }) viewModelScope.launch(clock) { followLens(shown) }
+        }
+        engine.onLensFit = ::learnLens
         engine.onFocus = { event ->
             _state.update { it.copy(focus = if (event.locked) FocusState.LOCKED else if (event.focused) FocusState.HELD else FocusState.FOLLOWING) }
             if (!event.locked) levels.watchTurn()
@@ -452,7 +468,9 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         val main = profile.mainBack ?: return front?.let { ZoomModel.front(it) } ?: ZoomModel("", 1f)
         val s = _state.value
         val direct = s.mode == CameraMode.LENTA || (!s.photoCapture && s.offer.route == RouteKind.DIRETO)
-        return ZoomModel.back(backLenses(), main, digital = !direct)
+        val lenses = backLenses()
+        val wide = lenses.firstOrNull { it.cameraId != main.id && !it.macro }
+        return ZoomModel.back(lenses, main, digital = !direct, measuredWide = wide?.let { lensPrefs.getFloat("fator_${it.cameraId}", 0f).takeIf { value -> value > 0f } })
     }
 
     private fun gpuOnly(mode: CameraMode) = mode == CameraMode.LAPSO
@@ -509,16 +527,20 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         val model = zoomModel()
         val macro = _state.value.macroActive && camera.id == _state.value.macroLens?.cameraId
         val zoom = _state.value.zoom.coerceIn(model.min, model.max)
-        val place = if (macro) null else model.locate(zoom)
+        val lensSwitch = lensSwitching.getAndSet(false)
         _state.update { it.copy(zoomModel = model, zoom = if (macro) it.zoom else zoom, zoomFloor = model.min, zoomCeiling = model.max) }
+        if (!lensSwitch) _zoomShown.value = if (macro) 1f else zoom
         val began = SystemClock.elapsedRealtime()
         try {
             engine.open(
                 camera.id,
                 job,
                 CameraFraming(
-                    ratio = if (macro) _state.value.macroLens?.zoomRatio ?: 1f else checkNotNull(place).ratio,
-                    crop = place?.crop ?: 1f,
+                    // Na macro, o recorte da lente deixa o enquadramento como o da principal: na régua, ela continua em 1×.
+                    zoom = if (macro) 1f else zoom,
+                    factor = factorOf(camera.id, model, macro),
+                    fromLens = lensSwitch,
+                    switchesFrom = switchPoint(camera, model),
                     manual = _state.value.manual.takeIf { mode == CameraMode.PRO && !it.isAutomatic },
                     macro = macro,
                     torch = if (_state.value.photoCapture) _state.value.flash == PhotoFlash.TORCH else _state.value.torch,
@@ -549,6 +571,20 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         refreshMeter()
         watchRate(camera.id, job)
         Log.i(LOG_TAG, "camera ${camera.id} pronta em ${SystemClock.elapsedRealtime() - began} ms: $job")
+    }
+
+    /** Quanto uma câmera vale na régua do zoom sem zoom nenhum. */
+    private fun factorOf(id: String, model: ZoomModel, macro: Boolean): Float = when {
+        macro -> 1f / (_state.value.macroLens?.zoomRatio ?: 1f)
+        id == model.wideId -> model.wideFactor
+        else -> 1f
+    }
+
+    /** A partir de que zoom esta câmera pode trocar de lente por conta própria, com folga: o ponto exato varia com a luz e o foco. */
+    private fun switchPoint(camera: CameraFacts, model: ZoomModel): Float? {
+        if (camera.id != profile.mainBack?.id || camera.physicalIds.size < 2) return null
+        val tele = model.stops.firstOrNull { it.optical && it.zoom > 1.01f }?.zoom ?: return null
+        return (tele * TELE_WATCH_SHARE).coerceAtLeast(1.2f)
     }
 
     private var rateWatch: Job? = null
@@ -657,6 +693,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         val before = _state.value
         if (before.busy || mode == before.mode) return
         changeNotices { moveOn() }
+        lensSwitching.set(false)
         val front = profile.mainFront?.id
         val back = beforePrompter
         if (mode == CameraMode.PROMPTER && !before.isFront && front != null) {
@@ -697,15 +734,16 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         // A pessoa escolheu a câmera: sair do teleprompter não muda mais nada.
         beforePrompter = null
         macroByAuto = false
+        lensSwitching.set(false)
         _state.update { it.copy(zoom = 1f, macroActive = false) }
         rebuild()
     }
 
     /**
-     * O zoom, em qualquer ponto da régua. Passar de 1× para baixo troca para a ultra-angular, que é outra câmera:
-     * gravando, a régua para ali.
+     * O zoom, em qualquer ponto da régua. A imagem vai até lá sem saltos, e a lente troca no caminho, quando a de agora não
+     * alcança mais (ver [followLens]). Gravando, a régua para onde a câmera acaba.
      */
-    fun setZoom(wanted: Float) {
+    fun setZoom(wanted: Float, how: ZoomMove = ZoomMove.FOLLOW) {
         val s = _state.value
         val model = s.zoomModel
         if (model.max <= model.min) return
@@ -716,23 +754,37 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
             leaveMacro(zoom)
             return
         }
-        val place = model.locate(zoom)
-        val here = cameraId
-        // Um pouco de folga perto do 1×: sem ela, a pinça parada na divisa trocaria de lente sem parar.
-        val stays = place.cameraId == here || (here == profile.mainBack?.id && zoom > WIDE_THRESHOLD && zoom < 1f)
-        if (stays) {
-            val real = if (place.cameraId == here) place else model.locate(1f)
-            _state.update { it.copy(zoom = if (place.cameraId == here) zoom else 1f) }
-            engine.setZoom(real.ratio, real.crop)
-            return
-        }
-        if (s.busy) return
-        cameraId = place.cameraId
         _state.update { it.copy(zoom = zoom) }
+        engine.setZoom(zoom, how)
+        followLens(_zoomShown.value, tapped = how == ZoomMove.GLIDE)
+    }
+
+    /**
+     * Troca de câmera quando o zoom pede outra. Abrindo, só depois de a principal mostrar tudo o que tem; fechando por um toque,
+     * na hora: a imagem da ultra-angular contém a da principal, e serve de caminho até ela chegar. Com o dedo na régua, há uma
+     * folga para ele não ficar trocando de lente parado na divisa.
+     */
+    @Synchronized
+    private fun followLens(shown: Float, tapped: Boolean = false) {
+        val s = _state.value
+        val model = s.zoomModel
+        val wide = model.wideId ?: return
+        val main = profile.mainBack?.id ?: return
+        if (s.isFront || s.macroActive || s.busy) return
+        val next = when (cameraId) {
+            main -> wide.takeIf { s.zoom < WIDE_THRESHOLD && shown < WIDE_FROM }
+            wide -> main.takeIf { s.zoom >= 0.995f && (tapped || shown > MAIN_FROM || s.zoom == shown) }
+            else -> null
+        } ?: return
+        cameraId = next
+        lensSwitching.set(true)
         rebuild()
     }
 
     fun pinch(factor: Float) = setZoom(_state.value.zoom * factor)
+
+    /** O dedo na régua do zoom. @param position de 0 (o mais aberto) a 1. */
+    fun slideZoom(position: Float) = setZoom(_state.value.zoomModel.atPosition(position))
 
     fun chooseStop(index: Int) {
         val stop = _state.value.zoomModel.stops.getOrNull(index) ?: return
@@ -740,8 +792,24 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
             tell("Para trocar para essa lente, pare a gravação: ela é uma câmera separada.")
             return
         }
-        setZoom(stop.zoom)
+        setZoom(stop.zoom, ZoomMove.GLIDE)
         if (stop.optical && stop.zoom > 1f && !engine.isRecording) calibrateTele(stop.zoom)
+    }
+
+    /**
+     * Numa troca, o app viu quanto a imagem de uma lente precisa abrir ou fechar para encaixar na da outra. Isso corrige a conta
+     * do ângulo, e a próxima troca já sai do tamanho certo.
+     */
+    private fun learnLens(fit: LensFit) {
+        val s = _state.value
+        val model = s.zoomModel
+        val wide = model.wideId ?: return
+        if (s.isFront || s.macroActive || fit.agreement < SURE_FIT || abs(fit.scale - 1f) !in 0.004f..0.09f) return
+        // Um encaixe da ultra-angular pede que ela valha mais; um da principal, vista a partir dela, o contrário.
+        val correction = if (cameraId == wide) fit.scale else if (cameraId == profile.mainBack?.id && _zoomShown.value < 1.6f) 1f / fit.scale else return
+        val factor = model.wideFactor * (1f + (correction - 1f) * 0.6f)
+        Log.i(LOG_TAG, "a ultra-angular vale ${"%.3f".format(factor)} na régua (era ${"%.3f".format(model.wideFactor)}; encaixe $fit)")
+        lensPrefs.edit().putFloat("fator_$wide", factor).apply()
     }
 
     /** O sensor da tele dentro da câmera principal: o de maior distância focal. */
@@ -764,8 +832,10 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         calibration = viewModelScope.launch(clock) {
             var ratio = from
             val top = minOf(main.zoomRatioMax ?: ratio, ratio + TELE_SEARCH_RANGE)
+            // Primeiro a imagem chega ao botão tocado; só então se procura o ponto da lente.
+            while (isActive && abs(_zoomShown.value - from) > 0.01f && !engine.isRecording) delay(40)
             while (isActive && ratio <= top + 0.001f && !engine.isRecording) {
-                engine.setZoom(ratio, 1f)
+                engine.setZoom(ratio, ZoomMove.GLIDE)
                 _state.update { it.copy(zoom = ratio) }
                 delay(TELE_SETTLE_MS)
                 val active = engine.lastCapture.activeLens ?: return@launch
@@ -793,6 +863,8 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         }
         macroByAuto = auto
         cameraId = macro.cameraId
+        // Da principal, a macro entra como as outras lentes: encaixada na imagem que já estava na tela.
+        lensSwitching.set(!_state.value.isFront)
         _state.update { it.copy(macroActive = true, zoom = 1f) }
         rebuild()
     }
@@ -802,6 +874,7 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         macroByAuto = false
         val place = _state.value.zoomModel.locate(zoom)
         cameraId = place.cameraId.ifEmpty { profile.mainBack?.id }
+        lensSwitching.set(true)
         _state.update { it.copy(macroActive = false, zoom = zoom) }
         rebuild()
     }
@@ -1913,8 +1986,16 @@ class CameraViewModel(app: Application) : AndroidViewModel(app) {
         const val THUMB_WIDTH = 120
         const val THUMBS_EVERY_MS = 450L
         const val TELE_SEARCH_RANGE = 1.5f
-        const val TELE_SETTLE_MS = 450L
+        const val TELE_SETTLE_MS = 900L
         const val WIDE_THRESHOLD = 0.93f
+
+        /** Abrindo, a ultra-angular entra quando a principal já mostra tudo; fechando, a principal entra um pouco depois do 1×. */
+        const val WIDE_FROM = 1.03f
+        const val MAIN_FROM = 1.05f
+
+        /** De que parte do zoom da tele em diante se vigia a troca que a câmera faz sozinha. */
+        const val TELE_WATCH_SHARE = 0.62f
+        const val SURE_FIT = 0.6f
         const val TURN_DEGREES = 60
         const val MACRO_MAX_ZOOM = 1.6f
         const val MACRO_NEAR_SHARE = 0.9f

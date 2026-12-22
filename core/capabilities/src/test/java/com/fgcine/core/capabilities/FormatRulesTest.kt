@@ -119,10 +119,13 @@ class FormatRulesTest {
     @Test
     fun theZoomIsOneRulerAcrossTheLenses() {
         val zoom = ZoomModel.back(VideoOptions.backLenses(profile, 4f), main, digital = true)
-        assertEquals(listOf(0.6f, 1f, 2f, 4f, 10f), zoom.stops.map { it.zoom })
-        assertEquals("4", zoom.locate(0.6f).cameraId)
-        assertEquals(1f, zoom.locate(0.6f).ratio, 0.001f)
-        assertEquals(1.5f, zoom.locate(0.9f).ratio, 0.001f)
+        assertEquals(listOf("0,6×", "1×", "2×", "4×", "10×"), zoom.stops.map { ZoomModel.label(it.zoom) })
+        // O ângulo da ultra-angular diz 0,654: com 0,6 cravado, a imagem mudaria de tamanho ao trocar de lente.
+        assertEquals(0.654f, zoom.wideFactor, 0.002f)
+        assertEquals("4", zoom.locate(zoom.min).cameraId)
+        assertEquals(1f, zoom.locate(zoom.min).ratio, 0.001f)
+        assertEquals(0.9f / zoom.wideFactor, zoom.locate(0.9f).ratio, 0.001f)
+        assertEquals(0.64f, ZoomModel.back(VideoOptions.backLenses(profile, 4f), main, digital = true, measuredWide = 0.64f).min, 0f)
         assertEquals("0", zoom.locate(1f).cameraId)
         assertEquals("0", zoom.locate(5.5f).cameraId)
         val far = zoom.locate(25f)
@@ -132,7 +135,7 @@ class FormatRulesTest {
         assertEquals(10f, ZoomModel.back(VideoOptions.backLenses(profile, 4f), main, digital = false).max, 0.001f)
         assertEquals(3, zoom.stopFor(5f))
         assertEquals(0, zoom.stopFor(0.8f))
-        for (z in listOf(0.6f, 1f, 2.3f, 9f, 30f)) assertEquals(z, zoom.atPosition(zoom.position(z)), z * 0.001f)
+        for (z in listOf(0.7f, 1f, 2.3f, 9f, 30f)) assertEquals(z, zoom.atPosition(zoom.position(z)), z * 0.001f)
     }
 
     @Test

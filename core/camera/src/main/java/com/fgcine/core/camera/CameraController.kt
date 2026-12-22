@@ -85,6 +85,18 @@ class CameraController(private val manager: CameraManager) {
     private val sensorStamps = LongArray(SENSOR_STAMPS)
     @Volatile private var sensorStampCount = 0L
 
+    /** O zoom e a lente de cada um dos últimos quadros. */
+    private val notes = FrameNotes()
+
+    /**
+     * O zoom que a câmera aplicou num quadro e a lente que o captou.
+     * @param timestamp o carimbo do quadro; se ele ainda não foi anotado, vale o último que foi.
+     */
+    fun noteOf(timestamp: Long): FrameNote? = notes.of(timestamp)
+
+    /** Já há notícia de um quadro posterior a este. */
+    fun knowsAfter(timestamp: Long): Boolean = notes.newest() > timestamp
+
     /**
      * Os carimbos dos últimos quadros, no relógio do sensor, do mais antigo ao mais novo. Servem para conferir em
      * que relógio a imagem chega ao codificador no caminho direto, e a taxa que o sensor entrega.
@@ -271,6 +283,7 @@ class CameraController(private val manager: CameraManager) {
         live = spec.live
         standby = spec.standby
         sensorStampCount = 0
+        notes.clear()
         applyRequest(strict = true)
     }
 
@@ -504,7 +517,19 @@ class CameraController(private val manager: CameraManager) {
             sensorStampCount = count + 1
         }
 
+        // Algumas câmeras adiantam parte das medidas antes de a imagem ficar pronta: a lente e o zoom interessam já.
+        override fun onCaptureProgressed(s: CameraCaptureSession, r: CaptureRequest, partial: CaptureResult) = note(r, partial, complete = false)
+
+        private fun note(request: CaptureRequest, result: CaptureResult, complete: Boolean) {
+            val stamp = result.get(CaptureResult.SENSOR_TIMESTAMP) ?: return
+            val zoom = if (Build.VERSION.SDK_INT >= 30) result.get(CaptureResult.CONTROL_ZOOM_RATIO) ?: request.get(CaptureRequest.CONTROL_ZOOM_RATIO) else croppedZoom(result)
+            val lens = runCatching { result.get(CaptureResult.LOGICAL_MULTI_CAMERA_ACTIVE_PHYSICAL_ID) }.getOrNull()
+            // Uma parte sem a lente não diz nada: espera-se a medida inteira.
+            if (complete || lens != null) notes.add(FrameNote(stamp, zoom ?: 1f, lens))
+        }
+
         override fun onCaptureCompleted(s: CameraCaptureSession, r: CaptureRequest, result: TotalCaptureResult) {
+            note(r, result, complete = true)
             lastCapture = CaptureInfo(
                 iso = result.get(CaptureResult.SENSOR_SENSITIVITY),
                 exposureNs = result.get(CaptureResult.SENSOR_EXPOSURE_TIME),
@@ -522,6 +547,13 @@ class CameraController(private val manager: CameraManager) {
             watchFocus(result)
             aeWatcher?.invoke(result.get(CaptureResult.CONTROL_AE_STATE))
         }
+    }
+
+    /** Antes do Android 11 o zoom é um recorte do sensor. */
+    private fun croppedZoom(result: CaptureResult): Float? {
+        val whole = characteristics?.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE)?.width() ?: return null
+        val seen = result.get(CaptureResult.SCALER_CROP_REGION)?.width()?.takeIf { it > 0 } ?: return null
+        return whole.toFloat() / seen
     }
 
     private fun faces(result: TotalCaptureResult): List<FaceBox> {

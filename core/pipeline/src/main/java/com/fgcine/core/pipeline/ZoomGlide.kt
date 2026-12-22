@@ -1,0 +1,133 @@
+package com.fgcine.core.pipeline
+
+import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.log2
+import kotlin.math.pow
+
+/** Como o zoom vai até onde se pediu. */
+enum class ZoomMove {
+    /** Já está lá: câmera nova, foto prestes a sair. */
+    JUMP,
+
+    /** Um dedo guia: o zoom anda junto, na velocidade dele. */
+    FOLLOW,
+
+    /** Um toque num botão: sai devagar, atravessa e chega devagar. */
+    GLIDE,
+}
+
+/**
+ * O zoom que se vê, em movimento contínuo. As contas são em oitavas (cada uma dobra o zoom): é como o olho sente, e de 1× a 2×
+ * leva o mesmo que de 2× a 4×. Usar de uma thread só.
+ */
+class ZoomGlide(start: Float = 1f) {
+    private var at = log2(start)
+    private var speed = 0f
+    private var goal = at
+    private var following = false
+
+    // A curva do toque: posição e velocidade de saída, duração e quanto já passou.
+    private var fromAt = at
+    private var fromSpeed = 0f
+    private var length = 0f
+    private var passed = 0f
+
+    val zoom: Float get() = 2f.pow(at)
+    val target: Float get() = 2f.pow(goal)
+    var moving = false
+        private set
+
+    fun go(zoom: Float, how: ZoomMove) {
+        val wanted = log2(zoom.coerceAtLeast(0.01f))
+        if (how != ZoomMove.JUMP && moving && wanted == goal && following == (how == ZoomMove.FOLLOW)) return
+        goal = wanted
+        when (how) {
+            ZoomMove.JUMP -> {
+                at = goal
+                speed = 0f
+                moving = false
+            }
+            ZoomMove.FOLLOW -> {
+                following = true
+                moving = moving || abs(goal - at) > STILL
+            }
+            ZoomMove.GLIDE -> {
+                following = false
+                fromAt = at
+                fromSpeed = speed
+                length = (SHORTEST_S + SECONDS_PER_OCTAVE * abs(goal - at)).coerceAtMost(LONGEST_S)
+                passed = 0f
+                moving = abs(goal - at) > STILL || abs(speed) > STILL
+            }
+        }
+    }
+
+    /** Anda [seconds] e devolve o zoom de agora. */
+    fun advance(seconds: Float): Float {
+        if (!moving) return zoom
+        val dt = seconds.coerceIn(0f, 0.1f)
+        if (following) {
+            // Uma mola sem balanço: tira os degraus do toque sem deixar o zoom para trás do dedo.
+            val gap = at - goal
+            val push = speed + FOLLOW_RATE * gap
+            val fade = exp(-FOLLOW_RATE * dt)
+            at = goal + (gap + push * dt) * fade
+            speed = (speed - FOLLOW_RATE * push * dt) * fade
+            if (abs(at - goal) < STILL && abs(speed) < STILL_SPEED) settle()
+        } else {
+            passed += dt
+            if (passed >= length) settle() else {
+                val (p, v) = curve(passed)
+                at = p
+                speed = v
+            }
+        }
+        return zoom
+    }
+
+    private fun settle() {
+        at = goal
+        speed = 0f
+        moving = false
+    }
+
+    /** A curva de quinto grau que sai da posição e da velocidade de agora e chega parada, sem tranco em nenhuma das pontas. */
+    private fun curve(time: Float): Pair<Float, Float> {
+        val t = (time / length).coerceIn(0f, 1f)
+        val d = goal - fromAt
+        val v = fromSpeed * length
+        val c3 = 10 * d - 6 * v
+        val c4 = -15 * d + 8 * v
+        val c5 = 6 * d - 3 * v
+        val p = fromAt + t * (v + t * t * (c3 + t * (c4 + t * c5)))
+        return p to (v + t * t * (3 * c3 + t * (4 * c4 + t * 5 * c5))) / length
+    }
+
+    /**
+     * O menor zoom por que se passa nos próximos [seconds]. A câmera leva alguns quadros para obedecer: abrindo a imagem, o
+     * pedido precisa ir na frente, porque o que ela não captou não há como mostrar.
+     */
+    fun lowestWithin(seconds: Float): Float {
+        if (!moving) return zoom
+        if (following) {
+            // Não se sabe para onde o dedo vai: sobra uma margem dos dois lados, e mais se ele já está abrindo.
+            return 2f.pow(minOf(at, goal, at + speed * seconds) - FINGER_ROOM)
+        }
+        var lowest = at
+        for (i in 1..4) lowest = minOf(lowest, curve(passed + seconds * i / 4).first)
+        return 2f.pow(lowest)
+    }
+
+    private companion object {
+        const val STILL = 0.0006f
+        const val STILL_SPEED = 0.01f
+
+        /** O zoom fica menos de um décimo de segundo atrás do dedo. */
+        const val FOLLOW_RATE = 24f
+        const val FINGER_ROOM = 0.09f
+        const val SHORTEST_S = 0.42f
+        const val SECONDS_PER_OCTAVE = 0.26f
+        const val LONGEST_S = 1.25f
+    }
+}

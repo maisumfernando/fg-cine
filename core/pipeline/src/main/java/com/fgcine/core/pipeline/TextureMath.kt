@@ -1,5 +1,8 @@
 package com.fgcine.core.pipeline
 
+import kotlin.math.cos
+import kotlin.math.sin
+
 /**
  * Geometria do pipeline, sem depender do que o aparelho coloca na matriz da SurfaceTexture.
  *
@@ -41,6 +44,27 @@ object TextureMath {
             0f, 0f, 1f, 0f,
             cs, ct, 0f, 1f,
         )
+    }
+
+    /**
+     * A matriz [matrix] lendo a textura um pouco deslocada: [scale] vezes mais aberta e girada de [turn] radianos em volta do
+     * centro dela, e andando [dx] e [dy]. [aspect] é a largura sobre a altura da textura.
+     */
+    fun adjusted(matrix: FloatArray, scale: Float, turn: Float, aspect: Float, dx: Float, dy: Float): FloatArray {
+        val c = cos(turn) * scale
+        val s = sin(turn) * scale
+        fun turned(x: Float, y: Float) = (c * x - s * y / aspect) to (s * x * aspect + c * y)
+        val (ux, uy) = turned(matrix[0], matrix[1])
+        val (vx, vy) = turned(matrix[4], matrix[5])
+        val (ox, oy) = turned(matrix[12] - 0.5f, matrix[13] - 0.5f)
+        return matrix.copyOf().also {
+            it[0] = ux
+            it[1] = uy
+            it[4] = vx
+            it[5] = vy
+            it[12] = ox + 0.5f + dx
+            it[13] = oy + 0.5f + dy
+        }
     }
 
     /**

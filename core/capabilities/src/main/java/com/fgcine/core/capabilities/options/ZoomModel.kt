@@ -20,13 +20,14 @@ data class ZoomPlace(val cameraId: String, val ratio: Float, val crop: Float)
 /**
  * O zoom como uma régua só, de 0,6× ao fim, mesmo passando por câmeras separadas. Quem mexe no zoom não precisa saber
  * qual lente está em uso.
- * @param wide a ultra-angular, se o aparelho a tem numa câmera à parte, e quanto ela vale na régua (0,6).
+ * @param wideFactor quanto a ultra-angular vale na régua, se o aparelho a tem numa câmera à parte: o ângulo dela diz algo como
+ * 0,65, que aparece como 0,6×. O número exato é o que faz a imagem não pular ao trocar de lente.
  */
 class ZoomModel(
     private val mainId: String,
     private val mainMax: Float,
-    private val wideId: String? = null,
-    private val wideFactor: Float = 1f,
+    val wideId: String? = null,
+    val wideFactor: Float = 1f,
     val stops: List<ZoomStop> = listOf(ZoomStop(1f, true)),
     private val digitalReach: Float = 1f,
 ) {
@@ -56,17 +57,18 @@ class ZoomModel(
         /** O quanto recortar além da câmera: mais que isso, a imagem vira mancha. */
         private const val PHOTO_DIGITAL_REACH = 3f
 
-        /** @param lenses a bandeja calculada pelo perfil, com a tele no ponto em que ela assume. */
-        fun back(lenses: List<LensOption>, main: CameraFacts, digital: Boolean): ZoomModel {
+        /**
+         * @param lenses a bandeja calculada pelo perfil, com a tele no ponto em que ela assume.
+         * @param measuredWide quanto a ultra-angular vale de verdade, se o app já a encaixou na principal: vale mais que a conta.
+         */
+        fun back(lenses: List<LensOption>, main: CameraFacts, digital: Boolean, measuredWide: Float? = null): ZoomModel {
             val wide = lenses.firstOrNull { it.cameraId != main.id && !it.macro }
-            val factor = wide?.let { wideFactor(it) } ?: 1f
+            val factor = wide?.let { measuredWide ?: it.factor.takeIf { f -> f < 1f } ?: 0.6f } ?: 1f
             val stops = lenses.filter { !it.macro }.map { lens ->
                 if (lens === wide) ZoomStop(factor, true) else ZoomStop(lens.zoomRatio, !lens.digital)
             }
             return ZoomModel(main.id, main.zoomRatioMax ?: main.maxDigitalZoom ?: 1f, wide?.cameraId, factor, stops.ifEmpty { listOf(ZoomStop(1f, true)) }, if (digital) PHOTO_DIGITAL_REACH else 1f)
         }
-
-        private fun wideFactor(lens: LensOption): Float = lens.label.removeSuffix("×").replace(',', '.').toFloatOrNull()?.takeIf { it < 1f } ?: 0.6f
 
         fun front(camera: CameraFacts): ZoomModel {
             val max = camera.zoomRatioMax ?: camera.maxDigitalZoom ?: 1f

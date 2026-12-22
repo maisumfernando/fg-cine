@@ -91,12 +91,20 @@ internal class LivePortrait(private val gl: Handler, private val screen: Screen)
         eyes = next
     }
 
-    /** A câmera trocou: o que se sabia da cena de antes não serve mais. */
+    /** A câmera trocou: o que se sabia da cena de antes não serve mais. Se o fundo já estava desfocado, volta desfocado. */
     fun forget() {
         val seer = eyes ?: return
+        val visible = presence > 0.5f
         eyes = null
         use(seer)
+        hurry = visible
     }
+
+    /** O primeiro recorte desta câmera entra de uma vez, sem aparecer aos poucos. */
+    private var hurry = false
+
+    /** O retrato já está como vai ficar: há um recorte, e o desfoque dele apareceu por inteiro. */
+    val settled: Boolean get() = track?.let { !it.hasPerson || presence >= 0.99f } ?: false
 
     private fun program(name: String, source: String): GlProgram = programs.getOrPut(name) { GlProgram(Shaders.VERTEX, source) }
 
@@ -123,6 +131,10 @@ internal class LivePortrait(private val gl: Handler, private val screen: Screen)
         lastFrameNs = timestamp
         val wanted = if (now?.hasPerson == true) 1f else 0f
         presence += (wanted - presence).coerceIn(-elapsed / FADE_S, elapsed / FADE_S)
+        if (hurry && now != null) {
+            presence = wanted
+            hurry = false
+        }
         if (now == null || presence <= 0f || softness <= 0.01f) return
         renderer.prepare(image, motion.between(gray, now.gray), PortraitRenderer.MAX_BLUR * softness.coerceIn(0f, 1f), QUALITY)
     }

@@ -93,6 +93,37 @@ internal object Shaders {
         uniform float uAlpha;
         void main() { color = vec4(texture(uTex, vTex).rgb, uAlpha); }"""
 
+    /**
+     * A imagem da lente antiga, enquanto a nova não chega. uSpan diz quanto dela aparece: menos de 1 quando o zoom fechou, mais
+     * de 1 quando ele abriu além do que ela mostrava. Fora dela, a cena continua espelhada e cada vez mais desfocada, até a lente
+     * nova trazer o que há ali.
+     */
+    const val GHOST = "#version 300 es\n$HEAD" + """
+        uniform sampler2D uTex;
+        uniform float uAlpha;
+        uniform float uSpan;
+        void main() {
+            vec2 p = 0.5 + (vOut - 0.5) * uSpan;
+            vec2 out2 = max(abs(p - 0.5) - 0.5, 0.0);
+            float beyond = max(out2.x, out2.y);
+            vec2 q = 1.0 - abs(1.0 - abs(p));
+            float size = float(textureSize(uTex, 0).y);
+            vec3 c;
+            if (beyond <= 0.0) {
+                c = texture(uTex, p).rgb;
+            } else {
+                // Cinco leituras de uma versão pequena da imagem: desfocada sem quadrados à vista.
+                float lod = clamp(log2(1.0 + beyond * size * 1.4), 0.0, 6.5);
+                float r = exp2(lod) / size;
+                c = textureLod(uTex, q, lod).rgb * 0.36;
+                c += textureLod(uTex, q + vec2(r, r * 0.6), lod).rgb * 0.16;
+                c += textureLod(uTex, q + vec2(-r, r * 0.6), lod).rgb * 0.16;
+                c += textureLod(uTex, q + vec2(r, -r * 0.6), lod).rgb * 0.16;
+                c += textureLod(uTex, q - vec2(r, r * 0.6), lod).rgb * 0.16;
+            }
+            color = vec4(c, uAlpha);
+        }"""
+
     /** Desfoque largo e barato, para uma imagem que já é pequena. */
     const val SOFTEN = "#version 300 es\n$HEAD" + """
         uniform sampler2D uTex;

@@ -145,7 +145,15 @@ data class CodecOption(val mime: String, val label: String)
  * Uma escolha da bandeja de lentes. [digital] é um recorte (2× da principal, 10× da tele); [macro] é a
  * lente que foca mais perto, com o recorte que deixa o enquadramento parecido com o da principal.
  */
-data class LensOption(val label: String, val cameraId: String, val zoomRatio: Float, val digital: Boolean = false, val macro: Boolean = false)
+data class LensOption(
+    val label: String,
+    val cameraId: String,
+    val zoomRatio: Float,
+    val digital: Boolean = false,
+    val macro: Boolean = false,
+    /** Quanto a câmera desta lente vale na régua sem zoom nenhum, pelo ângulo dela: 1 é a principal. */
+    val factor: Float = 1f,
+)
 
 /**
  * O que a interface pode oferecer, sempre a partir do [DeviceProfile]: nada aqui supõe um aparelho.
@@ -221,7 +229,7 @@ object VideoOptions {
             val wideFov = widest?.horizontalFovDeg
             if (widest != null && wideFov != null) {
                 val ratio = tan(Math.toRadians(mainFov / 2)) / tan(Math.toRadians(wideFov / 2))
-                options += LensOption(formatRatio(ratio), widest.id, 1f)
+                options += LensOption(formatRatio(ratio), widest.id, 1f, factor = ratio.toFloat())
             }
         }
         options += LensOption("1×", main.id, 1f)

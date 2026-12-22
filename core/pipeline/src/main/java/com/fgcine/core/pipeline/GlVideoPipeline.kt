@@ -7,6 +7,7 @@ import android.opengl.GLES11Ext
 import android.opengl.GLES30
 import android.os.Handler
 import android.os.HandlerThread
+import android.view.Choreographer
 import android.view.Surface
 import com.fgcine.core.pipeline.gl.EglScope
 import com.fgcine.core.pipeline.gl.FrameBridge
@@ -96,6 +97,24 @@ class GlVideoPipeline {
     private var lutTexture = 0
     private var lutSize = 0
     private lateinit var portrait: LivePortrait
+    private lateinit var handover: LensHandover
+
+    // ---------- o zoom ----------
+    private val glide = ZoomGlide()
+
+    /** O recorte que leva o zoom do quadro da câmera ao que se quer ver. */
+    @Volatile var zoomCrop = 1f
+        private set
+
+    /** O zoom do quadro que está na tela, na régua do app. */
+    private var frameZoom = 1f
+    private var frameLens: String? = null
+    private var lastFrameNs = 0L
+    private var lastDrawnNs = 0L
+    private var ticking = false
+    private var tickedAtNs = 0L
+    private var waitedForFacts = 0
+    private var released = false
     private var gains: FloatArray? = null
 
     private var expectedFps = 0
@@ -147,6 +166,29 @@ class GlVideoPipeline {
     /** Quantos quartos de volta para a direita deixam em pé a cena que está no visor: o celular pode estar deitado. */
     @Volatile var portraitQuarters = 0
 
+    /**
+     * O que a câmera disse de cada quadro. Sem isto, o zoom é só o dela.
+     */
+    @Volatile var book: FrameBook? = null
+
+    /**
+     * A GPU completa o zoom que a câmera ainda não fez: a imagem anda a cada quadro da tela, e não aos degraus da câmera. Falso
+     * quando o visor precisa mostrar exatamente o que a câmera entrega, porque a gravação vem direto dela.
+     */
+    @Volatile var fillsZoom = false
+
+    /**
+     * A partir deste zoom, a câmera pode trocar de lente sozinha. Cada quadro espera o que ela diz dele, e a última imagem fica
+     * guardada para a troca não aparecer. Nulo se ela tem uma lente só.
+     */
+    @Volatile var watchLensFrom: Float? = null
+
+    /** O zoom andou: o que se vê, o menor por que se vai passar logo, e se ele ainda está andando. Na thread da GPU. */
+    @Volatile var onZoom: ((shown: Float, lowestSoon: Float, moving: Boolean) -> Unit)? = null
+
+    /** O encaixe medido entre duas câmeras. Na thread da GPU. */
+    @Volatile var onLensFit: ((LensFit) -> Unit)? = null
+
     /** Quantas vezes por segundo o recorte do retrato se renova. */
     val portraitRate: Float get() = if (::portrait.isInitialized) portrait.looksPerSecond else 0f
 
@@ -184,6 +226,7 @@ class GlVideoPipeline {
         egl = EglScope()
         screen = Screen()
         portrait = LivePortrait(handler, screen)
+        handover = LensHandover(screen) { handler.post(it) }.apply { onFit = { onLensFit?.invoke(it) } }
         plainInput = createInput()
         recordInput = plainInput
     }
@@ -287,9 +330,120 @@ class GlVideoPipeline {
     }.let { }
 
     private fun rebuildMatrices() {
-        previewMatrix = TextureMath.transform(previewRotation, previewMirror, cropS, cropT)
-        fileMatrix = TextureMath.transform(0, false, cropS, cropT)
-        monitorMatrix = TextureMath.transform(monitorRotation, monitorMirror, cropS, cropT)
+        val s = (cropS * zoomCrop).coerceIn(0.02f, 1f)
+        val t = (cropT * zoomCrop).coerceIn(0.02f, 1f)
+        val now = System.nanoTime()
+        val aspect = current?.let { it.width.toFloat() / it.height.coerceAtLeast(1) } ?: 1f
+        fun placed(matrix: FloatArray) = if (handover.covering) handover.place(matrix, aspect, frameZoom, now) else matrix
+        previewMatrix = placed(TextureMath.transform(previewRotation, previewMirror, s, t))
+        fileMatrix = placed(TextureMath.transform(0, false, s, t))
+        monitorMatrix = placed(TextureMath.transform(monitorRotation, monitorMirror, s, t))
+    }
+
+    /** Leva o zoom até [zoom], na régua do app. */
+    fun zoomTo(zoom: Float, how: ZoomMove) {
+        handler.post {
+            glide.go(zoom, how)
+            if (how == ZoomMove.JUMP) onZoom?.invoke(glide.zoom, glide.zoom, false)
+            tick()
+        }
+    }
+
+    /** A cada quadro da tela, enquanto algo anda. */
+    private fun tick() {
+        if (ticking || !glide.moving && !handover.covering) return
+        ticking = true
+        tickedAtNs = 0L
+        Choreographer.getInstance().postFrameCallback(::onVsync)
+    }
+
+    private fun onVsync(atNs: Long) {
+        ticking = false
+        if (released) return
+        val seconds = if (tickedAtNs == 0L) 1f / 60 else (atNs - tickedAtNs) / 1e9f
+        tickedAtNs = atNs
+        val wasMoving = glide.moving
+        val shown = glide.advance(seconds)
+        if (wasMoving) onZoom?.invoke(shown, glide.lowestWithin(CAMERA_LAG_S), glide.moving)
+        runCatching { redraw() }.onFailure { fail(it) }
+        if (glide.moving || handover.covering) {
+            ticking = true
+            Choreographer.getInstance().postFrameCallback(::onVsync)
+        }
+    }
+
+    /** O zoom andou entre um quadro da câmera e outro: o mesmo quadro, visto de mais perto ou de mais longe. */
+    private fun redraw() {
+        val surface = preview ?: return
+        if (!previewEnabled) return
+        if (handover.waiting) {
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+            egl.makeCurrent(surface)
+            val (width, height) = egl.size(surface)
+            GLES30.glViewport(0, 0, width, height)
+            handover.cover(glide.zoom, System.nanoTime())
+            egl.present(surface)
+            return
+        }
+        val input = current?.takeIf { it.frames > 0 } ?: return
+        // O retrato refaz muita coisa por quadro, e um quadro que acabou de sair já está certo.
+        if (book == null || !fillsZoom || portrait.active || light != null || hasVeil || System.nanoTime() - lastDrawnNs < REDRAW_AFTER_NS) return
+        aim()
+        drawPreview(surface, input, lastFrameNs, blurred = false)
+    }
+
+    /** Acerta o recorte de agora para o quadro que está na mão. */
+    private fun aim() {
+        zoomCrop = if (book == null || !fillsZoom) 1f else (frameZoom / glide.zoom).coerceIn(0.02f, 1f)
+        rebuildMatrices()
+    }
+
+    /** O que a câmera disse do quadro que chegou; se a lente mudou, começa a passagem. */
+    private fun readFacts(input: Input, timestamp: Long) {
+        val facts = book?.of(timestamp)
+        if (facts != null) {
+            val before = frameLens
+            frameZoom = facts.zoom
+            frameLens = facts.lens ?: before
+            if (before != null && facts.lens != null && facts.lens != before && !handover.covering) {
+                handover.changed(System.nanoTime())
+                tick()
+            }
+        }
+        aim()
+        if (!handover.covering) return
+        handover.arrived(frameZoom, cropS, cropT, ready = !portrait.active || portrait.settled, System.nanoTime()) {
+            val k = (frameZoom / handover.compareZoom).coerceIn(0.02f, 1f)
+            drawFrame(input, TextureMath.transform(0, false, (cropS * k).coerceAtMost(1f), (cropT * k).coerceAtMost(1f)), tools = false, file = false, grade = false, matched = false)
+        }
+        aim()
+    }
+
+    /** Guarda a imagem da tela, para o caso de a próxima vir de outra lente. */
+    private fun keepImage(input: Input, blurred: Boolean) {
+        val surface = preview ?: return
+        val (width, height) = egl.size(surface)
+        handover.keep(
+            width, height, input.width * cropS / (input.height * cropT).coerceAtLeast(1f), if (book == null) glide.zoom else maxOf(glide.zoom, frameZoom), System.nanoTime(),
+            drawView = { drawFrame(input, previewMatrix, tools = false, file = false, softBackground = blurred) },
+            drawRaw = { drawFrame(input, fileMatrix, tools = false, file = false, grade = false) },
+        )
+    }
+
+    /**
+     * Antes de trocar para outra lente traseira: a última imagem continua na tela, respondendo ao zoom, e a nova entra encaixada
+     * nela.
+     * @return falso se não há imagem para segurar.
+     */
+    fun holdForLens(): Boolean = onGlThread {
+        if (handover.waiting) return@onGlThread true
+        val input = current?.takeIf { it.frames > 0 && preview != null } ?: return@onGlThread false
+        aim()
+        keepImage(input, portrait.readyFor(lastFrameNs, softness))
+        handover.wait(System.nanoTime())
+        frameLens = null
+        tick()
+        true
     }
 
     /**
@@ -298,6 +452,7 @@ class GlVideoPipeline {
      */
     fun veil() = handler.post {
         runCatching {
+            handover.cancel()
             val surface = preview ?: return@post
             val input = current?.takeIf { it.frames > 0 } ?: return@post
             val small = pool.get("veu", VEIL_WIDTH, VEIL_HEIGHT)
@@ -517,6 +672,10 @@ class GlVideoPipeline {
 
     private fun onFrame(input: Input) {
         val texture = input.texture ?: return
+        if (mustWaitForFacts()) {
+            handler.postDelayed({ onFrame(input) }, FACTS_POLL_MS)
+            return
+        }
         try {
             texture.updateTexImage()
         } catch (t: Throwable) {
@@ -524,6 +683,21 @@ class GlVideoPipeline {
             return
         }
         handle(input, texture.timestamp)
+    }
+
+    /**
+     * Onde a câmera pode trocar de lente, um quadro só é mostrado depois que ela diz de qual lente ele veio: sem isso, o primeiro
+     * da lente nova apareceria fora do lugar. Quase sempre o aviso chega antes da imagem.
+     */
+    private fun mustWaitForFacts(): Boolean {
+        val from = watchLensFrom
+        val known = book
+        if (from == null || known == null || frameZoom < from && glide.zoom < from || waitedForFacts >= FACTS_POLLS || known.knowsAfter(lastFrameNs)) {
+            waitedForFacts = 0
+            return false
+        }
+        waitedForFacts++
+        return true
     }
 
     private fun onBridgeFrame(input: Input) {
@@ -547,6 +721,8 @@ class GlVideoPipeline {
             input.frames++
             current = input
             inputMeter.add(timestamp, expectedFps)
+            readFacts(input, timestamp)
+            lastFrameNs = timestamp
             if (thumbnailRequests.isNotEmpty()) answerThumbnails(input, timestamp)
             // O arquivo vem primeiro: se o visor atrasar, a gravação não sente. Só quadros do fluxo grande vão para ele.
             if (input === recordInput) toEncoder(input, timestamp)
@@ -598,6 +774,14 @@ class GlVideoPipeline {
         previewCounter++
         if (!previewEnabled || previewCounter % previewDivisor.coerceAtLeast(1) != 0) return
         val blurred = portrait.readyFor(timestamp, softness)
+        // Perto de uma troca de lente que a câmera faz sozinha, a última imagem fica sempre à mão.
+        val watched = watchLensFrom
+        val watching = watched != null && book != null && frameZoom >= watched && light == null && !handover.covering
+        if (watching) keepImage(input, blurred)
+        drawPreview(surface, input, timestamp, blurred)
+    }
+
+    private fun drawPreview(surface: EGLSurface, input: Input, timestamp: Long, blurred: Boolean) {
         val accumulated = light?.takeIf { it.frames > 0 }?.let { lightView(it) }
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
         egl.makeCurrent(surface)
@@ -608,11 +792,14 @@ class GlVideoPipeline {
         } else {
             drawFrame(input, previewMatrix, tools = true, file = false, softBackground = blurred)
         }
-        if (hasVeil) {
+        if (handover.covering) {
+            handover.cover(glide.zoom, System.nanoTime())
+        } else if (hasVeil) {
             val progress = if (fadeStartNs == 0L) 0f else (System.nanoTime() - fadeStartNs) / FADE_NS.toFloat()
             if (progress >= 1f) hasVeil = false else showVeil(surface, 1f - progress)
         }
         egl.present(surface)
+        lastDrawnNs = System.nanoTime()
     }
 
     private fun toMonitor(input: Input, timestamp: Long) {
@@ -659,12 +846,13 @@ class GlVideoPipeline {
         softBackground: Boolean = false,
         grade: Boolean = true,
         viewAsFile: Boolean = !file && flatFile && !flatViewCorrected,
+        matched: Boolean = true,
     ) {
         val features = EnumSet.of(Feature.CAMERA)
         // Com o FG Flat ligado o arquivo sai sem look, e o visor também: o look é escolha para depois, na edição.
         val strength = (if (tools) viewLutStrength else null) ?: lutStrength
         val withLut = grade && !flatFile && lutSize > 1 && strength > 0.001f
-        val balance = gains
+        val balance = matching(gains, if (matched && handover.covering) handover.colorNow(System.nanoTime()) else null)
         if (balance != null) features += Feature.BALANCE
         if (withLut) features += Feature.LUT
         if (grade && flatFile && (file || viewAsFile)) features += Feature.FLAT
@@ -685,6 +873,13 @@ class GlVideoPipeline {
             portrait.give(program, 2)
         }
         screen.draw()
+    }
+
+    /** O branco escolhido e a cor da passagem entre lentes, numa conta só. */
+    private fun matching(a: FloatArray?, b: FloatArray?): FloatArray? = when {
+        a == null -> b
+        b == null -> a
+        else -> FloatArray(3) { a[it] * b[it] }
     }
 
     /** Uma imagem já pronta, com o mesmo look do visor. */
@@ -796,7 +991,8 @@ class GlVideoPipeline {
     private fun stillSize(input: Input): Pair<Int, Int> =
         if (encoderWidth > 0 && encoder != null) encoderWidth to encoderHeight else croppedSize(input)
 
-    private fun croppedSize(input: Input): Pair<Int, Int> = ((input.width * cropS).toInt() / 2 * 2).coerceAtLeast(2) to ((input.height * cropT).toInt() / 2 * 2).coerceAtLeast(2)
+    private fun croppedSize(input: Input): Pair<Int, Int> =
+        ((input.width * cropS * zoomCrop).toInt() / 2 * 2).coerceAtLeast(2) to ((input.height * cropT * zoomCrop).toInt() / 2 * 2).coerceAtLeast(2)
 
     private fun still(input: Input): StillFrame {
         val (width, height) = stillSize(input)
@@ -933,6 +1129,7 @@ class GlVideoPipeline {
     fun release() {
         runCatching {
             onGlThread {
+                released = true
                 stack?.onDone?.invoke(null)
                 stack = null
                 stillRequest?.invoke(null)
@@ -946,6 +1143,7 @@ class GlVideoPipeline {
                 pool.release()
                 GlTextures.delete(lutTexture)
                 portrait.release()
+                handover.release()
                 closeRetired()
                 listOfNotNull(plainInput, viewInput, recordInput.takeIf { it !== plainInput }).forEach { input ->
                     input.bridge?.close()
@@ -964,6 +1162,13 @@ class GlVideoPipeline {
     }
 
     companion object {
+        /** Do pedido à imagem, a câmera leva uns cinco quadros. */
+        private const val CAMERA_LAG_S = 0.18f
+
+        /** Um quadro da câmera que saiu há menos que isto ainda vale para esta passada da tela. */
+        private const val REDRAW_AFTER_NS = 11_000_000L
+        private const val FACTS_POLL_MS = 3L
+        private const val FACTS_POLLS = 9
         private val IDENTITY = floatArrayOf(1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f)
         private const val THUMB_BLOCK = 8
 

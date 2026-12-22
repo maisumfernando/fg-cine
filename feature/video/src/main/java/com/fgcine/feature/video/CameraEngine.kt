@@ -9,6 +9,7 @@ import android.hardware.camera2.CameraManager
 import android.hardware.camera2.CameraMetadata
 import android.media.ImageReader
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.SystemClock
@@ -35,10 +36,14 @@ import com.fgcine.core.encoder.VideoClock
 import com.fgcine.core.encoder.VideoEncoder
 import com.fgcine.core.encoder.VideoEncoderConfig
 import com.fgcine.core.pipeline.ColorTemperature
+import com.fgcine.core.pipeline.FrameBook
+import com.fgcine.core.pipeline.FrameFacts
 import com.fgcine.core.pipeline.GlVideoPipeline
+import com.fgcine.core.pipeline.LensFit
 import com.fgcine.core.pipeline.LightMode
 import com.fgcine.core.pipeline.StillFrame
 import com.fgcine.core.pipeline.TextureMath
+import com.fgcine.core.pipeline.ZoomMove
 import com.fgcine.core.storage.ClipStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -80,9 +85,14 @@ sealed interface CameraJob {
 
 /** O enquadramento e a luz: mudam sem remontar nada. */
 data class CameraFraming(
-    val ratio: Float = 1f,
-    /** Recorte além do zoom da câmera. */
-    val crop: Float = 1f,
+    /** O zoom na régua do app, o mesmo para todas as lentes. */
+    val zoom: Float = 1f,
+    /** Quanto esta câmera vale na régua sem zoom nenhum: 1 na principal, uns 0,65 na ultra-angular. */
+    val factor: Float = 1f,
+    /** É outra lente do mesmo lado: a imagem de antes fica na tela e a nova entra encaixada nela. */
+    val fromLens: Boolean = false,
+    /** A partir de que zoom a câmera troca de lente sozinha; nulo se ela tem uma só. */
+    val switchesFrom: Float? = null,
     val manual: ManualControls? = null,
     val macro: Boolean = false,
     val torch: Boolean = false,
@@ -118,7 +128,20 @@ class CameraEngine(private val context: Context, val audioHub: AudioHub = AudioH
 
     private var cameraId: String? = null
     private var job: CameraJob? = null
-    private var framing = CameraFraming()
+    @Volatile private var framing = CameraFraming()
+
+    /** Até onde vai o zoom desta câmera, na conta dela. */
+    @Volatile private var maxRatio = 1f
+
+    /** O zoom que a câmera precisa ter agora: o da régua ou, em movimento, um pouco à frente dele. */
+    @Volatile private var steered = 1f
+    private var steeredAtMs = 0L
+
+    /** O zoom que se vê mudou. Na thread da GPU, a cada quadro da tela enquanto ele anda. */
+    @Volatile var onZoom: ((shown: Float, moving: Boolean) -> Unit)? = null
+
+    /** Duas lentes foram encaixadas numa troca: diz o quanto a medida do aparelho errava. Na thread da GPU. */
+    @Volatile var onLensFit: ((LensFit) -> Unit)? = null
 
     /** O fluxo do visor, sempre ligado. */
     private var viewSurface: Surface? = null
@@ -198,6 +221,12 @@ class CameraEngine(private val context: Context, val audioHub: AudioHub = AudioH
     private fun ensurePipeline() {
         if (!pipelineStarted) {
             pipeline.start()
+            pipeline.book = object : FrameBook {
+                override fun of(timestamp: Long): FrameFacts? = camera.noteOf(timestamp)?.let { FrameFacts(it.zoom * framing.factor, it.lens) }
+                override fun knowsAfter(timestamp: Long): Boolean = camera.knowsAfter(timestamp)
+            }
+            pipeline.onZoom = ::steer
+            pipeline.onLensFit = { onLensFit?.invoke(it) }
             pipelineStarted = true
         }
     }
@@ -233,7 +262,8 @@ class CameraEngine(private val context: Context, val audioHub: AudioHub = AudioH
 
     private suspend fun openOnce(id: String, wanted: CameraJob, look: CameraFraming) {
         val chars = camera.awaitService(id)
-        pipeline.veil()
+        val held = look.fromLens && pipeline.holdForLens()
+        if (!held) pipeline.veil()
         camera.stop()
         val oldReader = jpegReader
         val oldInput = encoderInput
@@ -249,6 +279,14 @@ class CameraEngine(private val context: Context, val audioHub: AudioHub = AudioH
             cameraId = id
             job = wanted
             framing = look
+            maxRatio = zoomReach(chars)
+            // Vindo de outra lente, o zoom continua de onde estava; de resto, a câmera já abre no lugar.
+            if (!held) {
+                steered = look.zoom
+                pipeline.zoomTo(look.zoom, ZoomMove.JUMP)
+            }
+            pipeline.watchLensFrom = look.switchesFrom
+            pipeline.fillsZoom = !(wanted is CameraJob.Slow || wanted is CameraJob.Video && wanted.route.kind == RouteKind.DIRETO)
             camera.open(id)
             when (wanted) {
                 is CameraJob.Video -> if (wanted.route.kind == RouteKind.DIRETO) openDirect(chars, wanted) else openThroughGpu(id, chars, wanted)
@@ -268,7 +306,7 @@ class CameraEngine(private val context: Context, val audioHub: AudioHub = AudioH
     private fun request(fps: Int, aspect: Float): StreamRequest = StreamRequest(
         fps = fps,
         streamAspect = aspect,
-        zoomRatio = framing.ratio,
+        zoomRatio = ratioFor(steered),
         manual = framing.manual,
         macro = framing.macro,
         torch = framing.torch,
@@ -277,8 +315,8 @@ class CameraEngine(private val context: Context, val audioHub: AudioHub = AudioH
 
     private fun applyCrop(streamAspect: Float, wantedAspect: Float) {
         val (s, t) = Aspects.crop(streamAspect, wantedAspect)
-        cropS = s / framing.crop * viewCrop
-        cropT = t / framing.crop * viewCrop
+        cropS = s * viewCrop
+        cropT = t * viewCrop
         pipeline.setCrop(cropS, cropT)
     }
 
@@ -431,16 +469,46 @@ class CameraEngine(private val context: Context, val audioHub: AudioHub = AudioH
 
     // ---------- enquadramento e luz ----------
 
-    fun setZoom(ratio: Float, crop: Float) {
-        val before = framing
-        framing = framing.copy(ratio = ratio, crop = crop)
-        if (before.ratio != ratio) camera.update { it.copy(zoomRatio = ratio) }
-        if (before.crop != crop) {
-            cropS = cropS * before.crop / crop
-            cropT = cropT * before.crop / crop
-            pipeline.setCrop(cropS, cropT)
-        }
+    private fun zoomReach(chars: CameraCharacteristics): Float {
+        val range = if (Build.VERSION.SDK_INT >= 30) chars.get(CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE)?.upper else null
+        return (range ?: chars.get(CameraCharacteristics.SCALER_AVAILABLE_MAX_DIGITAL_ZOOM) ?: 1f).coerceAtLeast(1f)
     }
+
+    private fun ratioFor(zoom: Float): Float = (zoom / framing.factor).coerceIn(1f, maxRatio)
+
+    /** O que falta ao zoom da câmera para chegar ao da régua: além do alcance dela, é recorte. */
+    private val digitalCrop: Float get() = (framing.zoom / framing.factor / ratioFor(framing.zoom)).coerceAtLeast(1f)
+
+    /** Leva o zoom até [zoom], na régua do app. A câmera e a GPU dividem o trabalho (ver [steer]). */
+    fun setZoom(zoom: Float, how: ZoomMove) {
+        framing = framing.copy(zoom = zoom)
+        pipeline.zoomTo(zoom, how)
+    }
+
+    /**
+     * O zoom andou na tela. Quem dá a qualidade é a câmera, e ela é avisada a cada quadro dela; quem dá a suavidade é a GPU, que
+     * recorta o que falta. Abrindo a imagem, o pedido vai na frente: a GPU recorta, mas não inventa o que ficou de fora.
+     */
+    private fun steer(shown: Float, lowestSoon: Float, moving: Boolean) {
+        onZoom?.invoke(shown, moving)
+        val wanted = if (moving && pipeline.fillsZoom) lowestSoon else shown
+        val now = SystemClock.elapsedRealtime()
+        if (moving && now - steeredAtMs < STEER_EVERY_MS) return
+        steeredAtMs = now
+        steered = wanted
+        val ratio = ratioFor(wanted)
+        camera.update { it.copy(zoomRatio = ratio) }
+    }
+
+    /** Uma foto não espera o zoom chegar devagar: ele vai direto. */
+    private suspend fun settleZoom() {
+        if (!moving()) return
+        pipeline.zoomTo(framing.zoom, ZoomMove.JUMP)
+        // O pedido da foto sai com o mesmo zoom; o visor o alcança em alguns quadros.
+        delay(STEER_EVERY_MS)
+    }
+
+    private fun moving() = abs(steered - framing.zoom) > 0.001f
 
     fun setTorch(on: Boolean) {
         framing = framing.copy(torch = on)
@@ -513,7 +581,8 @@ class CameraEngine(private val context: Context, val audioHub: AudioHub = AudioH
 
     /** Foca no ponto tocado do visor (0 a 1). @param lock trava foco e luz depois de acertar. */
     fun focusAtView(x: Float, y: Float, lock: Boolean) {
-        val (sx, sy) = TextureMath.viewToSensor(previewRotation, previewMirrored, x, y, cropS, cropT)
+        val k = pipeline.zoomCrop
+        val (sx, sy) = TextureMath.viewToSensor(previewRotation, previewMirrored, x, y, cropS * k, cropT * k)
         camera.focusAt(sx, sy, lock)
     }
 
@@ -521,8 +590,9 @@ class CameraEngine(private val context: Context, val audioHub: AudioHub = AudioH
 
     /** Os rostos na imagem, em frações do visor em pé: esquerda, alto, direita, base. */
     fun facesInView(): List<FloatArray> = camera.lastCapture.faces.map { face ->
-        val a = TextureMath.sensorToView(previewRotation, previewMirrored, face.left, face.top, cropS, cropT)
-        val b = TextureMath.sensorToView(previewRotation, previewMirrored, face.right, face.bottom, cropS, cropT)
+        val k = pipeline.zoomCrop
+        val a = TextureMath.sensorToView(previewRotation, previewMirrored, face.left, face.top, cropS * k, cropT * k)
+        val b = TextureMath.sensorToView(previewRotation, previewMirrored, face.right, face.bottom, cropS * k, cropT * k)
         floatArrayOf(minOf(a.first, b.first), minOf(a.second, b.second), maxOf(a.first, b.first), maxOf(a.second, b.second))
     }
 
@@ -543,7 +613,7 @@ class CameraEngine(private val context: Context, val audioHub: AudioHub = AudioH
 
     private fun turnFor(deviceOrientation: Int) = TextureMath.recordingRotation(sensorOrientation, deviceOrientation, isFront)
 
-    private fun raw(jpeg: ByteArray?, frame: StillFrame?, turn: Int) = RawPhoto(jpeg, frame, turn, isFront, framing.crop, currentGains(), camera.lastCapture)
+    private fun raw(jpeg: ByteArray?, frame: StillFrame?, turn: Int) = RawPhoto(jpeg, frame, turn, isFront, digitalCrop, currentGains(), camera.lastCapture)
 
     /**
      * Uma foto da câmera. O acabamento (look, recorte, retrato) vem depois, fora daqui: o disparador fica livre assim
@@ -552,6 +622,7 @@ class CameraEngine(private val context: Context, val audioHub: AudioHub = AudioH
     suspend fun shoot(deviceOrientation: Int, flash: StillFlash, onExposure: () -> Unit): RawPhoto? {
         val reader = jpegReader ?: return null
         val turn = turnFor(deviceOrientation)
+        settleZoom()
         while (jpegs.tryReceive().isSuccess) Unit
         if (flash != StillFlash.OFF) camera.prepareFlash(flash)
         try {
@@ -566,6 +637,7 @@ class CameraEngine(private val context: Context, val audioHub: AudioHub = AudioH
     suspend fun burst(deviceOrientation: Int, limit: Int, keepGoing: () -> Boolean, onShot: suspend (RawPhoto) -> Unit): Int {
         val reader = jpegReader ?: return 0
         val turn = turnFor(deviceOrientation)
+        settleZoom()
         while (jpegs.tryReceive().isSuccess) Unit
         var taken = 0
         while (keepGoing() && taken < limit) {
@@ -801,6 +873,8 @@ class CameraEngine(private val context: Context, val audioHub: AudioHub = AudioH
     }
 
     private companion object {
+        /** Um pedido de zoom por quadro da câmera: mais que isso só a ocuparia. */
+        const val STEER_EVERY_MS = 30L
         const val LOG_TAG = "FGCine"
         const val PHOTO_FPS = 30
         const val HIGH_SPEED_VIEW_FPS = 30
