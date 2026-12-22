@@ -6,8 +6,8 @@ import android.util.Log
 import android.view.KeyEvent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.fgcine.feature.video.CameraMode
+import com.fgcine.feature.video.CameraPanel
 import com.fgcine.feature.video.TvStep
-import com.fgcine.feature.video.ui.CameraPanel
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
