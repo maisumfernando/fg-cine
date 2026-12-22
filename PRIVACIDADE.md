@@ -1,6 +1,6 @@
 # Política de privacidade do FG Cine
 
-Última atualização: 21 de dezembro de 2026. Vale para a versão 0.6.0-beta e seguintes, até ser alterada aqui.
+Última atualização: 22 de dezembro de 2026. Vale para a versão 0.6.0 e seguintes, até ser alterada aqui.
 
 ## Resumo
 

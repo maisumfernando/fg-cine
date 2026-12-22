@@ -3,7 +3,7 @@
 <h1 align="center">FG Cine</h1>
 
 <p align="center">Aplicativo de câmera para Android, com teleprompter que segue a voz, controles manuais e conferência de cada gravação.<br>
-Gratuito, de código aberto (Apache 2.0) e <strong>ainda em versão de testes</strong>.</p>
+Gratuito e de código aberto (Apache 2.0).</p>
 
 <p align="center">
   <a href="https://maisumfernando.github.io/fg-cine/"><strong>Página do app</strong></a> ·
@@ -39,7 +39,7 @@ versão no aparelho e relatou o que estava errado. O projeto não é afiliado à
 
 **Vídeo**
 - 4K, 2,7K, 1080p e 720p, em HEVC ou H.264, a 24, 25, 30 ou 60 quadros por segundo, conforme a câmera em uso.
-- Procura de formatos que a câmera não anuncia, como 4K a 60 na frontal: o app pede de vários jeitos, mede, grava um teste e só
+- Formatos que a câmera não anuncia, como 4K a 60 na frontal do Pura 80 Pro: o app pede de vários jeitos, mede, grava um teste e só
   libera o que tiver a imagem conferida.
 - Câmera lenta de 4× e 8×, e time-lapse de 5× a 300×.
 - Pausar e continuar no mesmo arquivo, foto sem parar o vídeo e recuperação do que foi gravado se o celular desligar no meio.
@@ -77,7 +77,7 @@ versão no aparelho e relatou o que estava errado. O projeto não é afiliado à
 
 | | |
 |---|---|
-| Versão do código | **0.6.0-beta**, em teste |
+| Versão do código | **0.6.0** |
 | APK publicado | 0.5.5-beta, a última versão assinada |
 | Android | 10 ou mais novo (API 29) |
 | Processador | 64 bits ARM (`arm64-v8a`) |
@@ -86,13 +86,15 @@ versão no aparelho e relatou o que estava errado. O projeto não é afiliado à
 | Serviços do Google | Não usa |
 | Internet | O app não declara a permissão de internet |
 
-A 0.6.0 foi testada com os testes automáticos e no emulador; a 0.5.4 foi a última usada no Pura 80 Pro.
+A 0.6.0 foi testada com os testes automáticos, no emulador e, num pacote de teste, no Pura 80 Pro. As correções feitas a partir desse
+teste estão no [histórico](CHANGELOG.md).
 
 ### Limitações e problemas conhecidos
 
-- **4K a 60 na câmera frontal ainda não foi comprovado.** O app aprendeu a pedir esse formato, mas só o teste no aparelho diz se a
-  câmera entrega. Se ela recusar, o relatório da busca fica em Documentos/FGCine.
-- Em 4K a 60 na traseira, o último autodiagnóstico no Pura 80 Pro mediu 58,5 quadros por segundo.
+- 4K a 60 na câmera frontal funciona no Pura 80 Pro (60,0 quadros por segundo, medidos num clipe de 3 segundos). O app testa o
+  formato na primeira vez que ele é escolhido; numa câmera que recusa, o relatório da busca fica em Documentos/FGCine.
+- Com o celular quente, a câmera do Pura 80 Pro baixa sozinha de 30 para 27 e depois para 24 quadros por segundo. O app pede para
+  segurar a taxa (dá para desligar) e mostra os quadros reais durante a gravação. Em 4K a 60 na traseira, podem faltar alguns.
 - Nos formatos que vão direto da câmera para o arquivo (4K na frontal, 4K e 2,7K a 60 na traseira), o look não entra: escolher um
   faz a resolução ou a taxa descer, com aviso.
 - O retrato separa a pessoa do fundo por reconhecimento da imagem, sem mapa de profundidade: cabelo fino e óculos podem denunciar
@@ -115,7 +117,9 @@ A 0.6.0 foi testada com os testes automáticos e no emulador; a 0.5.4 foi a últ
 > (confira com `apksigner verify --print-certs FGCine-<versão>.apk`). Com o app oficial instalado, o Android recusa instalar por
 > cima uma cópia assinada por outra pessoa.
 
-> O código e esta página já são da 0.6.0. O APK para baixar ainda é o da 0.5.5, até a versão nova ser testada no aparelho e assinada.
+<!-- aviso-versao -->
+> O código e esta página já são da 0.6.0. O APK para baixar ainda é o da 0.5.5, até a versão nova ser assinada.
+<!-- /aviso-versao -->
 
 1. Baixe o `FGCine-<versão>.apk` na [página de versões](../../releases) (ou pela [página do app](https://maisumfernando.github.io/fg-cine/)).
 2. Abra o arquivo no celular. Na primeira vez, o Android pede para permitir a instalação pelo navegador ou pelo gerenciador de arquivos.
