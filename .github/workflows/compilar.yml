@@ -1,17 +1,16 @@
-# Compila o app e roda os testes de unidade a cada mudança. Com [apk] na mensagem do commit, monta também o pacote de teste
-# ("FG Cine teste", que se instala ao lado do oficial) e o deixa anexado à execução.
-name: Compilar e testar
+# Só neste ramo temporário: monta o pacote de teste ("FG Cine teste") e o deixa num rascunho de versão. Rascunho não é
+# publicado: só o dono do repositório o vê, e a versão pública continua a mesma.
+name: Montar o pacote de teste
 on:
   push:
-    branches: [main, 'melhorias/**']
-  workflow_dispatch:
+    branches: ['melhorias/0.6-pacote']
 permissions:
-  contents: read
+  contents: write
 concurrency:
-  group: compilar-${{ github.ref }}
+  group: pacote
   cancel-in-progress: true
 jobs:
-  compilar:
+  pacote:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -25,20 +24,14 @@ jobs:
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" "platform-tools" | tail -3
-      - name: Compilar e testar
-        run: ./gradlew --no-daemon --continue :app:assembleDebug testDebugUnitTest
-      - name: Montar o pacote de teste
-        if: contains(github.event.head_commit.message, '[apk]')
+      - name: Montar
+        run: ./gradlew --no-daemon :app:assembleEnsaio
+      - name: Guardar no rascunho
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          ./gradlew --no-daemon :app:assembleEnsaio
-          versao=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
-          cp app/build/outputs/apk/ensaio/app-ensaio.apk "FGCine-$versao-teste.apk"
-          ls -l FGCine-*-teste.apk
-          sha256sum FGCine-*-teste.apk
-      - name: Anexar o pacote de teste
-        if: contains(github.event.head_commit.message, '[apk]')
-        uses: actions/upload-artifact@v7
-        with:
-          path: FGCine-*-teste.apk
-          archive: false
-          retention-days: 30
+          cp app/build/outputs/apk/ensaio/app-ensaio.apk FGCine-0.6.0-teste.apk
+          cp "$ANDROID_HOME/build-tools/37.0.0/lib/apksigner.jar" .
+          "$ANDROID_HOME/build-tools/37.0.0/aapt2" dump badging FGCine-0.6.0-teste.apk | grep -E "^package|application-label:|native-code|debuggable" || true
+          sha256sum FGCine-0.6.0-teste.apk apksigner.jar | tee SOMAS.txt
+          gh release create rascunho-de-teste FGCine-0.6.0-teste.apk apksigner.jar SOMAS.txt --draft --target "$GITHUB_SHA" --title "Rascunho: pacote de teste da 0.6.0" --notes "Rascunho particular, para o teste no celular. Não publicar."
