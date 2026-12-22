@@ -86,7 +86,7 @@
     "id": "video.lens",
     "nome": "Lentes e zoom",
     "resumo": "Cada botão é uma lente de verdade ou um recorte dela.",
-    "para_que_serve": "Toque para ir direto a uma lente. Toque de novo na que está em uso, ou arraste sobre os botões, para abrir a régua do zoom.",
+    "para_que_serve": "Toque para ir a uma lente: o zoom vai até ela sem salto. Arraste sobre os botões para comandar o zoom com o dedo, na velocidade dele. Toque de novo na lente em uso para deixar a régua aberta.",
     "quando_usar": "Use a mais aberta para ambientes e a mais fechada para o que está longe.",
     "quando_evitar": "Gravando, a lente mais aberta não pode ser trocada: ela é uma câmera separada, e a troca cortaria o vídeo.",
     "nivel": "basico",
@@ -995,7 +995,7 @@
     "id": "camera.zoom",
     "nome": "Régua de zoom",
     "resumo": "O zoom exato, de uma lente até a outra.",
-    "para_que_serve": "A régua corre com o dedo e marca onde fica cada lente. O valor escolhido fica parado no meio. Abre ao arrastar sobre os botões de zoom ou ao afastar dois dedos na imagem.",
+    "para_que_serve": "A régua corre com o dedo e marca onde fica cada lente: devagar, o zoom anda devagar; rápido, anda rápido, e soltar com impulso faz ele parar aos poucos. Abre ao arrastar sobre os botões de zoom ou ao afastar dois dedos na imagem.",
     "quando_usar": "Para acertar o enquadramento entre duas lentes, ou fazer um zoom lento gravando.",
     "quando_evitar": "Evite passar muito da última lente: dali em diante é só recorte, e a imagem perde detalhe.",
     "nivel": "basico"
@@ -1094,9 +1094,9 @@
     "id": "portrait.blur",
     "nome": "Desfoque do fundo",
     "resumo": "Quanto o fundo do retrato fica desfocado.",
-    "para_que_serve": "O app encontra a pessoa na imagem e desfoca só o resto. O visor mostra na hora como vai ficar.",
+    "para_que_serve": "O app recorta a pessoa e desfoca o resto conforme a distância: o que está perto dela desfoca pouco, e o que está longe, mais. O visor mostra na hora como vai ficar, e a foto sai com um contorno mais fino que o dele.",
     "quando_usar": "Entre 40% e 70% fica mais parecido com uma lente de verdade.",
-    "quando_evitar": "Muito alto, os contornos de cabelo e óculos começam a denunciar o efeito.",
+    "quando_evitar": "Muito alto, um objeto na mão ou um fundo da cor do cabelo começam a denunciar o efeito.",
     "nivel": "basico"
   },
   {

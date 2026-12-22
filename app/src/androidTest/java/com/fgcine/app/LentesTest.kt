@@ -119,13 +119,22 @@ class LentesTest {
         while (left > 0 && white(left - 1, limit)) left--
         var right = middle
         while (right < SHOWN_W - 1 && white(right + 1, limit)) right++
+        // A borda fica entre dois pontos: a mistura deles diz onde.
+        fun part(inside: Int, outside: Int): Float {
+            if (outside !in 0 until SHOWN_W) return 0f
+            val a = frame.luma(inside, y)
+            val b = frame.luma(outside, y)
+            return if (a <= b) 0f else ((a - limit).toFloat() / (a - b)).coerceIn(0f, 1f)
+        }
+        val start = left - part(left, left - 1)
+        val end = right + part(right, right + 1)
         var sum = 0L
         var n = 0
         for (v in 0 until SHOWN_H step 16) for (u in 0 until SHOWN_W step 16) if (abs(u - middle) > SHOWN_W / 3) {
             sum += frame.luma(u, v)
             n++
         }
-        return Medida((frame.atNs - since) / 1_000_000, (right - left + 1) / (2 * DISC) * WIDTH / SHOWN_W, ((left + right) / 2f - middle) / SHOWN_W, sum.toFloat() / n)
+        return Medida((frame.atNs - since) / 1_000_000, (end - start) / (2 * DISC) * WIDTH / SHOWN_W, ((start + end) / 2f - middle) / SHOWN_W, sum.toFloat() / n)
     }
 
     private fun keep(name: String, frames: List<Tela.Quadro>) {

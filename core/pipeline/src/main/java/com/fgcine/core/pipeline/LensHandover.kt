@@ -97,6 +97,13 @@ internal class LensHandover(private val screen: Screen, private val post: (() ->
         oldSmall = null
     }
 
+    /** @return verdadeiro se havia algo a preparar para a primeira troca, e foi feito agora. */
+    fun prepare(): Boolean {
+        if (program != null) return false
+        program = GlProgram(Shaders.VERTEX, Shaders.GHOST)
+        return true
+    }
+
     /** A câmera vai fechar para outra abrir. */
     fun begin(nowNs: Long) {
         if (ghost == null) return
@@ -156,6 +163,7 @@ internal class LensHandover(private val screen: Screen, private val post: (() ->
             Phase.WAITING -> {
                 phase = Phase.FITTING
                 fittingFrames = 0
+                waitingSinceNs = nowNs
             }
             else -> Unit
         }
@@ -272,7 +280,10 @@ internal class LensHandover(private val screen: Screen, private val post: (() ->
         const val BLEND_NS = 240_000_000L
         const val SETTLE_NS = 620_000_000L
 
-        /** Passado este tempo, a imagem nova entra mesmo sem encaixe: melhor um degrau que uma imagem parada. */
-        const val PATIENCE_NS = 1_300_000_000L
+        /**
+         * Passado este tempo desde a chegada da lente nova, a imagem dela entra mesmo sem encaixe: melhor um degrau que uma imagem
+         * parada. O encaixe leva poucas dezenas de milésimos; o resto é folga para o recorte do retrato.
+         */
+        const val PATIENCE_NS = 900_000_000L
     }
 }

@@ -737,6 +737,7 @@ class GlVideoPipeline {
             answerSnapshots(input)
             toMonitor(input, timestamp)
             measure(input, timestamp)
+            warmUp(input)
         } catch (t: Throwable) {
             fail(t)
         }
@@ -848,25 +849,17 @@ class GlVideoPipeline {
         viewAsFile: Boolean = !file && flatFile && !flatViewCorrected,
         matched: Boolean = true,
     ) {
-        val features = EnumSet.of(Feature.CAMERA)
-        // Com o FG Flat ligado o arquivo sai sem look, e o visor também: o look é escolha para depois, na edição.
-        val strength = (if (tools) viewLutStrength else null) ?: lutStrength
-        val withLut = grade && !flatFile && lutSize > 1 && strength > 0.001f
         val balance = matching(gains, if (matched && handover.covering) handover.colorNow(System.nanoTime()) else null)
-        if (balance != null) features += Feature.BALANCE
-        if (withLut) features += Feature.LUT
-        if (grade && flatFile && (file || viewAsFile)) features += Feature.FLAT
-        if (tools && peaking) features += Feature.PEAKING
-        if (tools && zebra) features += Feature.ZEBRA
-        if (softBackground) features += Feature.SOFT_BACKGROUND
-        val program = programs.getOrPut(features) { GlProgram(Shaders.VERTEX, Shaders.frame(features)) }.use()
+        val features = featuresFor(tools, file, softBackground, grade, viewAsFile, balance != null)
+        val withLut = Feature.LUT in features
+        val program = frameProgram(features).use()
         program.set("uTransform", matrix)
         program.texture("uTex", 0, GLES11Ext.GL_TEXTURE_EXTERNAL_OES, input.textureId)
         if (Feature.PEAKING in features) program.set("uTexel", 1f / input.width.coerceAtLeast(1), 1f / input.height.coerceAtLeast(1))
         if (balance != null) program.set("uGain", balance[0], balance[1], balance[2])
         if (withLut) {
             program.texture("uLut", 1, GLES30.GL_TEXTURE_3D, lutTexture)
-            program.set("uLutStrength", strength.coerceIn(0f, 1f))
+            program.set("uLutStrength", strengthFor(tools).coerceIn(0f, 1f))
             program.set("uLutSize", lutSize.toFloat())
         }
         if (softBackground) {
@@ -876,6 +869,39 @@ class GlVideoPipeline {
     }
 
     /** O branco escolhido e a cor da passagem entre lentes, numa conta só. */
+    private fun strengthFor(tools: Boolean): Float = (if (tools) viewLutStrength else null) ?: lutStrength
+
+    private fun featuresFor(tools: Boolean, file: Boolean, softBackground: Boolean, grade: Boolean, viewAsFile: Boolean, balanced: Boolean): EnumSet<Feature> {
+        val features = EnumSet.of(Feature.CAMERA)
+        if (balanced) features += Feature.BALANCE
+        // Com o FG Flat ligado o arquivo sai sem look, e o visor também: o look é escolha para depois, na edição.
+        if (grade && !flatFile && lutSize > 1 && strengthFor(tools) > 0.001f) features += Feature.LUT
+        if (grade && flatFile && (file || viewAsFile)) features += Feature.FLAT
+        if (tools && peaking) features += Feature.PEAKING
+        if (tools && zebra) features += Feature.ZEBRA
+        if (softBackground) features += Feature.SOFT_BACKGROUND
+        return features
+    }
+
+    private fun frameProgram(features: EnumSet<Feature>): GlProgram = programs.getOrPut(features) { GlProgram(Shaders.VERTEX, Shaders.frame(features)) }
+
+    /**
+     * Deixa prontos os programas da GPU que a próxima troca de lente vai usar, um por vez e com a imagem parada. Preparar um leva
+     * dezenas de milésimos de segundo: feito no meio da troca, seria um tranco bem na hora em que ela tem de ser invisível.
+     */
+    private fun warmUp(input: Input) {
+        if (book == null || input.frames % WARM_EVERY != 0L || glide.moving || handover.covering) return
+        if (handover.prepare()) return
+        val asFile = flatFile && !flatViewCorrected
+        val soon = listOf(
+            featuresFor(tools = true, file = false, softBackground = portrait.active, grade = true, viewAsFile = asFile, balanced = true),
+            featuresFor(tools = false, file = false, softBackground = false, grade = false, viewAsFile = asFile, balanced = gains != null),
+            featuresFor(tools = false, file = false, softBackground = portrait.active, grade = true, viewAsFile = asFile, balanced = gains != null),
+            featuresFor(tools = false, file = true, softBackground = false, grade = true, viewAsFile = false, balanced = true),
+        )
+        soon.firstOrNull { it !in programs }?.let { frameProgram(it) }
+    }
+
     private fun matching(a: FloatArray?, b: FloatArray?): FloatArray? = when {
         a == null -> b
         b == null -> a
@@ -1164,6 +1190,9 @@ class GlVideoPipeline {
     companion object {
         /** Do pedido à imagem, a câmera leva uns cinco quadros. */
         private const val CAMERA_LAG_S = 0.18f
+
+        /** De quantos em quantos quadros um programa da GPU pode ser preparado. */
+        private const val WARM_EVERY = 6L
 
         /** Um quadro da câmera que saiu há menos que isto ainda vale para esta passada da tela. */
         private const val REDRAW_AFTER_NS = 11_000_000L

@@ -4,6 +4,34 @@ As versões até a 0.5.5 foram de testes. Datas em 2026. "Testada no aparelho" s
 em que o app foi usado. Numeração: `0.x.0` traz uma etapa com recursos novos; `0.x.y` é a rodada depois de um teste no aparelho,
 na maioria correções.
 
+## 0.7.2 — 22 de dezembro
+
+O retrato e o zoom refeitos. Testada com os testes automáticos, no emulador e em fotos e vídeos de teste no computador; no
+aparelho, ainda não.
+
+**Retrato**
+- Refeito do zero. Uma rede nova recorta a pessoa pelo contorno, com fios de cabelo, chapéu e óculos. Em 17 fotos comparadas com um
+  recorte de referência, o erro na borda caiu de 13,2% para 7,0% nas fotos e 8,5% no visor.
+- A pessoa não perde mais pedaços. O app acha o rosto e confere se a cabeça e o corpo entraram inteiros; com pouca luz, tira o
+  chuvisco da imagem antes de recortar. Nas mesmas fotos, escurecidas e com chuvisco, menos de 2% da pessoa desfocou por engano.
+- O contorno acompanha quem se mexe: entre um recorte e outro, o app mede o movimento da imagem e leva o contorno junto.
+- O fundo desfoca pela distância. O que está perto da pessoa desfoca menos, o chão some aos poucos e o que está longe desfoca mais.
+- O desfoque imita uma lente: as luzes do fundo viram discos, e a cor da pessoa não vaza para o fundo nem o contrário.
+- Funciona com o celular deitado.
+- Os modelos novos deixam o APK cerca de 30 MB maior. Tudo continua no celular, sem internet.
+
+**Zoom e lentes**
+- Tocar numa lente não pula mais: o zoom vai até ela numa curva só, que começa e termina devagar.
+- Arrastar sobre os botões ou na régua move o zoom na velocidade do dedo. Soltar com impulso faz ele continuar e parar aos poucos.
+- Quando o celular troca de lente sozinho, no meio do zoom, o app encaixa a imagem de uma na da outra, em tamanho, lugar e cor, e
+  passa entre elas aos poucos.
+- A ultra-angular é uma câmera separada e leva perto de meio segundo para abrir. Enquanto isso, a última imagem continua se
+  movendo com o zoom, e a nova entra já encaixada. Gravando, essa troca continua impedida, porque cortaria o vídeo.
+- O tamanho da ultra-angular é medido, e não o que o fabricante anuncia: a diferença dava um degrau de 9% no Pura 80 Pro.
+
+**Descoberta do aparelho**
+- Um teste novo diz se duas lentes entregam imagem ao mesmo tempo.
+
 ## 0.7.1 — 22 de dezembro
 
 O teleprompter anda junto com a voz. Testada com os testes automáticos, no emulador e em leituras sintéticas em português; no

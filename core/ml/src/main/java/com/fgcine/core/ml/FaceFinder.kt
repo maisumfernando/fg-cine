@@ -21,7 +21,7 @@ internal class FoundFace(
 
 /** Acha os rostos de uma imagem quadrada, até os que estão a alguns metros. Leva poucos milésimos de segundo. */
 internal class FaceFinder(context: Context) : AutoCloseable {
-    private val model = Models.open(context, "rostos.tflite")
+    private val model = Models.open(context, "acha_rosto.tflite")
     private val input = Models.floats(SIDE * SIDE * 3)
     private val places = Models.floats(CELLS * CELLS * NUMBERS)
     private val scores = Models.floats(CELLS * CELLS)

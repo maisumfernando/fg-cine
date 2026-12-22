@@ -32,7 +32,7 @@ verdade, ajuda a controlar o calor do celular, confere cada gravação e traz um
 
 O FG Cine é um projeto independente de Fernando Godinho. O código foi escrito por inteligência artificial, no
 [Claude Code](https://www.anthropic.com/claude-code), principalmente com o modelo Claude Opus 5.5 e, nas versões 0.5.1 a 0.5.5,
-também com o Claude Fable 5.2; a 0.6.0, a 0.7.0 e a 0.7.1 foram escritas com o Claude Opus 5.6. Fernando definiu o que o app deveria fazer, testou cada
+também com o Claude Fable 5.2; as versões da 0.6.0 em diante foram escritas com o Claude Opus 5.6. Fernando definiu o que o app deveria fazer, testou cada
 versão no aparelho e relatou o que estava errado. O projeto não é afiliado à Huawei nem à Anthropic.
 
 ## Recursos
@@ -50,11 +50,13 @@ versão no aparelho e relatou o que estava errado. O projeto não é afiliado à
 
 **Foto**
 - Modos Foto, Noite, Retrato e Luz longa. Alta resolução com todos os pontos do sensor.
+- Retrato com recorte fino do contorno e desfoque que aumenta com a distância, mostrado ao vivo.
 - Sequência ao segurar o disparador, foto no sorriso, temporizador, flash (na frontal, a tela), proporções e carimbo.
 
 **Controles**
 - Modo Pro para vídeo e foto, com réguas de ISO, obturador, compensação, branco em Kelvin e foco.
-- Zoom numa régua só, da ultra-angular à tele, supermacro e troca automática para a lente macro.
+- Zoom contínuo numa régua só, da ultra-angular à tele, na velocidade do dedo e sem salto entre as lentes. Supermacro e troca
+  automática para a lente macro.
 - Toque para focar, arrastar para clarear ou escurecer, segurar para travar. Botões de volume como disparador.
 - Grade, nível, realce de foco, zebra, histograma e dados técnicos. A interface gira com o celular.
 
@@ -84,7 +86,7 @@ versão no aparelho e relatou o que estava errado. O projeto não é afiliado à
 
 | | |
 |---|---|
-| Versão do código | **0.7.1** |
+| Versão do código | **0.7.2** |
 | APK publicado | 0.5.5-beta, a última versão assinada |
 | Android | 10 ou mais novo (API 29) |
 | Processador | 64 bits ARM (`arm64-v8a`) |
@@ -94,7 +96,7 @@ versão no aparelho e relatou o que estava errado. O projeto não é afiliado à
 | Internet | Não usa. A permissão existe só para mostrar a câmera numa TV da mesma rede |
 
 A 0.6.0 foi testada com os testes automáticos, no emulador e, num pacote de teste, no Pura 80 Pro. As correções feitas a partir desse
-teste estão no [histórico](CHANGELOG.md). Ver na TV, da 0.7.0, e o teleprompter da 0.7.1 passaram nos testes automáticos e no emulador; no aparelho, ainda não.
+teste estão no [histórico](CHANGELOG.md). Ver na TV, da 0.7.0, o teleprompter da 0.7.1 e o retrato e o zoom da 0.7.2 passaram nos testes automáticos e no emulador; no aparelho, ainda não.
 
 ### Limitações e problemas conhecidos
 
@@ -105,8 +107,10 @@ teste estão no [histórico](CHANGELOG.md). Ver na TV, da 0.7.0, e o teleprompte
   segurar a taxa (dá para desligar) e mostra os quadros reais durante a gravação. Em 4K a 60 na traseira, podem faltar alguns.
 - Nos formatos que vão direto da câmera para o arquivo (4K na frontal, 4K e 2,7K a 60 na traseira), o look não entra: escolher um
   faz a resolução ou a taxa descer, com aviso.
-- O retrato separa a pessoa do fundo por reconhecimento da imagem, sem mapa de profundidade: cabelo fino e óculos podem denunciar
-  o efeito.
+- O retrato separa a pessoa e estima as distâncias por reconhecimento da imagem, sem medir a profundidade de verdade. Um objeto
+  na mão ou um fundo da cor do cabelo ainda podem denunciar o efeito. Ele vale para fotos, não para vídeo.
+- A ultra-angular do Pura 80 Pro é uma câmera separada: a passagem entre ela e a principal leva cerca de meio segundo, disfarçada
+  pelo zoom, e não acontece durante a gravação.
 - O que a câmera da Huawei tem e o FG Cine não: panorâmica, vídeo com duas câmeras ao mesmo tempo (o aparelho não permite a outros
   apps), abertura variável (idem), embelezamento, documentos e adesivos.
 - Uma gravação antiga com o teleprompter saiu com o som atrasado, e a causa não foi confirmada. O app confere a sincronia de cada
@@ -126,7 +130,7 @@ teste estão no [histórico](CHANGELOG.md). Ver na TV, da 0.7.0, e o teleprompte
 > cima uma cópia assinada por outra pessoa.
 
 <!-- aviso-versao -->
-> O código e esta página já são da 0.7.1. O APK para baixar ainda é o da 0.5.5, até a versão nova ser assinada.
+> O código e esta página já são da 0.7.2. O APK para baixar ainda é o da 0.5.5, até a versão nova ser assinada.
 <!-- /aviso-versao -->
 
 1. Baixe o `FGCine-<versão>.apk` na [página de versões](../../releases) (ou pela [página do app](https://maisumfernando.github.io/fg-cine/)).
@@ -173,7 +177,7 @@ como asset. O arquivo `device_overrides/huawei_lmr-lx9.json` guarda o que foi me
 | `core/audio` | Captura de som única e microfones |
 | `core/color` | Looks e LUTs |
 | `core/capabilities` | Sonda de capacidades e perfil do aparelho |
-| `core/ml` | Recorte de pessoas e sorriso (TensorFlow Lite) |
+| `core/ml` | Recorte de pessoas, distâncias, rostos e sorriso (LiteRT) |
 | `core/monitor` | Conexão cifrada com a TV e o codificador da imagem que vai para ela |
 | `core/storage`, `core/thermal`, `core/help` | Arquivos, calor e bateria, catálogo de ajuda |
 | `designsystem` | Cores, fontes, componentes e ícones |
