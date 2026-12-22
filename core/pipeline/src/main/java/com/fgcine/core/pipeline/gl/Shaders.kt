@@ -110,7 +110,8 @@ internal object Shaders {
             float size = float(textureSize(uTex, 0).y);
             vec3 c;
             if (beyond <= 0.0) {
-                c = texture(uTex, p).rgb;
+                // O tamanho vai dito: deixado para a GPU, ele erra no último ponto antes da borda, e aparece um risco em volta.
+                c = textureLod(uTex, p, max(0.0, log2(uSpan))).rgb;
             } else {
                 // Cinco leituras de uma versão pequena da imagem: desfocada sem quadrados à vista.
                 float lod = clamp(log2(1.0 + beyond * size * 1.4), 0.0, 6.5);
