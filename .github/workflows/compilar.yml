@@ -30,8 +30,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/ensaio/app-ensaio.apk FGCine-0.6.0-teste.apk
-          cp "$ANDROID_HOME/build-tools/37.0.0/lib/apksigner.jar" .
-          "$ANDROID_HOME/build-tools/37.0.0/aapt2" dump badging FGCine-0.6.0-teste.apk | grep -E "^package|application-label:|native-code|debuggable" || true
-          sha256sum FGCine-0.6.0-teste.apk apksigner.jar | tee SOMAS.txt
-          gh release create rascunho-de-teste FGCine-0.6.0-teste.apk apksigner.jar SOMAS.txt --draft --target "$GITHUB_SHA" --title "Rascunho: pacote de teste da 0.6.0" --notes "Rascunho particular, para o teste no celular. Não publicar."
+          cp app/build/outputs/apk/ensaio/app-ensaio.apk FGCine-0.6.0.apk
+          "$ANDROID_HOME/build-tools/37.0.0/aapt2" dump badging FGCine-0.6.0.apk | grep -E "^package|application-label|application-icon-640|native-code|debuggable" || true
+          sha256sum FGCine-0.6.0.apk | tee SOMAS.txt
+          gh release delete-asset rascunho-de-teste FGCine-0.6.0-teste.apk --yes || true
+          gh release upload rascunho-de-teste FGCine-0.6.0.apk SOMAS.txt --clobber
