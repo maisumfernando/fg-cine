@@ -25,8 +25,8 @@ aparelho, ainda não.
 - Arrastar sobre os botões ou na régua move o zoom na velocidade do dedo. Soltar com impulso faz ele continuar e parar aos poucos.
 - Quando o celular troca de lente sozinho, no meio do zoom, o app encaixa a imagem de uma na da outra, em tamanho, lugar e cor, e
   passa entre elas aos poucos.
-- A ultra-angular é uma câmera separada e leva perto de meio segundo para abrir. Enquanto isso, a última imagem continua se
-  movendo com o zoom, e a nova entra já encaixada. Gravando, essa troca continua impedida, porque cortaria o vídeo.
+- A ultra-angular é uma câmera separada e leva perto de meio segundo para abrir. Enquanto isso, a última imagem já começa a abrir,
+  devagar, e a nova entra encaixada nela e termina o movimento. Gravando, essa troca continua impedida, porque cortaria o vídeo.
 - O tamanho da ultra-angular é medido, e não o que o fabricante anuncia: a diferença dava um degrau de 9% no Pura 80 Pro.
 
 **Descoberta do aparelho**

@@ -133,6 +133,7 @@ internal class LensHandover(private val screen: Screen, private val post: (() ->
 
     fun cancel() {
         ticket++
+        leash.reset()
         phase = Phase.NONE
         gains = null
         fit = LensFit.NONE
@@ -238,6 +239,15 @@ internal class LensHandover(private val screen: Screen, private val post: (() ->
         // O deslocamento foi medido no que se via; na imagem inteira ele é menor, na proporção do recorte.
         val k = zoom / fitZoom
         return TextureMath.adjusted(matrix, scale, fit.turn * w, bufferAspect, fit.dx * scale * fitCropS * k * w, fit.dy * scale * fitCropT * k * w)
+    }
+
+    private val leash = ZoomLeash()
+
+    /** O zoom em que a imagem deve aparecer agora. @param zoom o pedido. */
+    fun visible(zoom: Float, nowNs: Long): Float = when {
+        ghost == null || phase == Phase.NONE -> zoom
+        phase == Phase.JOINING -> leash.free(zoom, nowNs)
+        else -> leash.held(zoom, ghostZoom)
     }
 
     /** Desenha a imagem antiga por cima da que está no alvo, com o que falta da passagem. */

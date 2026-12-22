@@ -239,6 +239,10 @@ class LentesTest {
             val text = report("para a mais aberta, encaixe $fits", list)
             assertEquals("um quadro sem a cena. $text", frames.size, list.size)
             assertEquals(text, 0.65f * 1.04f, list.last().size, 0.02f)
+            // Até a lente chegar, a imagem não abre além da borda dela: uma moldura em volta denunciaria a troca.
+            val opened = list.filter { it.atMs < 480 }.minOfOrNull { it.size } ?: 1f
+            assertTrue("abriu antes da hora ($opened). $text", opened > 0.94f)
+            assertTrue("andou para trás. $text", list.zipWithNext { a, b -> log2(b.size / a.size) }.max() < 0.04f)
             assertTrue("o encaixe não foi achado. $text", fits.any { abs(it.scale - 1.04f) < 0.015f })
             assertTrue("pulou de lugar. $text", list.zipWithNext { a, b -> abs(b.x - a.x) }.max() < 0.016f)
             assertTrue("pulou de brilho. $text", list.zipWithNext { a, b -> abs(b.light - a.light) / a.light }.max() < 0.16f)

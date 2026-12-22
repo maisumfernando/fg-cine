@@ -383,7 +383,8 @@ class GlVideoPipeline {
             egl.makeCurrent(surface)
             val (width, height) = egl.size(surface)
             GLES30.glViewport(0, 0, width, height)
-            handover.cover(glide.zoom, System.nanoTime())
+            val now = System.nanoTime()
+            handover.cover(handover.visible(glide.zoom, now), now)
             egl.present(surface)
             return
         }
@@ -396,7 +397,7 @@ class GlVideoPipeline {
 
     /** Acerta o recorte de agora para o quadro que está na mão. */
     private fun aim() {
-        zoomCrop = if (book == null || !fillsZoom) 1f else (frameZoom / glide.zoom).coerceIn(0.02f, 1f)
+        zoomCrop = if (book == null || !fillsZoom) 1f else (frameZoom / handover.visible(glide.zoom, System.nanoTime())).coerceIn(0.02f, 1f)
         rebuildMatrices()
     }
 
@@ -802,7 +803,8 @@ class GlVideoPipeline {
             drawFrame(input, previewMatrix, tools = true, file = false, softBackground = blurred)
         }
         if (handover.covering) {
-            handover.cover(glide.zoom, System.nanoTime())
+            val now = System.nanoTime()
+            handover.cover(handover.visible(glide.zoom, now), now)
         } else if (hasVeil) {
             val progress = if (fadeStartNs == 0L) 0f else (System.nanoTime() - fadeStartNs) / FADE_NS.toFloat()
             if (progress >= 1f) hasVeil = false else showVeil(surface, 1f - progress)

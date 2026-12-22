@@ -79,4 +79,39 @@ class ZoomGlideTest {
         path(closing, 2f)
         assertEquals(4f, closing.lowestWithin(0.2f), 1e-4f)
     }
+
+    @Test
+    fun theImageWaitsForTheWiderLensAndCatchesUp() {
+        val glide = ZoomGlide()
+        val leash = ZoomLeash()
+        glide.go(1f, ZoomMove.JUMP)
+        glide.go(0.65f, ZoomMove.GLIDE)
+        val shown = ArrayList<Float>()
+        val step = 1f / 60
+        var now = 1L
+        // A lente leva meio segundo e meio de nada para abrir.
+        repeat(36) {
+            glide.advance(step)
+            now += 16_666_667
+            shown += leash.held(glide.zoom, 1f)
+        }
+        assertTrue("abriu além do que a imagem mostra: ${shown.min()}", shown.min() > 0.95f)
+        assertTrue("a imagem não respondeu ao toque: ${shown.last()}", shown.last() < 0.975f)
+        repeat(45) {
+            glide.advance(step)
+            now += 16_666_667
+            shown += leash.free(glide.zoom, now)
+        }
+        assertEquals(0.65f, shown.last(), 0.001f)
+        val steps = shown.zipWithNext { a, b -> a - b }
+        assertTrue("andou para trás: ${steps.min()}", steps.min() > -0.0005f)
+        assertTrue("um salto: ${steps.max()}", steps.max() < 0.022f)
+    }
+
+    @Test
+    fun zoomingInNeverWaits() {
+        val leash = ZoomLeash()
+        assertEquals(1.4f, leash.held(1.4f, 1f), 0f)
+        assertEquals(1.5f, leash.free(1.5f, 5L), 0f)
+    }
 }

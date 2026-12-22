@@ -2,6 +2,7 @@ package com.fgcine.core.pipeline
 
 import kotlin.math.abs
 import kotlin.math.exp
+import kotlin.math.ln
 import kotlin.math.log2
 import kotlin.math.pow
 
@@ -129,5 +130,44 @@ class ZoomGlide(start: Float = 1f) {
         const val SHORTEST_S = 0.42f
         const val SECONDS_PER_OCTAVE = 0.26f
         const val LONGEST_S = 1.25f
+    }
+}
+
+/**
+ * O zoom que se vê enquanto a lente mais aberta não chega. A imagem que se tem não mostra nada além da borda dela: abrir mais que
+ * isso deixaria uma moldura em volta. Então a imagem abre só um pouco, cada vez mais devagar, e quando a lente chega ela alcança o
+ * zoom pedido numa curva só.
+ */
+internal class ZoomLeash {
+    /** Quanto o que se vê está atrás do pedido, em logaritmo. */
+    private var behind = 0f
+    private var releasedAtNs = 0L
+
+    /** A lente ainda não chegou. @param edge o zoom em que a imagem que se tem enche a tela. */
+    fun held(zoom: Float, edge: Float): Float {
+        val beyond = ln(edge / zoom)
+        behind = if (beyond <= 0f) 0f else beyond - GIVE * (1f - exp(-beyond / GIVE))
+        releasedAtNs = 0L
+        return zoom * exp(behind)
+    }
+
+    /** A lente chegou. */
+    fun free(zoom: Float, nowNs: Long): Float {
+        if (behind == 0f) return zoom
+        if (releasedAtNs == 0L) releasedAtNs = nowNs
+        val t = ((nowNs - releasedAtNs) / CATCH_UP_NS.toFloat()).coerceIn(0f, 1f)
+        if (t >= 1f) behind = 0f
+        return zoom * exp(behind * (1f - t * t * t * (t * (t * 6f - 15f) + 10f)))
+    }
+
+    fun reset() {
+        behind = 0f
+        releasedAtNs = 0L
+    }
+
+    companion object {
+        /** O máximo que a imagem abre além da borda: 5%, que são 2,5% de cada lado. */
+        private const val GIVE = 0.05f
+        const val CATCH_UP_NS = 560_000_000L
     }
 }
