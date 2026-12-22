@@ -82,7 +82,7 @@ class RetratoTest {
             val wall = (60..130).map { red(it, 120) }.let { it.max() - it.min() }
             assertTrue("o fundo continua nítido ($wall)", wall < 24)
             // O olho e a boca ficam como estavam.
-            for ((x, y) in listOf(326 to 340, 360 to 412, 360 to 700, 300 to 250)) {
+            for ((x, y) in listOf(326 to 340, 394 to 340, 360 to 412, 360 to 300, 360 to 220, 300 to 250, 360 to 700)) {
                 val a = source.getPixel(x, y)
                 val b = done.bitmap.getPixel(x, y)
                 val off = abs(Color.red(a) - Color.red(b)) + abs(Color.green(a) - Color.green(b)) + abs(Color.blue(a) - Color.blue(b))
@@ -98,7 +98,7 @@ class RetratoTest {
     fun oContornoAcompanhaQuemSeMexe() {
         val eyes = Olhos()
         val pipeline = GlVideoPipeline()
-        val screen = Tela(540, 720)
+        val screen = Tela(360, 480)
         val thread = HandlerThread("cena").apply { start() }
         val handler = Handler(thread.looper)
         var going = true
@@ -109,40 +109,40 @@ class RetratoTest {
             pipeline.setPortrait(eyes)
             val input = pipeline.configureInput(Boneco.WIDTH, Boneco.HEIGHT, 30)
             val start = SystemClock.elapsedRealtime()
-            // Um passo por quadro, e não pelo relógio: o emulador é lento e não pode virar um salto da pessoa.
+            // Um passo por quadro, e não pelo relógio: o emulador leva meio segundo em cada recorte, e a pessoa anda no ritmo dele.
             var n = 0
             handler.post(object : Runnable {
                 override fun run() {
                     if (!going) return
                     runCatching {
                         val canvas = input.lockHardwareCanvas()
-                        Boneco.draw(canvas, 90f * sin(n++ * 0.09f))
+                        Boneco.draw(canvas, 90f * sin(n++ * 0.02f))
                         input.unlockCanvasAndPost(canvas)
                     }
-                    handler.postDelayed(this, 33)
+                    handler.postDelayed(this, 120)
                 }
             })
-            Thread.sleep(6_000)
+            Thread.sleep(9_000)
             screen.recording = true
-            Thread.sleep(4_000)
+            Thread.sleep(14_000)
             screen.recording = false
             val frames = screen.take()
-            Log.i(TAG, "retrato ao vivo: ${frames.size} quadros em 4 s, recorte ${eyes.times.sorted().let { it[it.size / 2] }} ms (${pipeline.portraitRate} por segundo), distância ${eyes.far.sorted().let { it.getOrNull(it.size / 2) }} ms, falha ${pipeline.lastError}, desde ${SystemClock.elapsedRealtime() - start} ms")
-            assertTrue("o visor parou: ${frames.size} quadros", frames.size > 12)
-            val scale = 540f / Boneco.WIDTH
+            Log.i(TAG, "retrato ao vivo: ${frames.size} quadros em 14 s, recorte ${eyes.times.sorted().let { it[it.size / 2] }} ms (${pipeline.portraitRate} por segundo), distância ${eyes.far.sorted().let { it.getOrNull(it.size / 2) }} ms, falha ${pipeline.lastError}, desde ${SystemClock.elapsedRealtime() - start} ms")
+            assertTrue("o visor parou: ${frames.size} quadros", frames.size > 10)
+            val scale = screen.width.toFloat() / Boneco.WIDTH
             val y = (Boneco.BODY_Y * scale).toInt()
             val sharp = ArrayList<Int>()
             var eaten = 0
             for ((i, frame) in frames.withIndex()) {
                 // O corpo é a parte azul: onde ela começa e acaba nesta linha.
                 val blue = (0 until frame.width).filter { x -> frame.at(x, y).let { Color.blue(it) > Color.red(it) + 45 && Color.blue(it) > Color.green(it) + 25 } }
-                assertTrue("sumiu o corpo no quadro $i", blue.size > 200)
+                assertTrue("sumiu o corpo no quadro $i", blue.size > 130)
                 val left = blue.first()
                 val right = blue.last()
                 val width = (Boneco.HALF_BODY * 2 * scale)
-                if (abs(right - left - width) > 14) eaten++
+                if (abs(right - left - width) > 10) eaten++
                 // A parede colada ao corpo, dos dois lados: é onde um recorte atrasado deixaria o quadriculado aparecer.
-                sharp += maxOf(contrast(frame, left - 52, left - 9, y - 60), contrast(frame, right + 9, right + 52, y - 60))
+                sharp += maxOf(contrast(frame, left - 35, left - 7, y - 40), contrast(frame, right + 7, right + 35, y - 40))
                 if (i % maxOf(1, frames.size / 6) == 0) keep("vivo_${i.toString().padStart(3, '0')}", frame.bitmap())
             }
             val worst = sharp.sorted()

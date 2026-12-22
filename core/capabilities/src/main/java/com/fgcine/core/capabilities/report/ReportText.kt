@@ -149,6 +149,9 @@ object ReportText {
         for (physical in camera.tests.physicalStreams) {
             appendLine("  Lente física ${physical.physicalId}: ${statusName(physical.status)} ${physical.detail}".trimEnd())
         }
+        for (pair in camera.tests.lensPairs) {
+            appendLine("  Principal e lente ${pair.physicalId} ao mesmo tempo${if (pair.withPhoto) ", com foto" else ""}: ${statusName(pair.status)} ${pair.fps.joinToString(" e ") { "%.0f".format(it) }} ${pair.detail}".trimEnd())
+        }
         if (camera.tests.zoomSteps.isNotEmpty()) {
             appendLine("  Zoom → lente: ${camera.tests.zoomSteps.joinToString { "${it.ratio}×=${it.activePhysicalId ?: it.focalLengthMm ?: "?"}" }}")
         }

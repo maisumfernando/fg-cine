@@ -95,6 +95,13 @@ data class PhysicalStreamTest(
     val detail: String = "",
 )
 
+/**
+ * Duas lentes entregando imagem ao mesmo tempo, na mesma câmera: é o que permitiria passar de uma à outra sem parar a imagem.
+ * @param fps quantos quadros por segundo cada uma entregou, a principal primeiro.
+ */
+@Serializable
+data class LensPairTest(val physicalId: String, val status: TestStatus, val fps: List<Float> = emptyList(), val withPhoto: Boolean = false, val detail: String = "")
+
 @Serializable
 data class ZoomStep(val ratio: Float, val activePhysicalId: String?, val focalLengthMm: Float?)
 
@@ -110,6 +117,7 @@ data class CameraTests(
     val manualIso: IspTest = IspTest(),
     val tenBit: IspTest = IspTest(),
     val physicalStreams: List<PhysicalStreamTest> = emptyList(),
+    val lensPairs: List<LensPairTest> = emptyList(),
     val zoomSteps: List<ZoomStep> = emptyList(),
 )
 

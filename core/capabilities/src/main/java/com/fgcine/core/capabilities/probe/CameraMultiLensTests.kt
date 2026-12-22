@@ -11,6 +11,7 @@ import android.hardware.camera2.params.SessionConfiguration
 import android.media.ImageReader
 import androidx.annotation.RequiresApi
 import com.fgcine.core.capabilities.model.CameraFacts
+import com.fgcine.core.capabilities.model.LensPairTest
 import com.fgcine.core.capabilities.model.PhysicalStreamTest
 import com.fgcine.core.capabilities.model.TestStatus
 import com.fgcine.core.capabilities.model.ZoomStep
@@ -18,6 +19,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.Executor
+import java.util.concurrent.atomic.AtomicInteger
 
 /** Testa se dá para chegar em cada lente: abrindo a lente física ou trocando pelo zoom. */
 internal class CameraMultiLensTests(private val rig: CameraRig) {
@@ -70,6 +72,43 @@ internal class CameraMultiLensTests(private val rig: CameraRig) {
         }
     }
 
+    /**
+     * Pede a imagem da câmera lógica e a de uma lente física ao mesmo tempo, no tamanho do visor.
+     * @param photo com a saída de foto junto, como no modo Foto.
+     */
+    suspend fun pair(camera: OpenCamera, physicalId: String, photo: Boolean): LensPairTest {
+        val readers = ArrayList<ImageReader>()
+        var session: CameraCaptureSession? = null
+        try {
+            val counts = List(2) { AtomicInteger() }
+            for (i in 0..1) {
+                readers += ImageReader.newInstance(PAIR_WIDTH, PAIR_HEIGHT, ImageFormat.PRIVATE, 4).apply {
+                    setOnImageAvailableListener({ r -> runCatching { r.acquireLatestImage()?.use { counts[i].incrementAndGet() } } }, rig.imageHandler)
+                }
+            }
+            val outputs = arrayListOf(OutputConfiguration(readers[0].surface), OutputConfiguration(readers[1].surface).apply { setPhysicalCameraId(physicalId) })
+            if (photo) {
+                readers += ImageReader.newInstance(4096, 3072, ImageFormat.JPEG, 1)
+                outputs += OutputConfiguration(readers[2].surface)
+            }
+            session = rig.session(camera.device, outputs)
+            val request = camera.device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply { for (i in 0..1) addTarget(readers[i].surface) }.build()
+            session.setRepeatingRequest(request, null, rig.cameraHandler)
+            delay(PAIR_WARM_UP_MS)
+            counts.forEach { it.set(0) }
+            delay(PAIR_MEASURE_MS)
+            val fps = counts.map { it.get() * 1000f / PAIR_MEASURE_MS }
+            return when {
+                fps.all { it >= 24f } -> LensPairTest(physicalId, TestStatus.OK, fps, photo)
+                fps.all { it > 0f } -> LensPairTest(physicalId, TestStatus.LIMITADO, fps, photo, "As duas entregam, mas devagar.")
+                else -> LensPairTest(physicalId, TestStatus.FALHOU, fps, photo, "Só uma das duas entregou imagem.")
+            }
+        } finally {
+            session?.let { rig.closeSession(it) }
+            readers.forEach { runCatching { it.close() } }
+        }
+    }
+
     /** Percorre o zoom e anota qual lente o aparelho usa em cada razão. */
     @RequiresApi(30)
     suspend fun zoomSweep(camera: OpenCamera, facts: CameraFacts): List<ZoomStep> {
@@ -119,6 +158,10 @@ internal class CameraMultiLensTests(private val rig: CameraRig) {
     }.getOrNull()
 
     private companion object {
+        const val PAIR_WIDTH = 1_440
+        const val PAIR_HEIGHT = 1_080
+        const val PAIR_WARM_UP_MS = 1_200L
+        const val PAIR_MEASURE_MS = 1_500L
         const val ZOOM_SETTLE_MS = 450L
     }
 }

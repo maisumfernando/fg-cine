@@ -5,6 +5,7 @@ import android.os.Build
 import com.fgcine.core.capabilities.model.CameraFacts
 import com.fgcine.core.capabilities.model.CameraTests
 import com.fgcine.core.capabilities.model.IspTest
+import com.fgcine.core.capabilities.model.LensPairTest
 import com.fgcine.core.capabilities.model.PhysicalStreamTest
 import com.fgcine.core.capabilities.model.ServiceDrop
 import com.fgcine.core.capabilities.model.TestStatus
@@ -191,9 +192,11 @@ internal class CameraActiveProbe(
         }
 
         val physical = ArrayList<PhysicalStreamTest>()
+        val pairs = ArrayList<LensPairTest>()
         var zoom = emptyList<ZoomStep>()
         if (camera.isLogical) {
             for (id in camera.physicalIds) physical += runPhysical(camera, id)
+            if (camera.isBack) for (test in physical.toList()) if (test.status == TestStatus.OK) pairs += runPair(camera, test.physicalId)
         }
         if (Build.VERSION.SDK_INT >= 30 && camera.isBack && (camera.zoomRatioMax ?: 0f) > 1f) {
             val outcome = cameraStep("camera.${camera.id}.zoom", "Câmera ${camera.id}: percorrendo o zoom", ZOOM_ESTIMATE_MS, ZOOM_HARD_TIMEOUT_MS) {
@@ -202,7 +205,7 @@ internal class CameraActiveProbe(
             if (outcome is StepOutcome.Done) zoom = outcome.value
         }
 
-        return isp.copy(video = video, tenBit = tenBit, physicalStreams = physical, zoomSteps = zoom) to extra
+        return isp.copy(video = video, tenBit = tenBit, physicalStreams = physical, lensPairs = pairs, zoomSteps = zoom) to extra
     }
 
     /** Teste que falhou porque a câmera caiu não pode virar "este aparelho não faz". */
@@ -279,6 +282,28 @@ internal class CameraActiveProbe(
         }
     }
 
+    /** Duas lentes ao mesmo tempo: com a saída de foto junto e, se não der, sem ela. */
+    private suspend fun runPair(camera: CameraFacts, physicalId: String): LensPairTest {
+        var last = LensPairTest(physicalId, TestStatus.NAO_EXECUTADO)
+        for (photo in listOf(true, false)) {
+            val outcome = cameraStep(
+                "camera.${camera.id}.dupla.$physicalId.$photo",
+                "Câmera ${camera.id}: duas lentes ao mesmo tempo ($physicalId)",
+                PAIR_ESTIMATE_MS,
+                PAIR_HARD_TIMEOUT_MS,
+            ) {
+                withCamera(camera.id) { multiLens.pair(it, physicalId, photo) }
+            }
+            last = when (outcome) {
+                is StepOutcome.Done -> outcome.value
+                is StepOutcome.Skipped -> LensPairTest(physicalId, outcome.status, withPhoto = photo, detail = outcome.reason)
+                is StepOutcome.Failed -> LensPairTest(physicalId, if (lastStepBroughtItDown) TestStatus.CAMERA_CAIU else TestStatus.FALHOU, withPhoto = photo, detail = outcome.message)
+            }
+            if (last.status == TestStatus.OK || last.status == TestStatus.CAMERA_CAIU) return last
+        }
+        return last
+    }
+
     private suspend fun runPhysical(camera: CameraFacts, physicalId: String): PhysicalStreamTest {
         val outcome = cameraStep(
             "camera.${camera.id}.fisica.$physicalId",
@@ -323,6 +348,8 @@ internal class CameraActiveProbe(
         const val TEN_BIT_ESTIMATE_MS = 2_000L
         const val TEN_BIT_HARD_TIMEOUT_MS = 12_000L
         const val PHYSICAL_ESTIMATE_MS = 1_500L
+        const val PAIR_ESTIMATE_MS = 4_000L
+        const val PAIR_HARD_TIMEOUT_MS = 12_000L
         const val PHYSICAL_HARD_TIMEOUT_MS = 10_000L
         const val ZOOM_ESTIMATE_MS = 3_500L
         const val ZOOM_HARD_TIMEOUT_MS = 15_000L

@@ -6,15 +6,25 @@ import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.PixelFormat
 import android.graphics.RectF
 import android.graphics.Shader
-import android.media.ImageReader
+import android.graphics.SurfaceTexture
+import android.opengl.EGL14
+import android.opengl.EGLConfig
+import android.opengl.GLES11Ext
+import android.opengl.GLES20
 import android.os.Handler
 import android.os.HandlerThread
 import android.view.Surface
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
-/** Uma tela de mentira: guarda cada quadro que o visor mostraria, com a hora em que ele apareceu. */
+/**
+ * Uma tela de mentira: guarda cada quadro que o visor mostraria, com a hora em que ele apareceu. Recebe os quadros como a tela de
+ * verdade, numa textura, e lê os pontos com a GPU: ler direto da memória do quadro dava imagens pretas no emulador.
+ */
 internal class Tela(val width: Int, val height: Int) : AutoCloseable {
     class Quadro(val atNs: Long, val pixels: IntArray, val width: Int) {
         fun at(x: Int, y: Int) = pixels[y * width + x]
@@ -23,35 +33,97 @@ internal class Tela(val width: Int, val height: Int) : AutoCloseable {
     }
 
     private val thread = HandlerThread("tela").apply { start() }
-    private val reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 6)
+    private val handler = Handler(thread.looper)
     private val shown = ArrayList<Quadro>()
+    private lateinit var texture: SurfaceTexture
+    private var display = EGL14.EGL_NO_DISPLAY
+    private var context = EGL14.EGL_NO_CONTEXT
+    private var room = EGL14.EGL_NO_SURFACE
+    private var program = 0
+
     @Volatile var recording = false
-    val surface: Surface get() = reader.surface
+    lateinit var surface: Surface
+        private set
+
+    private val corners = ByteBuffer.allocateDirect(32).order(ByteOrder.nativeOrder()).asFloatBuffer().apply { put(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)).position(0) }
+    private val points = ByteBuffer.allocateDirect(width * height * 4).order(ByteOrder.nativeOrder())
 
     init {
-        reader.setOnImageAvailableListener({ r ->
-            r.acquireNextImage()?.use { image ->
-                if (!recording) return@use
-                val now = System.nanoTime()
-                val plane = image.planes[0]
-                val row = IntArray(plane.rowStride / 4)
-                val out = IntArray(width * height)
-                val buffer = plane.buffer.asIntBuffer()
-                for (y in 0 until height) {
-                    buffer.position(y * plane.rowStride / 4)
-                    buffer.get(row, 0, width)
-                    for (x in 0 until width) row[x].let { p -> out[y * width + x] = (0xFF shl 24) or ((p and 0xFF) shl 16) or (p and 0xFF00) or ((p shr 16) and 0xFF) }
-                }
-                synchronized(shown) { shown += Quadro(now, out, width) }
+        onThread {
+            display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
+            EGL14.eglInitialize(display, IntArray(1), 0, IntArray(1), 0)
+            val configs = arrayOfNulls<EGLConfig>(1)
+            val wanted = intArrayOf(EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT, EGL14.EGL_SURFACE_TYPE, EGL14.EGL_PBUFFER_BIT, EGL14.EGL_RED_SIZE, 8, EGL14.EGL_GREEN_SIZE, 8, EGL14.EGL_BLUE_SIZE, 8, EGL14.EGL_ALPHA_SIZE, 8, EGL14.EGL_NONE)
+            EGL14.eglChooseConfig(display, wanted, 0, configs, 0, 1, IntArray(1), 0)
+            context = EGL14.eglCreateContext(display, configs[0], EGL14.EGL_NO_CONTEXT, intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE), 0)
+            room = EGL14.eglCreatePbufferSurface(display, configs[0], intArrayOf(EGL14.EGL_WIDTH, width, EGL14.EGL_HEIGHT, height, EGL14.EGL_NONE), 0)
+            EGL14.eglMakeCurrent(display, room, room, context)
+            program = GLES20.glCreateProgram()
+            for ((kind, code) in listOf(GLES20.GL_VERTEX_SHADER to VERTEX, GLES20.GL_FRAGMENT_SHADER to FRAGMENT)) {
+                val shader = GLES20.glCreateShader(kind)
+                GLES20.glShaderSource(shader, code)
+                GLES20.glCompileShader(shader)
+                GLES20.glAttachShader(program, shader)
             }
-        }, Handler(thread.looper))
+            GLES20.glLinkProgram(program)
+            val id = IntArray(1)
+            GLES20.glGenTextures(1, id, 0)
+            GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, id[0])
+            for (what in listOf(GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_TEXTURE_MAG_FILTER)) GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, what, GLES20.GL_NEAREST)
+            texture = SurfaceTexture(id[0]).apply {
+                setDefaultBufferSize(width, height)
+                setOnFrameAvailableListener({ read() }, handler)
+            }
+            surface = Surface(texture)
+        }
+    }
+
+    private fun onThread(block: () -> Unit) {
+        val done = CountDownLatch(1)
+        handler.post {
+            block()
+            done.countDown()
+        }
+        check(done.await(10, TimeUnit.SECONDS)) { "a tela de mentira travou" }
+    }
+
+    private fun read() {
+        texture.updateTexImage()
+        if (!recording) return
+        val now = System.nanoTime()
+        val turn = FloatArray(16).also(texture::getTransformMatrix)
+        GLES20.glViewport(0, 0, width, height)
+        GLES20.glUseProgram(program)
+        GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(program, "turn"), 1, false, turn, 0)
+        val place = GLES20.glGetAttribLocation(program, "place")
+        GLES20.glEnableVertexAttribArray(place)
+        GLES20.glVertexAttribPointer(place, 2, GLES20.GL_FLOAT, false, 0, corners)
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
+        points.position(0)
+        GLES20.glReadPixels(0, 0, width, height, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, points)
+        points.position(0)
+        val raw = IntArray(width * height).also { points.asIntBuffer().get(it) }
+        // Vem de baixo para cima, em RGBA.
+        val out = IntArray(width * height) { i -> raw[(height - 1 - i / width) * width + i % width].let { p -> (0xFF shl 24) or ((p and 0xFF) shl 16) or (p and 0xFF00) or ((p shr 16) and 0xFF) } }
+        synchronized(shown) { shown += Quadro(now, out, width) }
     }
 
     fun take(): List<Quadro> = synchronized(shown) { shown.toList().also { shown.clear() } }
 
     override fun close() {
-        reader.close()
+        onThread {
+            surface.release()
+            texture.release()
+            EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
+            EGL14.eglDestroySurface(display, room)
+            EGL14.eglDestroyContext(display, context)
+        }
         thread.quitSafely()
+    }
+
+    private companion object {
+        const val VERTEX = "attribute vec2 place; uniform mat4 turn; varying vec2 at; void main() { gl_Position = vec4(place, 0.0, 1.0); at = (turn * vec4(place * 0.5 + 0.5, 0.0, 1.0)).xy; }"
+        const val FRAGMENT = "#extension GL_OES_EGL_image_external : require\nprecision highp float; varying vec2 at; uniform samplerExternalOES seen; void main() { gl_FragColor = vec4(texture2D(seen, at).rgb, 1.0); }"
     }
 }
 
