@@ -41,6 +41,8 @@ Câmera, gravação e interface refeitas. Testada no emulador e com os testes au
   texto fica na tela.
 - Se a câmera entrega menos quadros do que o pedido durante a gravação, a taxa de agora aparece ao lado do tempo.
 - O autodiagnóstico não abre mais sozinho por cima do pedido de permissão.
+- O formato no alto da tela e as folhas que sobem de baixo respeitam o canto redondo e o furo da câmera. Num aviso longo, o botão vai
+  para baixo do texto.
 
 **Correções**
 - O toque no disparador não se perde mais enquanto a câmera abre ou uma foto está sendo salva.
