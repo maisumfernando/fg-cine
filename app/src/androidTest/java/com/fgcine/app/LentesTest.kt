@@ -74,7 +74,8 @@ class LentesTest {
                 val now = if (asked.size > LAG) asked.removeFirst() else asked.first()
                 val tele = teleFrom != null && now >= teleFrom
                 runCatching {
-                    val canvas = surface.lockHardwareCanvas()
+                    // Sem a GPU: com ela, o quadro sai um pouco depois, e o carimbo dele pode cair na anotação do seguinte.
+                    val canvas = surface.lockCanvas(null)
                     // Um quadro só é anotado com a hora de antes de ele sair: o carimbo dele vem logo depois.
                     notes.addLast(Triple(System.nanoTime(), now * factor, if (tele) "5" else "2"))
                     while (notes.size > 40) notes.removeFirst()

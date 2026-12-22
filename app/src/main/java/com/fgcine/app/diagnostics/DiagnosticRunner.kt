@@ -513,10 +513,28 @@ class DiagnosticRunner(private val app: Application, private val crashLog: Crash
         check("Alta resolução", back, photo(highRes = true))
         advance("Retrato", 1)
         check("Retrato", back, photo(portrait = true), softness = 0.6f)
+        if (coolEnough()) withCamera(engine, back.id, "Foto", "Retrato ao vivo") { livePortraitCheck(engine, back) }
         advance("Foto noturna", 1)
         check("Foto noturna", back, CameraJob.Stacked(4f / 3f))
         advance("Foto natural", 1)
         if (coolEnough()) withCamera(engine, back.id, "Foto", "Foto natural") { naturalPhotoCheck(engine, back) }
+    }
+
+    /** O contorno do retrato no visor se renova rápido o bastante para acompanhar alguém que se mexe? */
+    private suspend fun livePortraitCheck(engine: CameraEngine, camera: CameraFacts) {
+        try {
+            engine.open(camera.id, CameraJob.Photo(highRes = false, natural = false, portrait = true, aspect = 4f / 3f), CameraFraming())
+            val found = PortraitTrial(app).run(engine)
+            val text = "Contorno refeito %.1f vezes por segundo, %d ms cada, no tamanho %s.%s".format(
+                Locale.ROOT, found.cutsPerSecond, found.cutMs, if (found.fine) "fino" else "rápido",
+                if (found.stalls.isEmpty()) "" else " O visor travou: ${found.stalls.takeLast(5).joinToString("; ")}.",
+            )
+            add("Foto", "Retrato ao vivo", if (found.cutsPerSecond >= SMOOTH_PORTRAIT) CheckStatus.OK else CheckStatus.AVISO, text)
+        } catch (t: CancellationException) {
+            throw t
+        } catch (t: Throwable) {
+            add("Foto", "Retrato ao vivo", CheckStatus.FALHA, "Falhou: ${t.message}")
+        }
     }
 
     /** Tira a foto de verdade, passa pelo acabamento e confere se o arquivo tem imagem, na proporção certa. */
@@ -793,6 +811,7 @@ class DiagnosticRunner(private val app: Application, private val crashLog: Crash
         const val PREVIEW_MS = 1_800L
 
         /** Abaixo disto, a foto natural tem claramente menos nitidez artificial que a comum. */
+        const val SMOOTH_PORTRAIT = 8f
         const val NATURAL_RESPECTED_PERCENT = 85.0
         const val WARMUP_MS = 1_200L
         const val RECORD_MS = 3_000L

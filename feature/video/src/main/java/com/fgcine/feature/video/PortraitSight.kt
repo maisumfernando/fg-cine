@@ -6,6 +6,7 @@ import com.fgcine.core.ml.DistanceMap
 import com.fgcine.core.ml.PersonMask
 import com.fgcine.core.pipeline.PortraitEyes
 import com.fgcine.core.pipeline.SubjectMask
+import kotlinx.coroutines.delay
 import java.nio.ByteBuffer
 
 /**
@@ -40,10 +41,17 @@ internal class PortraitSight(private val context: Context, private val onPerson:
     @Volatile override var side = PersonMask.QUICK
         private set
 
+    /** Quanto o último recorte levou. */
+    @Volatile var cutMs = 0L
+        private set
+
     override fun subject(rgba: ByteBuffer, side: Int): SubjectMask {
         val model = people.get()
         val found = model?.find(rgba, side)
-        if (model != null) this.side = pace.after(side, model.lastMs)
+        if (model != null) {
+            this.side = pace.after(side, model.lastMs)
+            cutMs = model.lastMs
+        }
         // Só depois de olhar: quem mostra o aviso não pisca entre uma cena e outra.
         onPerson(found?.hasPerson == true)
         return if (found == null) SubjectMask.nobody(side) else SubjectMask(side, found.values, found.hasPerson)
@@ -66,6 +74,36 @@ internal class PortraitSight(private val context: Context, private val onPerson:
 
     private companion object {
         const val LOG_TAG = "FGCine"
+    }
+}
+
+/** Mede o retrato ao vivo neste celular, com a câmera já aberta no modo dele. */
+class PortraitTrial(private val context: Context) {
+    /** @param cutsPerSecond quantas vezes por segundo o contorno é refeito; entre uma e outra, ele segue o movimento da imagem. */
+    class Outcome(val cutsPerSecond: Float, val cutMs: Long, val fine: Boolean, val stalls: List<String>)
+
+    suspend fun run(engine: CameraEngine): Outcome {
+        val pipeline = engine.pipelineControls
+        val sight = PortraitSight(context)
+        val before = pipeline.softness
+        return try {
+            pipeline.softness = 0.6f
+            pipeline.setPortrait(sight)
+            // Os modelos abrem nos primeiros segundos.
+            delay(WARM_UP_MS)
+            pipeline.stalls.clear()
+            delay(MEASURE_MS)
+            Outcome(pipeline.portraitRate, sight.cutMs, sight.side == PersonMask.FINE, pipeline.stalls.toList())
+        } finally {
+            pipeline.setPortrait(null)
+            pipeline.softness = before
+            sight.close()
+        }
+    }
+
+    private companion object {
+        const val WARM_UP_MS = 4_000L
+        const val MEASURE_MS = 4_000L
     }
 }
 
