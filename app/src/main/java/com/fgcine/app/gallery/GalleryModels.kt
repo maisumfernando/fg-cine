@@ -238,7 +238,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
                     if (Build.VERSION.SDK_INT >= 30) foreign += item.uri else failed++
                 }
             }
-            if (foreign.isNotEmpty()) {
+            if (foreign.isNotEmpty() && Build.VERSION.SDK_INT >= 30) {
                 val sender = runCatching { MediaStore.createDeleteRequest(getApplication<Application>().contentResolver, foreign).intentSender }.getOrNull()
                 if (sender == null || !ask(sender)) failed += foreign.size
             }
