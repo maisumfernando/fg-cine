@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Rect
+import android.net.Uri
 import android.os.Handler
 import android.os.HandlerThread
 import android.util.Log
@@ -113,7 +114,10 @@ class VitrineTest : NaTela() {
         Thread.sleep(900)
     }
 
-    private fun take(name: String, still: Boolean = true) = shot(name, 500, still, scale = 0.85f)
+    private fun take(name: String, still: Boolean = true) {
+        awake()
+        shot(name, 700, still, scale = 0.85f)
+    }
 
     private fun cleanStatusBar() {
         device.executeShellCommand("settings put global sysui_demo_allowed 1")
@@ -198,7 +202,6 @@ class VitrineTest : NaTela() {
         show("cidade")
         take("45_luz_longa")
         // Deitado, com os looks ao lado da imagem.
-        mode(CameraMode.VIDEO)
         become(back, CameraMode.VIDEO, fourK)
         show("lago", sideways = true)
         turn(270)
@@ -264,19 +267,21 @@ class VitrineTest : NaTela() {
         val store = ClipStore(context)
         val lake = photo("lago")
         val town = photo("cidade")
-        fun save(picture: Bitmap, hour: Int, minute: Int) {
+        fun save(picture: Bitmap, hour: Int, minute: Int): Uri {
             val bytes = ByteArrayOutputStream().also { picture.compress(Bitmap.CompressFormat.JPEG, 92, it) }.toByteArray()
-            store.savePhoto(ClipNaming.photoName(LocalDateTime.now().withHour(hour).withMinute(minute)), bytes, 0)
+            return store.savePhoto(ClipNaming.photoName(LocalDateTime.now().withHour(hour).withMinute(minute)), bytes, 0)
         }
         save(Bitmap.createBitmap(town, 100, 900, 900, 900), 6, 2)
         save(Bitmap.createBitmap(lake, 380, 60, 700, 700), 6, 41)
         save(Bitmap.createBitmap(town, 0, 0, 1_080, 1_440), 7, 5)
         save(Bitmap.createBitmap(lake, 0, 740, 1_080, 700), 7, 12)
         mode(CameraMode.FOTO)
-        // A mais nova: é a que a miniatura mostra.
-        save(lake, 23, 58)
+        // A mais nova: é a que a miniatura mostra, e a que abre.
+        val newest = save(lake, 9, 38)
+        inner.update { it.copy(latestCapture = newest) }
+        Thread.sleep(1_200)
         tap("Galeria")
-        Thread.sleep(1_500)
+        Thread.sleep(3_500)
         take("92_foto_inteira")
         tap("Detalhes")
         take("93_detalhes")
@@ -295,11 +300,12 @@ class VitrineTest : NaTela() {
         Thread.sleep(700)
         tap("Gravar vídeo")
         take("71_ajuda")
-        device.pressBack()
-        Thread.sleep(500)
-        device.pressBack()
-        Thread.sleep(500)
         feed?.stop()
+    }
+
+    @Test
+    fun d_diagnostics() {
+        cleanStatusBar()
         ui { camera.open(CameraPanel.SETTINGS) }
         ui { camera.openSettingsPage(SettingsPage.ABOUT) }
         Thread.sleep(900)

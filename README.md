@@ -18,12 +18,12 @@ Gratuito, de código aberto (Apache 2.0) e <strong>ainda em versão de testes</s
 > aparecer ou não funcionar. Use por sua conta e risco, e mantenha cópia do que for importante.
 
 <p align="center">
-  <img src="docs/assets/capturas/01_camera_video.webp" width="200" alt="Modo Vídeo com o painel de quadros reais, bateria, temperatura e tempo restante.">
+  <img src="docs/assets/capturas/01_camera_video.webp" width="200" alt="Modo Vídeo: a imagem, o formato no alto, o nível do som, os botões de zoom e os modos.">
   <img src="docs/assets/capturas/81_teleprompter_seguindo.webp" width="200" alt="Teleprompter seguindo a leitura sobre a câmera frontal.">
-  <img src="docs/assets/capturas/30_pro_video.webp" width="200" alt="Modo Pro com ISO, obturador, EV, branco e foco.">
-  <img src="docs/assets/capturas/11_looks_cinema_ambar.webp" width="200" alt="Painel de looks com o look Cinema Âmbar e a intensidade.">
+  <img src="docs/assets/capturas/30_pro_video.webp" width="200" alt="Modo Pro com a régua do obturador aberta e os valores de ISO, EV, branco e foco.">
+  <img src="docs/assets/capturas/11_looks_cinema_ambar.webp" width="200" alt="Looks embaixo da imagem, com o Cinema Âmbar escolhido e a força ajustável.">
 </p>
-<p align="center"><sub>Capturas reais do app no emulador Android. As imagens dentro do visor são fotos ilustrativas do Pexels.</sub></p>
+<p align="center"><sub>Capturas reais do app no emulador Android. As imagens dentro do visor são fotos do Pexels, e os valores medidos são ilustrativos.</sub></p>
 
 ## O que é
 
@@ -32,8 +32,8 @@ verdade, ajuda a controlar o calor do celular, confere cada gravação e traz um
 
 O FG Cine é um projeto independente de Fernando Godinho. O código foi escrito por inteligência artificial, no
 [Claude Code](https://www.anthropic.com/claude-code), principalmente com o modelo Claude Opus 5.5 e, nas versões 0.5.1 a 0.5.5,
-também com o Claude Fable 5.2; a 0.6.0 foi escrita com o Claude Opus 5.6. Fernando definiu o que o app deveria fazer, testou cada versão no aparelho e relatou o que estava
-errado. O projeto não é afiliado à Huawei nem à Anthropic.
+também com o Claude Fable 5.2; a 0.6.0 foi escrita com o Claude Opus 5.6. Fernando definiu o que o app deveria fazer, testou cada
+versão no aparelho e relatou o que estava errado. O projeto não é afiliado à Huawei nem à Anthropic.
 
 ## Recursos
 
@@ -77,7 +77,8 @@ errado. O projeto não é afiliado à Huawei nem à Anthropic.
 
 | | |
 |---|---|
-| Versão atual | **0.6.0-beta** (pré-lançamento) |
+| Versão do código | **0.6.0-beta**, em teste |
+| APK publicado | 0.5.5-beta, a última versão assinada |
 | Android | 10 ou mais novo (API 29) |
 | Processador | 64 bits ARM (`arm64-v8a`) |
 | Testado em | Huawei Pura 80 Pro (LMR-LX9), Android 12 |
@@ -113,6 +114,8 @@ A 0.6.0 foi testada com os testes automáticos e no emulador; a 0.5.4 foi a últ
 > `c294f47e90940fae6a647eee544d3fe7f7d12dbe1735f40a720cf24d31a5d686`
 > (confira com `apksigner verify --print-certs FGCine-<versão>.apk`). Com o app oficial instalado, o Android recusa instalar por
 > cima uma cópia assinada por outra pessoa.
+
+> O código e esta página já são da 0.6.0. O APK para baixar ainda é o da 0.5.5, até a versão nova ser testada no aparelho e assinada.
 
 1. Baixe o `FGCine-<versão>.apk` na [página de versões](../../releases) (ou pela [página do app](https://maisumfernando.github.io/fg-cine/)).
 2. Abra o arquivo no celular. Na primeira vez, o Android pede para permitir a instalação pelo navegador ou pelo gerenciador de arquivos.

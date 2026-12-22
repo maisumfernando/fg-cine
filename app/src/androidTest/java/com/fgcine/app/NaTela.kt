@@ -63,7 +63,14 @@ abstract class NaTela {
             inner.update { it.copy(zoomModel = call(camera, "zoomModel"), zoom = 1f) }
             inner.update { it.copy(zoomFloor = it.zoomModel.min, zoomCeiling = it.zoomModel.max) }
         }
+        awake()
         Thread.sleep(900)
+    }
+
+    /** Aberta e acordada: o emulador não tem a câmera do Pura, e o teste não toca na tela por minutos. */
+    protected fun awake() {
+        plant(camera, "lastInteractionMs", System.currentTimeMillis())
+        inner.update { it.copy(ready = true, opening = false, standby = false, cameraProblem = null) }
     }
 
     @Before

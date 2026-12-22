@@ -1,6 +1,6 @@
 # Abre o app num celular emulado com a tela do Pura 80 Pro (1276 x 2848, com recorte no meio), passa por todas as telas e
 # guarda as capturas. Roda só quando pedido, ou quando a mensagem do commit traz [telas]. Com [imagem], confere só as
-# contas da GPU, que é bem mais rápido; com [aparelho], só as telas com o perfil do Pura e as raras; com [vitrine], estas e
+# contas da GPU, que é bem mais rápido; com [aparelho], só as telas com o perfil do Pura e as raras; com [vitrine], só
 # as imagens do site.
 name: Testar no emulador
 on:
@@ -38,7 +38,7 @@ jobs:
       - name: Passar por todas as telas
         uses: reactivecircus/android-emulator-runner@v2
         env:
-          TESTES: ${{ contains(github.event.head_commit.message, '[imagem]') && 'ImagemTest' || contains(github.event.head_commit.message, '[vitrine]') && 'VitrineTest AparelhoTest' || contains(github.event.head_commit.message, '[aparelho]') && 'AparelhoTest' || 'ImagemTest TelasTest AparelhoTest DiagnosticoTest' }}
+          TESTES: ${{ contains(github.event.head_commit.message, '[imagem]') && 'ImagemTest' || contains(github.event.head_commit.message, '[vitrine]') && 'VitrineTest' || contains(github.event.head_commit.message, '[aparelho]') && 'AparelhoTest' || 'ImagemTest TelasTest AparelhoTest DiagnosticoTest' }}
         with:
           api-level: 31
           target: google_apis
