@@ -1,0 +1,128 @@
+# Lançamento em dois tempos, cada um com o seu comando:
+# 1. "lancar/X.Y.Z" compila o APK e pede a assinatura. Ela espera a aprovação do dono, no ambiente "assinatura". O resultado é a versão
+#    oficial, num rascunho que só ele vê, para instalar e experimentar. Nada vai a público.
+# 2. "publicar/X.Y.Z", na mesma hora ou semanas depois, confere o que foi assinado e cria a versão. O aplicativo tem de ser o mesmo.
+# A chave fica cifrada nos segredos daquele ambiente. Só o trabalho "assinar" a recebe, e só depois da aprovação. Ele não usa ações de
+# terceiros, não baixa o código inteiro e não pode escrever no repositório. Os passos estão em ferramentas/publicacao/PUBLICAR.md.
+# NUNCA envie nada a "lancar/" antes de o dono criar o ambiente: um ambiente que não existe seria criado sem proteção.
+name: Lançar versão
+on:
+  push:
+    branches: ['lancar/**', 'publicar/**']
+permissions: {}
+jobs:
+  compilar:
+    if: startsWith(github.ref_name, 'lancar/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: O nome do ramo é o da versão, e as notas existem
+        run: |
+          V="${GITHUB_REF_NAME#lancar/}"
+          grep -qF "versionName = \"$V\"" app/build.gradle.kts || { echo "::error::O código não é da versão $V."; exit 1; }
+          test -s "ferramentas/publicacao/notas-$V.md" || { echo "::error::Faltam as notas da versão $V."; exit 1; }
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Plataforma do Android
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" "platform-tools" | tail -3
+      - run: ./gradlew --no-daemon testDebugUnitTest :app:assembleRelease
+      - name: Separar o APK, ainda sem assinatura
+        run: bash ferramentas/publicacao/juntar.sh sem-assinatura
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sem-assinatura
+          path: sem-assinatura/
+          if-no-files-found: error
+          retention-days: 30
+  assinar:
+    needs: compilar
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: assinatura
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Buscar o que foi compilado
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n sem-assinatura -D sem-assinatura
+          for f in assinar.sh ambiente_protegido.sh impressao.txt; do gh api -H "Accept: application/vnd.github.raw+json" "repos/$GITHUB_REPOSITORY/contents/ferramentas/publicacao/$f?ref=$GITHUB_SHA" > "$f"; done
+          bash ambiente_protegido.sh "$GITHUB_REPOSITORY" assinatura
+      - name: Assinar
+        env:
+          FG_CHAVE: ${{ secrets.FG_CHAVE }}
+          FG_SENHA: ${{ secrets.FG_SENHA }}
+          FG_SENHA_DA_CHAVE: ${{ secrets.FG_SENHA_DA_CHAVE }}
+        run: bash assinar.sh sem-assinatura assinados impressao.txt
+      # A chave já saiu da memória quando este passo começa. É uma ação do próprio GitHub, presa a um commit.
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: assinados
+          path: assinados/
+          if-no-files-found: error
+          # O prazo mais longo que um repositório público aceita.
+          retention-days: 90
+  # Confere o que foi assinado, do lado de fora, e o deixa num rascunho: só o dono o vê, e a versão pública continua a mesma.
+  entregar:
+    needs: assinar
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="${GITHUB_REF_NAME#lancar/}"
+          gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n assinados -D assinados
+          bash ferramentas/publicacao/conferir_assinados.sh assinados "$V" ferramentas/publicacao/impressao.txt
+          mv assinados/SOMAS.txt "assinados/FGCine-$V.apk.sha256"
+          bash ferramentas/publicacao/rascunho.sh criar "$GITHUB_REPOSITORY" "v$V" "$GITHUB_SHA" "FG Cine $V" "ferramentas/publicacao/notas-$V.md" "assinados/FGCine-$V.apk" "assinados/FGCine-$V.apk.sha256"
+  publicar:
+    if: startsWith(github.ref_name, 'publicar/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Buscar e conferir o assinado
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="${GITHUB_REF_NAME#publicar/}"
+          R=$(bash ferramentas/publicacao/assinatura_de.sh "$GITHUB_REPOSITORY" "$V")
+          gh run download "$R" -R "$GITHUB_REPOSITORY" -n assinados -D assinados
+          bash ferramentas/publicacao/conferir_assinados.sh assinados "$V" ferramentas/publicacao/impressao.txt
+          mv assinados/SOMAS.txt "assinados/FGCine-$V.apk.sha256"
+          test -s "ferramentas/publicacao/notas-$V.md"
+      - name: Publicar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="${GITHUB_REF_NAME#publicar/}"
+          bash ferramentas/publicacao/rascunho.sh apagar "$GITHUB_REPOSITORY" "v$V"
+          gh release create "v$V" "assinados/FGCine-$V.apk" "assinados/FGCine-$V.apk.sha256" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "FG Cine $V" --notes-file "ferramentas/publicacao/notas-$V.md" --latest
+          sleep 5
+          curl -fsSL -o /tmp/x.apk "https://github.com/$GITHUB_REPOSITORY/releases/latest/download/FGCine-$V.apk"; cmp /tmp/x.apk "assinados/FGCine-$V.apk"
+          cat "assinados/FGCine-$V.apk.sha256"; stat -c '%s bytes' "assinados/FGCine-$V.apk"
+          git push origin --delete "publicar/$V" "lancar/$V" || true

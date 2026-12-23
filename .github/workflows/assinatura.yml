@@ -1,0 +1,92 @@
+# Ensaia a assinatura do lançamento com chaves inventadas na hora, sem tocar na chave de verdade, no ambiente dela nem na página de versões.
+# Só roda quando a mensagem do commit traz [assinatura].
+name: Conferir a assinatura
+on:
+  push:
+    branches: ['ensaio/**', 'melhorias/**']
+permissions: {}
+jobs:
+  # Uma chave descartável criada pelo próprio Windows, como a que o dono criaria se a antiga não aparecesse.
+  windows:
+    if: contains(github.event.head_commit.message, '[assinatura]')
+    runs-on: windows-latest
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $c = New-SelfSignedCertificate -Subject 'CN=FG Cine' -Type Custom -KeyUsage DigitalSignature -KeyAlgorithm RSA -KeyLength 4096 -HashAlgorithm SHA256 -KeyExportPolicy Exportable -NotAfter (Get-Date).AddDays(30) -CertStoreLocation 'Cert:\CurrentUser\My'
+          $senha = ConvertTo-SecureString 'Senha-de-teste-descartavel-1' -AsPlainText -Force
+          Export-PfxCertificate -Cert $c -FilePath teste.pfx -Password $senha -CryptoAlgorithmOption AES256_SHA256 | Out-Null
+          Remove-Item "Cert:\CurrentUser\My\$($c.Thumbprint)" -DeleteKey
+          Set-Content -NoNewline -Encoding ascii chave.txt ([Convert]::ToBase64String([IO.File]::ReadAllBytes("$pwd\teste.pfx")))
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chave-descartavel
+          path: chave.txt
+          retention-days: 1
+  compilar:
+    if: contains(github.event.head_commit.message, '[assinatura]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" "platform-tools" | tail -3
+      - run: ./gradlew --no-daemon testDebugUnitTest :app:assembleRelease
+      - run: bash ferramentas/publicacao/juntar.sh sem-assinatura
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sem-assinatura
+          path: sem-assinatura/
+          retention-days: 1
+  # O mesmo script do lançamento, com as mesmas licenças e buscando os arquivos do mesmo jeito.
+  assinar:
+    needs: [windows, compilar]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n sem-assinatura -D sem-assinatura
+          gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n chave-descartavel -D teste
+          for f in assinar.sh ambiente_protegido.sh impressao.txt conferir_assinados.sh ensaio_da_assinatura.sh; do gh api -H "Accept: application/vnd.github.raw+json" "repos/$GITHUB_REPOSITORY/contents/ferramentas/publicacao/$f?ref=$GITHUB_SHA" > "$f"; done
+          bash ensaio_da_assinatura.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: assinado-com-chave-descartavel
+          path: saida-boa/
+          retention-days: 1
+  # O que vem depois da assinatura: a página e o leia-me, com o APK descartável no lugar do oficial, e o rascunho, com um texto no lugar do APK.
+  depois:
+    needs: assinar
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n assinado-com-chave-descartavel -D assinados
+          bash ferramentas/publicacao/ensaio_do_depois.sh assinados
