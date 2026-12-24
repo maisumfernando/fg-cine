@@ -87,7 +87,7 @@ versão no aparelho e relatou o que estava errado. O projeto não é afiliado à
 | | |
 |---|---|
 | Versão do código | **0.7.2** |
-| APK publicado | 0.5.5-beta, a última versão assinada |
+| APK publicado | 0.7.2, de 24/12/2026 |
 | Android | 10 ou mais novo (API 29) |
 | Processador | 64 bits ARM (`arm64-v8a`) |
 | Testado em | Huawei Pura 80 Pro (LMR-LX9), Android 12 |
@@ -130,7 +130,8 @@ teste estão no [histórico](CHANGELOG.md). Ver na TV, da 0.7.0, o teleprompter 
 > cima uma cópia assinada por outra pessoa.
 
 <!-- aviso-versao -->
-> O código e esta página já são da 0.7.2. O APK para baixar ainda é o da 0.5.5, até a versão nova ser assinada.
+> Quem ainda tem a 0.5.5 precisa desinstalar antes, porque a assinatura mudou depois dela. Desinstalar apaga os ajustes e os
+> arquivos privados do app: copie antes o que quiser guardar.
 <!-- /aviso-versao -->
 
 1. Baixe o `FGCine-<versão>.apk` na [página de versões](../../releases) (ou pela [página do app](https://maisumfernando.github.io/fg-cine/)).
