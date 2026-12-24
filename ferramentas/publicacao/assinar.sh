@@ -17,7 +17,15 @@ S=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
 
 # 2. A chave abre com a senha e é a da versão publicada. Com outra, quem já tem o app não conseguiria atualizar.
 cofre=$(mktemp -d -p /dev/shm); trap 'rm -rf "$cofre"' EXIT; trap 'exit 1' INT TERM HUP
-printf %s "$FG_CHAVE" | tr -d ' \t\r\n' | base64 -d > "$cofre/chave" 2> /dev/null || para "O texto em FG_CHAVE está incompleto. Copie a chave de novo."
+if ! printf %s "$FG_CHAVE" | tr -d ' \t\r\n' | base64 -d > "$cofre/chave" 2> /dev/null; then
+  # Diz o que parece ter sido colado, sem mostrar nada do conteúdo: o registro é público.
+  t=$(printf %s "$FG_CHAVE" | tr -d ' \t\r\n'); s=$(printf %s "$FG_SENHA" | tr -d ' \t\r\n')
+  [[ $s != MII* || ${#s} -lt 1000 ]] || para "Os segredos estão trocados: a chave foi colada em FG_SENHA. Cole a chave em FG_CHAVE e a senha em FG_SENHA."
+  [[ $t != *ReadAllBytes* && $t != '&{'* ]] || para "Em FG_CHAVE foi colado o comando do PowerShell, e não a chave que ele copia."
+  [[ $t != MII* ]] || para "O texto em FG_CHAVE está incompleto ou tem letras a mais: começa certo, mas não é a chave inteira."
+  [ ${#t} -ge 1000 ] || para "Em FG_CHAVE há um texto curto, como uma senha ou um nome, e não a chave."
+  para "O texto em FG_CHAVE não começa com MII: não é a chave."
+fi
 unset FG_CHAVE
 lista() { keytool -J-Duser.language=en -list "$@" -keystore "$cofre/chave" -storepass:env FG_SENHA 2> /dev/null; }
 detalhes=$(lista -v) || para "A chave não abriu. Confira FG_CHAVE e FG_SENHA."
