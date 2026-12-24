@@ -21,6 +21,7 @@ import com.fgcine.core.capabilities.options.FormatKnowledge
 import com.fgcine.core.capabilities.options.FormatRoute
 import com.fgcine.core.capabilities.options.RouteKind
 import com.fgcine.core.capabilities.options.VideoSettings
+import com.fgcine.core.monitor.Peer
 import com.fgcine.core.storage.ClipNaming
 import com.fgcine.core.storage.ClipStore
 import com.fgcine.core.thermal.DeviceVitals
@@ -32,6 +33,8 @@ import com.fgcine.feature.video.CameraTelemetry
 import com.fgcine.feature.video.FocusState
 import com.fgcine.feature.video.LightScene
 import com.fgcine.feature.video.SettingsPage
+import com.fgcine.feature.video.TvState
+import com.fgcine.feature.video.TvStep
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -146,6 +149,9 @@ class VitrineTest : NaTela() {
         show("lago")
         stage(30.0)
         take("01_video")
+        tap("Zoom 1×")
+        shot("97_zoom", 900, still = false, scale = 0.85f)
+        Thread.sleep(3_500)
         inner.update { it.copy(recording = true) }
         stage(30.0) { it.copy(elapsedMs = 84_000) }
         take("02_gravando", still = false)
@@ -160,9 +166,15 @@ class VitrineTest : NaTela() {
         Thread.sleep(2_500)
         take("11_looks")
         ui { camera.closePanel() }
+        // A TV já autorizada e mostrando a câmera: no emulador não há outra tela.
+        val tv: MutableStateFlow<TvState> = hidden(camera.tv, "_state")
+        val before = tv.value
+        val room = Peer("vitrine", "TV da sala")
+        tv.value = before.copy(step = TvStep.READY, tv = room, known = listOf(room), watching = true)
         ui { camera.open(CameraPanel.TV) }
         take("96_tv")
         ui { camera.closePanel() }
+        tv.value = before
         become(front, CameraMode.VIDEO, fourK, FormatKnowledge(mapOf("3840x2160@30" to FormatRoute(RouteKind.DIRETO, recipe = "comum"))))
         stage(30.0)
         ui { camera.open(CameraPanel.FORMATS) }
@@ -236,10 +248,10 @@ class VitrineTest : NaTela() {
         ui { prompter.toggleRunning() }
         Thread.sleep(1_500)
         // As palavras chegam como se o reconhecimento as tivesse ouvido.
-        val hear = prompter.javaClass.getDeclaredMethod("onHeard", List::class.java, Boolean::class.javaPrimitiveType).apply { isAccessible = true }
+        val hear = prompter.javaClass.getDeclaredMethod("onHeard", List::class.java, Boolean::class.javaPrimitiveType, Long::class.javaPrimitiveType).apply { isAccessible = true }
         val words = "esta tv chegou há um mês e eu já sei".split(" ")
         for (n in 2..words.size step 2) {
-            hear.invoke(prompter, words.take(n), false)
+            hear.invoke(prompter, words.take(n), false, System.currentTimeMillis())
             Thread.sleep(400)
         }
         inner.update { it.copy(recording = true) }
