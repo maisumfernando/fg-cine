@@ -35,11 +35,11 @@ A partir da 0.7.0, o app declara a permissão de internet, porque o Android a ex
 
 1. Baixe o `FGCine-0.7.2.apk` abaixo, no celular.
 2. Abra o arquivo e permita a instalação pelo navegador ou pelo gerenciador de arquivos, se o Android pedir.
-3. **Para atualizar, instale por cima.** Desinstalar apaga os arquivos privados do app.
+3. **Quem tem a 0.5.5 precisa desinstalar antes,** porque a assinatura mudou. Desinstalar apaga os ajustes e os arquivos privados do app: copie antes o que quiser guardar.
 
 Celulares da Huawei podem mostrar um aviso de segurança em apps que não vêm da loja deles.
 
-**Baixe só daqui ou pela página do app.** Como o código é aberto, qualquer pessoa pode alterar o app e distribuir com o mesmo nome. O certificado de assinatura oficial, o mesmo em todas as versões, tem o SHA-256 `c294f47e90940fae6a647eee544d3fe7f7d12dbe1735f40a720cf24d31a5d686`. Para conferir o arquivo, compare o SHA-256 com o do `.sha256` desta versão.
+**Baixe só daqui ou pela página do app.** Como o código é aberto, qualquer pessoa pode alterar o app e distribuir com o mesmo nome. O certificado de assinatura oficial é novo, usado a partir desta versão, e tem o SHA-256 `90f32959e34119da1cd4be569f02073f520563dbbc40453dac91bb55fbb9d465`. Para conferir o arquivo, compare o SHA-256 com o do `.sha256` desta versão.
 
 Requisitos: Android 10 ou mais novo, processador de 64 bits ARM (arm64-v8a).
 

@@ -123,9 +123,9 @@ teste estão no [histórico](CHANGELOG.md). Ver na TV, da 0.7.0, o teleprompter 
 > [!WARNING]
 > **Baixe só pelas [Releases deste repositório](../../releases) ou pela [página do app](https://maisumfernando.github.io/fg-cine/).** Não instale o FG Cine
 > vindo de outros sites, grupos, lojas alternativas ou arquivos enviados por mensagem: como o código é aberto, qualquer pessoa
-> pode alterar o app, incluir código malicioso e distribuir com o mesmo nome. Todas as versões oficiais são assinadas com a
-> mesma chave; o certificado tem o SHA-256
-> `c294f47e90940fae6a647eee544d3fe7f7d12dbe1735f40a720cf24d31a5d686`
+> pode alterar o app, incluir código malicioso e distribuir com o mesmo nome. Desde a 0.7.2, as versões
+> oficiais são assinadas com uma chave nova; o certificado tem o SHA-256
+> `90f32959e34119da1cd4be569f02073f520563dbbc40453dac91bb55fbb9d465`
 > (confira com `apksigner verify --print-certs FGCine-<versão>.apk`). Com o app oficial instalado, o Android recusa instalar por
 > cima uma cópia assinada por outra pessoa.
 
@@ -138,9 +138,9 @@ teste estão no [histórico](CHANGELOG.md). Ver na TV, da 0.7.0, o teleprompter 
 3. Instale, abra e dê as permissões de câmera e microfone. Depois rode o autodiagnóstico (Ajustes > Sobre o app): ele mostra o que
    funciona no seu aparelho.
 
-Para conferir o download, compare o SHA-256 do arquivo com o publicado na versão (`.sha256`). As versões são assinadas com a
-mesma chave, então uma nova instala por cima da anterior sem apagar nada. **Não desinstale para atualizar:** desinstalar apaga
-os arquivos privados do app.
+Para conferir o download, compare o SHA-256 do arquivo com o publicado na versão (`.sha256`). A partir da 0.7.2, as versões são
+assinadas com a mesma chave, então uma nova instala por cima da anterior sem apagar nada. Só quem ainda tem a 0.5.5 precisa
+desinstalar antes, uma vez. Desinstalar apaga os arquivos privados do app.
 
 ## Compilar
 

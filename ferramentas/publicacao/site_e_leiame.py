@@ -32,7 +32,7 @@ html, fim_html = ler(pagina)
 campos = {
     "versao": f"Versão {versao}", "versao-curta": versao, "arquivo": nome, "dados": f"{megas} MB, publicado em {data}", "sha256": f"SHA-256 {soma}",
     "aviso-versao": "Quem já tem o FG Cine instala por cima: os vídeos e os ajustes continuam no lugar." if mesma else
-    "Quem ainda tem a 0.5.5 precisa desinstalar antes, porque a assinatura mudou depois dela. Isso apaga os ajustes e os arquivos privados do app: copie o que quiser guardar.",
+    "Quem ainda tem a 0.5.5 precisa desinstalar antes, porque a assinatura mudou depois dela. Ao desinstalar, você perde o que está dentro do app: ajustes, roteiros do teleprompter, LUTs importados e galeria privada. Copie antes o que quiser guardar. Os vídeos e fotos que estão na galeria do celular continuam.",
 }
 for campo, texto in campos.items():
     html = um(rf'(<(\w+)[^>]*data-campo="{campo}"[^>]*>)(.*?)(</\2>)', lambda m: m[1] + texto + m[4], html, f'o campo "{campo}"')

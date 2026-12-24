@@ -18,4 +18,4 @@ Não escreva dados pessoais nas issues e confira capturas e relatórios antes de
 O código está sob a [Apache License 2.0](LICENSE), que permite copiar e modificar o projeto em outro repositório, respeitando a
 licença e o [NOTICE](NOTICE). Versões modificadas não são oficiais e não são verificadas aqui. O APK oficial só é distribuído
 nas Releases deste repositório e na página do app, assinado com a chave do projeto (certificado SHA-256
-`c294f47e90940fae6a647eee544d3fe7f7d12dbe1735f40a720cf24d31a5d686`).
+`90f32959e34119da1cd4be569f02073f520563dbbc40453dac91bb55fbb9d465`).

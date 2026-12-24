@@ -10,7 +10,7 @@
 # -Ensaiar faz tudo menos publicar: monta, confere e mostra como ficariam o site e o README.
 param(
     [switch]$Ensaiar,
-    [string]$Certificado = 'c294f47e90940fae6a647eee544d3fe7f7d12dbe1735f40a720cf24d31a5d686'
+    [string]$Certificado = '90f32959e34119da1cd4be569f02073f520563dbbc40453dac91bb55fbb9d465'
 )
 $ErrorActionPreference = 'Stop'
 $repositorio = 'maisumfernando/fg-cine'
