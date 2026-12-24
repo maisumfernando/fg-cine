@@ -160,6 +160,9 @@ class VitrineTest : NaTela() {
         Thread.sleep(2_500)
         take("11_looks")
         ui { camera.closePanel() }
+        ui { camera.open(CameraPanel.TV) }
+        take("96_tv")
+        ui { camera.closePanel() }
         become(front, CameraMode.VIDEO, fourK, FormatKnowledge(mapOf("3840x2160@30" to FormatRoute(RouteKind.DIRETO, recipe = "comum"))))
         stage(30.0)
         ui { camera.open(CameraPanel.FORMATS) }
